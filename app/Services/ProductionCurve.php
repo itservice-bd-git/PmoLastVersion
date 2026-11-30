@@ -43,20 +43,21 @@ class ProductionCurve
         $tasks = CabinetTask::query()->whereIn('cabinet_id', $cabinets->flatten()->pluck('id'))->get(['id', 'cabinet_id'])->groupBy('cabinet_id');
         $subtasks = CabinetSubtask::query()->whereIn('cabinet_task_id', $tasks->flatten()->pluck('id'))
             ->get(['id', 'cabinet_task_id', 'completed_at', 'completed_date'])->groupBy('cabinet_task_id');
-        $items = CabinetChecklist::query()->whereIn('cabinet_subtask_id', $subtasks->flatten()->pluck('id'))
+        // the plain rows (no models: thousands of items, three values each)
+        $items = CabinetChecklist::query()->whereIn('cabinet_subtask_id', $subtasks->flatten()->pluck('id'))->toBase()
             ->get(['cabinet_subtask_id', 'name', 'is_completed', 'completed_at'])
             ->map(fn ($item) => [
-                'subtask' => $item->cabinet_subtask_id,
+                'subtask' => (int) $item->cabinet_subtask_id,
                 'step' => DeliveryChecklist::stepOf($item->name),
                 // ticked: when (an old tick with no time counts from the start)
-                'at' => $item->is_completed ? ($item->completed_at?->getTimestamp() ?? 0) : null,
+                'at' => $item->is_completed ? ($item->completed_at ? Carbon::parse($item->completed_at)->getTimestamp() : 0) : null,
             ])->groupBy('subtask');
 
         $curves = [];
         foreach ($projects as $project) {
             $projectCabinets = $cabinets->get($project->id, collect());
-            $curves[$project->id] = $this->curve($project, $projectCabinets, $tasks, $subtasks, $items, $today)
-                + ['gain' => $since ? (int) $project->production_progress - $this->progressOn($since->getTimestamp(), $projectCabinets, $tasks, $subtasks, $items) : null];
+            // the % at $since is worked out in the same pass as the line's points (one pass over the items, not two)
+            $curves[$project->id] = $this->curve($project, $projectCabinets, $tasks, $subtasks, $items, $today, $since?->getTimestamp());
         }
 
         return $curves;
@@ -67,7 +68,7 @@ class ProductionCurve
      *
      * @return array{start: string, startLabel: string, endLabel: string, due: ?string, axisDays: int, todayDay: int, dueDay: ?int, actual: list<array{0: int, 1: int}>, planToday: ?int, gap: ?int, bars: list<int>, barDays: int, gain?: ?int}
      */
-    private function curve(Project $project, Collection $cabinets, Collection $tasks, Collection $subtasks, Collection $items, Carbon $today): array
+    private function curve(Project $project, Collection $cabinets, Collection $tasks, Collection $subtasks, Collection $items, Carbon $today, ?int $since = null): array
     {
         $start = ($project->start_date ?? $project->created_at ?? $today)->copy()->startOfDay()->min($today);
         $due = $project->due_date && ! $project->isDuePending() ? $project->due_date->copy()->startOfDay() : null;
@@ -76,7 +77,9 @@ class ProductionCurve
 
         $days = $todayDay === 0 ? [0] : array_values(array_unique(array_map(
             fn ($i) => (int) round($i * $todayDay / (self::POINTS - 1)), range(0, self::POINTS - 1))));
-        $values = $this->progressAt(array_map(fn ($day) => $start->copy()->addDays($day)->endOfDay()->getTimestamp(), $days), $cabinets, $tasks, $subtasks, $items);
+        $moments = array_map(fn ($day) => $start->copy()->addDays($day)->endOfDay()->getTimestamp(), $days);
+        $values = $this->progressAt($since === null ? $moments : [...$moments, $since], $cabinets, $tasks, $subtasks, $items);
+        $atSince = $since === null ? null : array_pop($values);
         $actual = array_map(fn ($day, $value) => [$day, $day === $todayDay ? (int) $project->production_progress : $value], $days, $values);
 
         $planToday = $dueDay === null ? null : ($dueDay <= 0 ? 100 : (int) round(min(1, $todayDay / $dueDay) * 100));
@@ -97,6 +100,7 @@ class ProductionCurve
             'gap' => $planToday === null ? null : (int) $project->production_progress - $planToday,   // < 0: behind the plan
             'bars' => $bars,         // items ticked per bar, from the start to today
             'barDays' => $barDays,   // days a bar covers (1 = a day each)
+            'gain' => $since === null ? null : (int) $project->production_progress - $atSince,   // how much the % rose since $since
         ];
     }
 
@@ -132,12 +136,6 @@ class ProductionCurve
     private function dayAndMonth(Carbon $date): string
     {
         return $date->day.' '.['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][$date->month - 1];
-    }
-
-    /** the project's production % at the end of a moment (unix time), by ProgressService's rule */
-    private function progressOn(int $at, Collection $cabinets, Collection $tasks, Collection $subtasks, Collection $items): int
-    {
-        return $this->progressAt([$at], $cabinets, $tasks, $subtasks, $items)[0];
     }
 
     /**

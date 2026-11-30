@@ -110,7 +110,7 @@ class PmWeekTest extends TestCase
             $fat['cabinetList'][0]['shipMap'], 'the table: packed 16/11, not billed, no items for the last two');
         $this->assertSame([1, true], [$fat['cabinetList'][0]['round'], $fat['cabinetList'][0]['roundDraft']], 'in round 1, still a draft');
         $this->assertSame(['A', null, null], [$fat['no'], $fat['sales'], $fat['site']], 'the SO number on the card; no sales person or site given');
-        $this->assertSame('23–27 พ.ย. 2569', app(PmWeek::class)->build($this->pm, offset: 1)['board']['label'], 'the › button: next week');
+        $this->assertSame('23–29 พ.ย. 2569', app(PmWeek::class)->build($this->pm, offset: 1)['board']['label'], 'the › button: next week, Monday to Sunday');
 
         // the panel's overview: both projects run, the Busbar work to chase first (its FAT is Friday)
         $o = $r['overview'];
@@ -144,7 +144,7 @@ class PmWeekTest extends TestCase
         $round($soon, '2026-11-25', ProjectDelivery::WAITING, 2);
         $round($soon, '2026-11-19', ProjectDelivery::WAITING);
         $soon->project->forceFill(['job_type_id' => JobType::firstOrCreate(['name' => 'ตู้'])->id])->save();
-        $later = $due('LATER', '2026-11-21');   // delivers Saturday (Friday's column), on plan: grey
+        $later = $due('LATER', '2026-11-21');   // delivers Saturday (its own column), on plan: grey
         $later->project->forceFill(['start_date' => '2026-11-17'])->save();
         $round($later, '2026-11-21');
         // no delivery date: no round yet, and a round with no date - both wait in รอแจ้งวันส่ง
@@ -170,9 +170,11 @@ class PmWeekTest extends TestCase
         $this->assertSame([['READY', 'green', 'พร้อมห่อ', ''], ['OUT', 'shipped', 'ออกจากโรงงานแล้ว', ''], ['MADE', 'shipped', 'พร้อมส่ง', '']], $cards(1));
         $this->assertSame([['OLD', 'red', 'กำลังผลิต', 'เกินกำหนด'], ['TODAY', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(2));
         $this->assertSame([['SOON', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(3), 'the first of its two rounds');
-        $this->assertEqualsCanonicalizing([['BEHIND', 'gray', 'กำลังผลิต', ''], ['LATER', 'gray', 'กำลังผลิต', '']], $cards(4));
-        $this->assertSame([null, null], array_column($board['days'][4]['items'], 'why'), 'behind the time used is not said: the card shows the production %');
-        $this->assertSame([20, 20], array_column($board['days'][4]['items'], 'made'));
+        $this->assertSame([['BEHIND', 'gray', 'กำลังผลิต', '']], $cards(4));
+        $this->assertSame([['LATER', 'gray', 'กำลังผลิต', '']], $cards(5), 'Saturday has its own column');
+        $this->assertSame(['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'], array_column($board['days'], 'short'));
+        $this->assertSame([null, null], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'why'), 'behind the time used is not said: the card shows the production %');
+        $this->assertSame([20, 20], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'made'));
         $this->assertEquals(['red' => 1, 'orange' => 2, 'fat' => 0, 'gray' => 2, 'green' => 1, 'shipped' => 2], $board['tags']);
 
         $s = $board['days'][3]['items'][0];
@@ -261,7 +263,7 @@ class PmWeekTest extends TestCase
         $this->assertSame([2, 1, 1], [$all['projectCount'], $mine['projectCount'], $mine['myProjects']]);
 
         $this->actingAs($this->pm)->get(route('dashboard'))->assertOk()->assertViewHas('view', 'pm')
-            ->assertSeeInOrder(['16–20 พ.ย. 2569', 'เกินกำหนด', 'ใกล้ครบกำหนด', 'FAT', 'ตามแผน', 'พร้อมห่อ', 'ห่อตู้แล้ว', 'จ.', 'ศ.', 'P MINE'])
+            ->assertSeeInOrder(['16–22 พ.ย. 2569', 'เกินกำหนด', 'ใกล้ครบกำหนด', 'FAT', 'ตามแผน', 'พร้อมห่อ', 'ห่อตู้แล้ว', 'จ.', 'ศ.', 'ส.', 'อา.', 'P MINE'])
             // the parts the week buttons swap in (resources/js/pm-week.js), and the links they take over
             ->assertSee(['id="pm-board"', 'id="pm-bar"', 'data-pm-nav="prev"', 'data-pm-nav="next"', 'data-pm-nav="mine"'], false);
         $this->actingAs($this->pm)->get(route('dashboard', ['view' => 'pm', 'mine' => 1]))->assertOk()->assertDontSee('P THEIRS');

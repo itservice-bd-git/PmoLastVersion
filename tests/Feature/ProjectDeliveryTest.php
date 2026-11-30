@@ -101,14 +101,17 @@ class ProjectDeliveryTest extends TestCase
     {
         ProjectDelivery::forceCreate(['project_id' => $this->project->id, 'round' => 1, 'delivery_date' => '2026-11-12', 'status' => ProjectDelivery::WAITING,
             'cabinet_ids' => [$this->cab1->id], 'method' => ProjectDelivery::COMPANY, 'site' => 'โรงงานลูกค้า', 'vehicle_types' => ['รถกระบะ'], 'crew_size' => 2]);
+        ProjectDelivery::forceCreate(['project_id' => $this->project->id, 'round' => 2, 'delivery_date' => '2026-11-14', 'status' => ProjectDelivery::WAITING,   // a Saturday
+            'cabinet_ids' => [$this->cab2->id], 'method' => ProjectDelivery::COMPANY, 'site' => 'โรงงานลูกค้า', 'vehicle_types' => ['รถกระบะ'], 'crew_size' => 2]);
 
         // two tabs, จัดการรอบส่ง first: PM / Admin and the delivery department alike land on it; ปฏิทินสัปดาห์ when pressed
         foreach ([$this->admin, $this->clerk] as $user) {
             $this->actingAs($user)->get(route('deliveries.index'))->assertOk()->assertViewIs('deliveries.index')
                 ->assertSee('id="dl-tabs"', false)->assertSee('โรงงานลูกค้า')->assertSeeInOrder(['จัดการรอบส่ง', 'ปฏิทินสัปดาห์']);
             $week = $this->actingAs($user)->get(route('deliveries.index', ['view' => 'week']))->assertOk()->assertViewIs('deliveries.week')
-                ->assertSeeInOrder(['จัดการรอบส่ง', 'ปฏิทินสัปดาห์'])->assertSee('9–13 พ.ย. 2569')->assertSee('โรงงานลูกค้า');
-            $this->assertSame([[], [], [], [1], []], array_map(fn ($d) => array_column($d['items'], 'round'), $week->viewData('days')), 'Thursday 12');
+                ->assertSeeInOrder(['จัดการรอบส่ง', 'ปฏิทินสัปดาห์'])->assertSee('9–15 พ.ย. 2569')->assertSee('โรงงานลูกค้า');
+            $this->assertSame([[], [], [], [1], [], [2], []], array_map(fn ($d) => array_column($d['items'], 'round'), $week->viewData('days')), 'Monday to Sunday: Thursday 12, Saturday 14 on its own');
+            $this->assertSame(['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'], array_column($week->viewData('days'), 'short'));
         }
         // a notice's round and an old tab link: the step tabs
         $this->actingAs($this->admin)->get(route('deliveries.index', ['tab' => 'waiting']))->assertOk()->assertViewIs('deliveries.index');

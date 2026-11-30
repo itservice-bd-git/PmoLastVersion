@@ -1,5 +1,5 @@
 {{-- The dashboard's "สัปดาห์นี้" view (Admin / PM); data from App\Services\PmWeek. A week as Kanban columns, Monday to
-     Friday (Saturday and Sunday go into Friday): every FAT round, delivery and cabinets due of the day ($pm['board']), what needs a hand first,
+     Sunday: every FAT round, delivery and cabinets due of the day ($pm['board']), what needs a hand first,
      coloured by $tags below (FAT blue, ขนส่ง pink, งานผลิต (one a project, on its delivery day; coloured from its end date) grey/orange/red/green), over the full width. A panel opens beside it when asked for (the board narrows to make room): the week's overview ($pm['overview']: projects
      running and how they stand, deliveries, the projects furthest behind plan, the stuck work to chase), and, once a card
      is pressed, that appointment's details (production, cabinets finished, the round's cabinets and their Tasks).
@@ -104,7 +104,7 @@
          :class="sel || overview || pend ? 'xl:grid-cols-[minmax(0,1fr)_23.75rem] xl:gap-4' : 'xl:grid-cols-[minmax(0,1fr)_0rem] xl:gap-0'">
 
         {{-- the week: a column a working day --}}
-        <div class="-mx-1 flex overflow-x-auto rounded-xl bg-white shadow-[0_0_0_1px_rgba(38,62,92,0.12),0_4px_16px_-8px_rgba(38,62,92,0.25)] xl:mx-0 xl:grid xl:min-h-0 xl:grid-cols-5 xl:overflow-hidden">
+        <div class="-mx-1 flex overflow-x-auto rounded-xl bg-white shadow-[0_0_0_1px_rgba(38,62,92,0.12),0_4px_16px_-8px_rgba(38,62,92,0.25)] xl:mx-0 xl:grid xl:min-h-0 xl:grid-cols-7 xl:overflow-hidden">
             @foreach ($board['days'] as $d)
                 <section class="flex w-64 shrink-0 flex-col border-l border-slate-200 first:border-l-0 xl:w-auto xl:min-h-0 {{ $d['today'] ? 'bg-[#f5f8fb] shadow-[inset_0_0_0_1.5px_#262a30]' : ($d['past'] ? 'bg-slate-50/70' : 'bg-white') }}"
                          aria-label="{{ $d['name'] }} {{ $d['n'] }}{{ $d['today'] ? ' (วันนี้)' : ($d['past'] ? ' (ผ่านไปแล้ว)' : '') }}" @if ($d['today']) aria-current="date" @endif>

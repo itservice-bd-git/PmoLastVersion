@@ -91,6 +91,21 @@ class DailyWork
      */
     public function build(?array $departmentIds, Carbon $firstDay, ?Carbon $lastDay = null, ?Carbon $now = null, string $by = self::BY_DEPARTMENT, ?int $onlyProject = null): array
     {
+        // the dashboard's panel asks for one project: every query below keeps to it (not the whole factory, then filtered)
+        $this->onlyProject = $by === self::BY_PROJECT ? $onlyProject : null;
+        try {
+            return $this->summaryOf($departmentIds, $firstDay, $lastDay, $now, $by, $onlyProject);
+        } finally {
+            $this->onlyProject = null;
+        }
+    }
+
+    /** the project the queries keep to (build's $onlyProject), null = all */
+    private ?int $onlyProject = null;
+
+    /** @see build() */
+    private function summaryOf(?array $departmentIds, Carbon $firstDay, ?Carbon $lastDay, ?Carbon $now, string $by, ?int $onlyProject): array
+    {
         $byProject = $by === self::BY_PROJECT;
         $now = ($now ?? now())->copy();
         $today = $now->copy()->startOfDay();
@@ -120,12 +135,16 @@ class DailyWork
             ->filter(fn ($completion) => $completion['completed']['at']->between($start, $end))
             ->map(fn ($completion) => $completion['subtask']);
 
+        // each department's work, grouped once (not filtered again for every department)
+        $receivedBy = $receivedSubtasks->groupBy('department_id');
+        $completedBy = $completions->groupBy(fn ($completion) => $completion['subtask']->department_id);
+        $pendingBy = $pendingSubtasks->groupBy('department_id');
         $departmentRows = $departments->map(function (Department $department) use (
-            $receivedSubtasks, $completions, $pendingSubtasks, $chartBars, $rangeStart, $rangeEnd, $today, $receivedBetween, $completedBetween
+            $receivedBy, $completedBy, $pendingBy, $chartBars, $rangeStart, $rangeEnd, $today, $receivedBetween, $completedBetween, $byProject
         ) {
-            $received = $receivedSubtasks->where('department_id', $department->id);
-            $completed = $completions->filter(fn ($completion) => $completion['subtask']->department_id === $department->id);
-            $pending = $pendingSubtasks->where('department_id', $department->id);
+            $received = $receivedBy->get($department->id, collect());
+            $completed = $completedBy->get($department->id, collect());
+            $pending = $pendingBy->get($department->id, collect());
             $receivedInRange = $receivedBetween($received, $rangeStart, $rangeEnd);
             $completedInRange = $completedBetween($completed, $rangeStart, $rangeEnd);
             $waitingCount = $pending->where('assignment_status', CabinetSubtask::ASSIGNMENT_ASSIGNED)->count();
@@ -143,7 +162,8 @@ class DailyWork
                 'overdue' => $pending->filter(fn ($subtask) => $subtask->isLateOn($today))->count(),
                 'pending' => $pending->count(),
                 'unacknowledged' => $pending->filter(fn ($subtask) => ! $subtask->is_active)->count(),
-                'chart' => array_map(fn ($bar) => [
+                // the department's own chart: its cards only (by project, the rows are the projects': only the totals are read)
+                'chart' => $byProject ? [] : array_map(fn ($bar) => [
                     'date' => $bar['start']->format('Y-m-d'),
                     'shortLabel' => $bar['shortLabel'],
                     'label' => $bar['label'],
@@ -206,7 +226,7 @@ class DailyWork
             'departmentNames' => $departmentNames->map(fn ($name) => (string) $name)->all(),
             'feed' => $feed,
             'workEventCount' => $workEventCount,
-            'newWork' => $this->newWork($shownDepartmentIds),
+            'newWork' => $this->onlyProject ? [] : $this->newWork($shownDepartmentIds),   // the panel has no "มีงานเข้า"
         ];
     }
 

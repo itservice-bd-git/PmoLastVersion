@@ -103,9 +103,9 @@ class DeliveryController extends Controller
     }
 
     /**
-     * ปฏิทินสัปดาห์: the week's rounds (sent to the delivery department) as Monday-to-Friday columns, the way the dashboard
-     * shows FAT and deliveries - each round on its first day in the week (Saturday and Sunday on Friday's), the state of each
-     * step on its card, the rest in a panel; the work itself is done on the step tabs (จัดการรอบส่ง).
+     * ปฏิทินสัปดาห์: the week's rounds (sent to the delivery department) as Monday-to-Sunday columns - each round on its
+     * first day in the week, the state of each step on its card, the rest in a panel; the work itself is done on the step
+     * tabs (จัดการรอบส่ง).
      */
     private function week(Request $request)
     {
@@ -137,20 +137,19 @@ class DeliveryController extends Controller
                 default => 'ออกจากโรงงาน',
             };
 
-            return $row + ['col' => min(4, $on->dayOfWeekIso - 1), 'weekend' => $on->dayOfWeekIso > 5 ? $short[$on->dayOfWeekIso - 1].' '.$on->day : null,
+            return $row + ['col' => $on->dayOfWeekIso - 1, 'weekend' => null,   // Saturday and Sunday have their own columns
                 'manage' => route('deliveries.index', ['round' => $d->id]), 'done' => $done, 'next' => $next, 'stepsDone' => min(4, $row['step']['n'])];
         });
         // a day: the rounds still to do first (in the order they go), the delivered ones after, apart
-        $days = collect(range(0, 4))->map(function ($i) use ($mon, $short, $today, $rows) {
+        $days = collect(range(0, 6))->map(function ($i) use ($mon, $short, $today, $rows) {
             $d = $mon->copy()->addDays($i);
             $mine = $rows->where('col', $i);
 
             return ['date' => $d, 'short' => $short[$i], 'n' => $d->day, 'today' => $d->equalTo($today), 'past' => $d->lt($today),
                 'items' => $mine->where('done', false)->values()->all(), 'delivered' => $mine->where('done', true)->values()->all()];
         })->all();
-        $fri = $mon->copy()->addDays(4);
         $months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-        $label = ($mon->month === $fri->month ? $mon->day : $mon->day.' '.$months[$mon->month - 1]).'–'.$fri->day.' '.$months[$fri->month - 1].' '.($fri->year + 543);
+        $label = ($mon->month === $sun->month ? $mon->day : $mon->day.' '.$months[$mon->month - 1]).'–'.$sun->day.' '.$months[$sun->month - 1].' '.($sun->year + 543);
 
         return view('deliveries.week', [
             'days' => $days, 'label' => $label, 'offset' => $offset,

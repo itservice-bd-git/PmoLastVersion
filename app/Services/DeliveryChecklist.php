@@ -75,18 +75,29 @@ class DeliveryChecklist
         }
     }
 
-    /** The step whose item has this name, or null. */
+    /**
+     * The step whose item has this name, or null. Asked for every Checklist item on a page (the dashboard's board, the
+     * production line, งานจัดส่ง - thousands), mostly the same few names: each name is worked out once per request.
+     */
     public static function stepOf(?string $name): ?string
     {
-        $flat = self::flat((string) $name);
-        foreach (self::ITEMS as $step => $item) {
-            if ($flat === self::flat($item)) {
-                return $step;
-            }
+        $name = (string) $name;
+        if (array_key_exists($name, self::$stepOfName)) {
+            return self::$stepOfName[$name];
+        }
+        self::$flatItems ??= array_map(fn ($item) => self::flat($item), self::ITEMS);
+        if (count(self::$stepOfName) > 5000) {   // a long-running process (a queue worker): keep it small
+            self::$stepOfName = [];
         }
 
-        return null;
+        return self::$stepOfName[$name] = array_search(self::flat($name), self::$flatItems, true) ?: null;
     }
+
+    /** @var array<string, ?string> a name => its step (stepOf), this request's */
+    private static array $stepOfName = [];
+
+    /** @var array<string, string>|null step => its item's name without spaces */
+    private static ?array $flatItems = null;
 
     /**
      * The steps' items in these cabinets.

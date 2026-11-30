@@ -244,7 +244,7 @@ class PmWeek
     }
 
     /**
-     * The week as Kanban columns, Monday to Friday (Saturday and Sunday go into Friday, marked with their day): every
+     * The week as Kanban columns, Monday to Sunday: every
      * FAT round and delivery of the day, worst project first. Each item carries what its card shows (the
      * appointment, the project's state against plan, cabinets finished of the round) and what its panel adds (production
      * against plan, the PM, and the project's stuck work: where, who, by when).
@@ -258,7 +258,7 @@ class PmWeek
         $states = ['late' => 'เลยวันส่ง', 'watch' => 'ช้ากว่าแผน', 'ok' => 'ตามแผน', 'close' => 'ผลิตครบ', 'notstarted' => 'ยังไม่เริ่ม'];
         $rank = ['late' => 0, 'watch' => 1, 'ok' => 2, 'close' => 3, 'notstarted' => 4];
 
-        $days = collect(range(0, 4))->map(function ($i) use ($from) {
+        $days = collect(range(0, 6))->map(function ($i) use ($from) {
             $d = $from->copy()->addDays($i);
 
             return ['short' => self::DAY_SHORT[$i], 'name' => self::DAY_NAMES[$i], 'n' => $d->day, 'today' => $d->equalTo($this->today), 'past' => $d->lt($this->today), 'items' => []];
@@ -301,7 +301,7 @@ class PmWeek
                 ])->values()->all(),
             ];
         };
-        $col = fn (Carbon $d) => min(4, max(0, (int) $from->diffInDays($d)));
+        $col = fn (Carbon $d) => min(6, max(0, (int) $from->diffInDays($d)));
 
         // FAT rounds (blue): their own cards, each saying how the appointment stands (a delivery is said on the งานผลิต card)
         foreach ($win['events'] as $k => $e) {
@@ -413,11 +413,11 @@ class PmWeek
         unset($d);
         $tags = collect($days)->flatMap(fn ($d) => $d['items'])->countBy('tag')->all() + array_fill_keys(array_keys($order), 0);
 
-        // today, when it falls in the week shown (a weekend day too, though its column is Friday's): said beside the week's name
+        // today, when it falls in the week shown: said beside the week's name
         $today = $this->today->betweenIncluded($from, $from->copy()->addDays(6))
             ? self::DAY_NAMES[$this->today->dayOfWeekIso - 1].' '.$this->short($this->today) : null;
 
-        return ['label' => $this->span($from, $from->copy()->addDays(4)), 'days' => $days, 'today' => $today, 'tags' => $tags, 'pending' => $pending];
+        return ['label' => $this->span($from, $from->copy()->addDays(6)), 'days' => $days, 'today' => $today, 'tags' => $tags, 'pending' => $pending];
     }
 
     /** @param list<int> $cabinetIds  each cabinet's delivery items (ห่อตู้เสร็จสิ้น …) and when they were ticked, in one query */
@@ -494,6 +494,7 @@ class PmWeek
             ->join('cabinet_subtasks as s', 's.id', '=', 'cabinet_checklists.cabinet_subtask_id')
             ->join('cabinet_tasks as t', 't.id', '=', 's.cabinet_task_id')
             ->whereIn('t.cabinet_id', $cabinetIds)
+            ->toBase()   // the plain rows: every item of every running cabinet, two values each
             ->get(['cabinet_checklists.name', 'cabinet_checklists.is_completed', 't.cabinet_id'])
             ->reject(fn ($i) => DeliveryChecklist::stepOf($i->name) !== null)
             ->each(function ($i) use (&$open) {

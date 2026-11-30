@@ -43,6 +43,7 @@ final class Access
         'page.assignments' => ['pages', 'จ่ายงาน', 'ใช้ได้เมื่อมีสิทธิ์ "จัดการโครงการและจ่ายงาน" ด้วย', false],
         'page.templates' => ['pages', 'เทมเพลตตู้ / เช็คลิสต์ (ดู)', '', false],
         'page.export' => ['pages', 'Export CSV', 'ทุกปุ่ม Export และประวัติแบบ CSV', false],
+        'page.driver_schedule' => ['pages', 'ตารางงานคนขับ', 'สำหรับคนขับรถ: งานส่งที่แผนกจัดส่งจัดรถแล้ว ลงตามวันในเดือน (ดูอย่างเดียว) — แผนกที่มีสิทธิ์ "จัดการการจัดส่ง" เข้าได้อยู่แล้ว', false],
         'scope.all_projects' => ['scope', 'เห็นทุกโครงการ', 'ไม่ติ๊ก = เฉพาะโครงการที่แผนกมีงาน หรือเป็นผู้รับผิดชอบ · ติ๊กแล้วเห็นอย่างเดียว (ช่องเดียวกับ "เห็นงานทุกแผนก" ในตั้งค่า → แผนก)', false],
         'data.finance' => ['data', '💰 การเงิน', 'มูลค่างาน, VAT, Margin', false],
         'data.contact' => ['data', '📞 ข้อมูลติดต่อลูกค้า', 'เบอร์ติดต่อ', false],
@@ -56,7 +57,7 @@ final class Access
     ];
 
     /** a permission that comes with another one (who may edit the templates may open their page) */
-    public const IMPLIED = ['page.templates' => 'edit.templates', 'edit.work' => 'edit.manage'];
+    public const IMPLIED = ['page.templates' => 'edit.templates', 'edit.work' => 'edit.manage', 'page.driver_schedule' => 'edit.delivery'];
 
     /** a permission that only works together with another one (the settings page warns when it is on without it) */
     public const NEEDS = ['page.assignments' => 'edit.manage'];

@@ -1,4 +1,4 @@
-{{-- งานจัดส่ง · ปฏิทินสัปดาห์ (DeliveryController::week): the week's rounds as Monday-to-Friday columns, laid out as the
+{{-- งานจัดส่ง · ปฏิทินสัปดาห์ (DeliveryController::week): the week's rounds as Monday-to-Sunday columns, laid out as the
      dashboard's "สัปดาห์นี้" - today's column in the house navy, days gone by greyed, cards stacking down each day, a panel
      beside the board for the round pressed. The steps themselves are worked on จัดการรอบส่ง (the step tabs), one press away. --}}
 @php
@@ -52,7 +52,7 @@
              :class="sel ? 'xl:grid-cols-[minmax(0,1fr)_23.75rem] xl:gap-4' : 'xl:grid-cols-[minmax(0,1fr)_0rem] xl:gap-0'">
 
             {{-- the week: a column a working day --}}
-            <div class="-mx-1 flex overflow-x-auto rounded-xl bg-white shadow-[inset_0_0_0_1px_#e5e7eb] xl:mx-0 xl:grid xl:min-h-0 xl:grid-cols-5 xl:overflow-hidden">
+            <div class="-mx-1 flex overflow-x-auto rounded-xl bg-white shadow-[inset_0_0_0_1px_#e5e7eb] xl:mx-0 xl:grid xl:min-h-0 xl:grid-cols-7 xl:overflow-hidden">
                 @foreach ($days as $d)
                     <section class="flex w-60 shrink-0 flex-col border-l border-slate-200 first:border-l-0 xl:w-auto xl:min-h-0 {{ $d['today'] ? 'bg-[#f3f6fa] shadow-[inset_0_0_0_1px_#0B1F3A]' : ($d['past'] ? 'bg-slate-50' : '') }}"
                              aria-label="{{ $d['short'] }} {{ $d['n'] }}{{ $d['today'] ? ' (วันนี้)' : ($d['past'] ? ' (ผ่านไปแล้ว)' : '') }}" @if ($d['today']) aria-current="date" @endif>

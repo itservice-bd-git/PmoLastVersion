@@ -31,6 +31,7 @@ trait DailyWorkFeed
                 ->orWhereBetween('completed_at', [$start, $end])
                 ->orWhereBetween('completed_date', [$start, $end]))
             ->whereHas('cabinetTask.cabinet.project')
+            ->when($this->onlyProject, fn ($query, $id) => $query->whereHas('cabinetTask.cabinet', fn ($cabinet) => $cabinet->where('project_id', $id)))
             ->withMax(['checklists as last_tick_at' => fn ($query) => $query->where('is_completed', true)], 'completed_at')
             ->with(['cabinetTask:id,cabinet_id', 'cabinetTask.cabinet:id,project_id,mo_no,cabinet_name,quantity', 'cabinetTask.cabinet.project:id,project_no,project_name'])
             ->get(['id', 'cabinet_task_id', 'name', 'department_id', 'assignment_status', 'status', 'is_active',
@@ -80,6 +81,7 @@ trait DailyWorkFeed
         return Cabinet::query()
             ->whereBetween('created_at', [$start, $end])
             ->whereHas('project')
+            ->when($this->onlyProject, fn ($query, $id) => $query->where('project_id', $id))
             ->when($departmentIds !== null, fn ($query) => $query->whereHas('tasks.subtasks', fn ($subtasks) => $subtasks
                 ->whereIn('department_id', $shownDepartmentIds)
                 ->whereIn('assignment_status', WorkScope::ACTIVE_STATUSES)))
@@ -102,7 +104,8 @@ trait DailyWorkFeed
             ->whereIn('department_id', $departmentIds)
             ->whereIn('assignment_status', self::PENDING_ASSIGNMENT_STATUSES)
             ->notDone()
-            ->whereHas('cabinetTask.cabinet.project', fn ($query) => $query->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED]))
+            ->whereHas('cabinetTask.cabinet.project', fn ($query) => $query->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED])
+                ->when($this->onlyProject, fn ($project, $id) => $project->whereKey($id)))
             ->when($withCabinets, fn ($query) => $query->with(['cabinetTask:id,cabinet_id', 'cabinetTask.cabinet:id,project_id,quantity']))
             ->get(['id', 'cabinet_task_id', 'department_id', 'assignment_status', 'status', 'due_date', 'is_active']);
     }

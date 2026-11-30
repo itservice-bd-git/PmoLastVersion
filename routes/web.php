@@ -16,6 +16,7 @@ use App\Http\Controllers\DayNoteController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DepartmentExportController;
 use App\Http\Controllers\DriverLinkController;
+use App\Http\Controllers\DriverScheduleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProfileController;
@@ -151,6 +152,8 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
     Route::post('projects/{project}/deliveries', [ProjectDeliveryController::class, 'store'])->name('projects.deliveries.store');
     Route::put('project-deliveries/{delivery}', [ProjectDeliveryController::class, 'update'])->name('project-deliveries.update');
     Route::delete('project-deliveries/{delivery}', [ProjectDeliveryController::class, 'destroy'])->name('project-deliveries.destroy');
+    // ตารางงานคนขับ: the drivers' page (Settings > สิทธิ์การใช้งาน; who runs the deliveries has it too) - look only
+    Route::get('driver-schedule', [DriverScheduleController::class, 'show'])->middleware('perm:page.driver_schedule')->name('driver.schedule');
     // งานจัดส่ง: the delivery department's page and its steps (App\Services\DeliveryFlow); รถขนส่ง is theirs to keep too
     Route::middleware('perm:edit.delivery')->group(function () {
         $deliveries = DeliveryController::class;

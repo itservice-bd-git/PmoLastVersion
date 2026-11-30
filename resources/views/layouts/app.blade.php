@@ -45,11 +45,11 @@
             <!-- Sidebar - width/offset driven entirely by the html.sidebar-collapsed
                  class (see resources/css/app.css); sidebarCollapsed here only mirrors
                  that class for the toggle button's icon/aria state below. -->
-            <aside id="app-sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 z-40 border-r border-black/20 bg-ae-navy transition-all duration-200 ease-in-out relative">
+            <aside id="app-sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 z-40 border-r border-slate-200 bg-white shadow-[1px_0_12px_rgba(24,28,33,0.04)] transition-all duration-200 ease-in-out relative">
                 @include('layouts.sidebar-content')
 
                 <button type="button" @click="toggleSidebar()"
-                        class="hidden lg:flex absolute -right-3.5 top-5 w-7 h-7 items-center justify-center rounded-full bg-ae-navy border border-white/25 text-slate-300 shadow-md shadow-black/30 hover:text-white hover:bg-ae-navylight transition"
+                        class="hidden lg:flex absolute -right-3.5 top-5 w-7 h-7 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-500 shadow-sm hover:text-slate-900 hover:bg-slate-50 transition"
                         :aria-label="sidebarCollapsed ? 'ขยายเมนูด้านข้าง' : 'ย่อเมนูด้านข้าง'"
                         :aria-expanded="(!sidebarCollapsed).toString()">
                     <svg x-cloak x-show="!sidebarCollapsed" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
@@ -61,14 +61,14 @@
                  (always full-width drawer; collapse is a desktop-only affordance). -->
             <div x-show="mobileNavOpen" x-cloak class="lg:hidden fixed inset-0 z-40 flex">
                 <div class="fixed inset-0 bg-slate-900/50" @click="mobileNavOpen = false"></div>
-                <aside class="relative flex flex-col w-64 bg-ae-navy border-r border-black/20">
+                <aside class="relative flex flex-col w-64 bg-white border-r border-slate-200">
                     @include('layouts.sidebar-content')
                 </aside>
             </div>
 
             <div id="app-content" class="flex-1 lg:pl-64 flex flex-col min-w-0 transition-all duration-200 ease-in-out">
                 <!-- Topbar -->
-                <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+                <header class="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-[0_10px_30px_rgba(24,28,33,0.04)]">
                     <div class="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
                         <div class="flex items-center gap-3 min-w-0">
                             <button @click="mobileNavOpen = true" class="lg:hidden -ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="เปิดเมนู">

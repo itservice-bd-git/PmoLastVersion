@@ -13,6 +13,7 @@ use App\Services\PmWeek;
 use App\Services\ProductionReport;
 use App\Services\ReportFilter;
 use App\Services\WeekProgress;
+use App\Support\StampedCache;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -38,11 +39,13 @@ class DashboardController extends Controller
         if ($view !== 'dept') {
             return view('dashboard', [
                 'view' => $view, 'tabs' => $tabs,
-                'exec' => $view === 'exec' ? $executive->build($user) : null,
+                // kept while nothing they come from changed (StampedCache): the page after sign-in, opened again and again
+                'exec' => $view === 'exec' ? StampedCache::remember('exec', $user, [], fn () => $executive->build($user)) : null,
                 // ภาพรวมผู้บริหาร's "ความคืบหน้าสัปดาห์นี้": the projects on the สัปดาห์นี้ board and how far each moved (‹ › = earlier weeks)
-                'weekProgress' => $view === 'exec' ? $weekProgress->build($user, $request->integer('week')) : null,
+                'weekProgress' => $view === 'exec' ? StampedCache::remember('week-progress', $user, [$request->integer('week')], fn () => $weekProgress->build($user, $request->integer('week'))) : null,
                 'ceo' => $view === 'ceo' ? $ceoOverview->build($user) : null,
-                'pm' => $view === 'pm' ? $pmWeek->build($user, $request->boolean('mine'), null, max(-8, min(8, $request->integer('week')))) : null,
+                'pm' => $view === 'pm' ? StampedCache::remember('pm-week', $user, [$request->boolean('mine'), max(-8, min(8, $request->integer('week')))],
+                    fn () => $pmWeek->build($user, $request->boolean('mine'), null, max(-8, min(8, $request->integer('week'))))) : null,
             ]);
         }
 

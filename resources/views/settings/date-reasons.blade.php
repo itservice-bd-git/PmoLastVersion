@@ -23,14 +23,14 @@
                             </select>
                             <label class="inline-flex items-center gap-1.5 text-sm text-slate-700"><input type="checkbox" name="is_active" value="1" @checked($r->is_active) class="rounded border-slate-300"> ใช้งาน</label>
                             <span class="text-xs text-slate-500">ใช้ไป {{ $used[$r->id] ?? 0 }} ครั้ง</span>
-                            <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">บันทึก</button>
+                            <button class="btn btn-secondary btn-xs text-slate-700">บันทึก</button>
                         </form>
-                        <form method="POST" action="{{ route('settings.date-reasons.destroy', $r) }}" data-confirm="ลบสาเหตุ &quot;{{ $r->name }}&quot;?" onsubmit="return confirm(this.dataset.confirm)">@csrf @method('DELETE')
+                        <form method="POST" action="{{ route('settings.date-reasons.destroy', $r) }}" data-confirm="ลบสาเหตุ &quot;{{ $r->name }}&quot;?" data-confirm-ok="ลบสาเหตุ">@csrf @method('DELETE')
                             <button class="text-xs text-red-600 hover:underline">ลบ</button>
                         </form>
                     </div>
                 @empty
-                    <p class="py-2 text-sm text-slate-500">ยังไม่มีสาเหตุ — เพิ่มด้านล่าง</p>
+                    <x-empty-state compact icon="note" title="ยังไม่มีสาเหตุ" text="เพิ่มสาเหตุได้ด้านล่าง" />
                 @endforelse
             </div>
         </x-card>
@@ -42,7 +42,7 @@
                 <select id="reason-new-color" name="color" class="rounded-lg border-slate-300 text-sm">
                     @foreach (array_keys($colors) as $c)<option value="{{ $c }}">{{ ['indigo' => 'คราม', 'amber' => 'เหลือง', 'sky' => 'ฟ้า', 'orange' => 'ส้ม', 'red' => 'แดง', 'emerald' => 'เขียว', 'slate' => 'เทา'][$c] }}</option>@endforeach
                 </select>
-                <button class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">+ เพิ่ม</button>
+                <button class="btn btn-primary">+ เพิ่ม</button>
             </form>
         </x-card>
     </x-settings-layout>

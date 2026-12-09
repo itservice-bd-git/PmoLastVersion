@@ -49,8 +49,13 @@ class ChecklistStatuses
             return [];
         }
         $order = $this->all()->keys()->flip();
+        // many items (the planning board asks about thousands): the table holds far fewer rows than that, so read it once
+        // and keep the asked ones (2026-12-03), rather than send thousands of ids in chunks
+        $rows = $ids->count() > 800
+            ? (fn ($want) => DB::table('cabinet_checklist_status')->get(['cabinet_checklist_id', 'checklist_status_id'])->filter(fn ($r) => isset($want[(int) $r->cabinet_checklist_id])))($ids->flip()->all())
+            : $ids->chunk(800)->flatMap(fn ($chunk) => DB::table('cabinet_checklist_status')->whereIn('cabinet_checklist_id', $chunk)->get(['cabinet_checklist_id', 'checklist_status_id']));
 
-        return $ids->chunk(800)->flatMap(fn ($chunk) => DB::table('cabinet_checklist_status')->whereIn('cabinet_checklist_id', $chunk)->get(['cabinet_checklist_id', 'checklist_status_id']))
+        return $rows
             ->groupBy('cabinet_checklist_id')
             ->map(fn ($rows) => $rows->pluck('checklist_status_id')->map(fn ($id) => (int) $id)->sortBy(fn ($id) => $order[$id] ?? PHP_INT_MAX)->values()->all())
             ->all();
@@ -71,45 +76,76 @@ class ChecklistStatuses
         if ($items->isEmpty() || $this->all()->isEmpty()) {
             return [];
         }
-        $cols = ['id', 'source_checklist_id', 'cabinet_subtask_id'];
-        $known = $items->mapWithKeys(fn ($c) => [$c->id => ['src' => $c->source_checklist_id, 'sub' => $c->cabinet_subtask_id]]);
-        $add = function ($rows) use (&$known) {
-            $new = $rows->reject(fn ($r) => $known->has($r->id));
-            $known = $known->union($new->mapWithKeys(fn ($r) => [$r->id => ['src' => $r->source_checklist_id, 'sub' => $r->cabinet_subtask_id]]));
+        // only a list with a status on one of its items has anything to show, so the walk starts from the items that carry
+        // one (a few hundred) rather than from every item asked about (thousands on the planning board: 2026-12-03, it was
+        // the slowest part of that page); plain rows and arrays, no models
+        $tagged = DB::table('cabinet_checklist_status')->distinct()->pluck('cabinet_checklist_id')->map(fn ($id) => (int) $id)->all();
+        if (! $tagged) {
+            return [];
+        }
+        $known = [];   // id => [src, sub]
+        $add = function (iterable $rows) use (&$known): array {
+            $new = [];
+            foreach ($rows as $r) {
+                if (! isset($known[$r->id])) {
+                    $known[(int) $r->id] = ['src' => $r->source_checklist_id ? (int) $r->source_checklist_id : null, 'sub' => (int) $r->cabinet_subtask_id];
+                    $new[] = $r;
+                }
+            }
 
             return $new;
         };
-        $fetch = fn ($col, $ids) => collect($ids)->unique()->chunk(800)->flatMap(fn ($chunk) => CabinetChecklist::whereIn($col, $chunk)->get($cols));
+        $fetch = fn (string $col, array $ids) => collect(array_values(array_unique($ids)))->chunk(800)
+            ->flatMap(fn ($chunk) => CabinetChecklist::query()->toBase()->whereIn($col, $chunk->all())->get(['id', 'source_checklist_id', 'cabinet_subtask_id']))->all();
+        $unknownSources = function (array $rows) use (&$known): array {
+            $ids = [];
+            foreach ($rows as $r) {
+                if ($r->source_checklist_id && ! isset($known[(int) $r->source_checklist_id])) {
+                    $ids[] = (int) $r->source_checklist_id;
+                }
+            }
+
+            return $ids;
+        };
 
         // up to each list's source, then down to every copy of it (a few steps at most: no loops, copies of copies one deep)
-        $up = $known->pluck('src')->filter()->reject(fn ($id) => $known->has($id));
-        for ($i = 0; $i < 5 && $up->isNotEmpty(); $i++) {
-            $up = $add($fetch('id', $up))->pluck('source_checklist_id')->filter()->reject(fn ($id) => $known->has($id));
+        $up = $unknownSources($add($fetch('id', $tagged)));
+        for ($i = 0; $i < 5 && $up; $i++) {
+            $up = $unknownSources($add($fetch('id', $up)));
         }
-        $down = $known->keys();
-        for ($i = 0; $i < 5 && $down->isNotEmpty(); $i++) {
-            $down = $add($fetch('source_checklist_id', $down))->pluck('id');
+        $down = array_keys($known);
+        for ($i = 0; $i < 5 && $down; $i++) {
+            $down = array_map(fn ($r) => (int) $r->id, $add($fetch('source_checklist_id', $down)));
         }
 
-        $root = function ($id) use ($known) {
-            for ($i = 0; $i < 6 && ($src = $known[$id]['src'] ?? null) && $known->has($src); $i++) {
+        $root = function (int $id) use (&$known): int {
+            for ($i = 0; $i < 6 && ($src = $known[$id]['src'] ?? null) && isset($known[$src]); $i++) {
                 $id = $src;
             }
 
             return $id;
         };
-        $groups = $known->keys()->groupBy($root)->filter(fn ($g) => $g->count() > 1);
-        if ($groups->isEmpty()) {
+        $groups = [];
+        foreach (array_keys($known) as $id) {
+            $groups[$root($id)][] = $id;
+        }
+        $groups = array_filter($groups, fn ($g) => count($g) > 1);
+        if (! $groups) {
             return [];
         }
-        $tags = $this->idsFor($groups->flatten());
+        $members = array_merge(...array_values($groups));
+        $tags = $this->idsFor($members);
         $dept = DB::table('cabinet_subtasks')->leftJoin('departments', 'departments.id', '=', 'cabinet_subtasks.department_id')
-            ->whereIn('cabinet_subtasks.id', $groups->flatten()->map(fn ($id) => $known[$id]['sub'])->unique())->pluck('departments.name', 'cabinet_subtasks.id');
+            ->whereIn('cabinet_subtasks.id', array_values(array_unique(array_map(fn ($id) => $known[$id]['sub'], $members))))->pluck('departments.name', 'cabinet_subtasks.id');
 
         $out = [];
         foreach ($items as $item) {
-            foreach ($groups[$root($item->id)] ?? [] as $other) {
-                if ($other === $item->id || $known[$other]['sub'] === $item->cabinet_subtask_id) {
+            $itemId = (int) $item->id;
+            if (! isset($known[$itemId])) {
+                continue;   // in no list that has a status anywhere
+            }
+            foreach ($groups[$root($itemId)] ?? [] as $other) {
+                if ($other === $itemId || $known[$other]['sub'] === (int) $item->cabinet_subtask_id) {
                     continue;   // its own, or another item of the same Sub Task
                 }
                 foreach ($tags[$other] ?? [] as $id) {

@@ -136,13 +136,13 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     stateWord(state) { return { ASSIGNED: 'รอรับ', ACCEPTED: 'รับแล้ว', IN_PROGRESS: 'กำลังทำ', COMPLETED: 'เสร็จ' }[state] || ''; },
     clAdd(subId) { this.cl = { ...this.cl, adding: subId }; this.clDraft = ''; this.$nextTick(() => { const el = document.getElementById('cl-draft-' + subId); if (el) el.focus(); }); },
     // several lines pasted (e.g. from Excel): one item per line, its cells joined - as the full editor's default
-    clPaste(ev, subId) {
+    async clPaste(ev, subId) {
         const text = (ev.clipboardData || window.clipboardData).getData('text');
         const lines = text.replace(/\r/g, '').split('\n').map((l) => l.split('\t').map((x) => x.trim()).filter(Boolean).join(' ')).filter(Boolean);
         if (lines.length < 2) return;
         ev.preventDefault();
         const t = this.clTask, c = this.clCab, w = (c.works || []).find((x) => x.id === subId), deptId = w ? w.deptId : '';
-        if (!confirm('เพิ่ม ' + lines.length + ' รายการ?\n\n' + lines.slice(0, 5).join('\n') + (lines.length > 5 ? '\n…' : ''))) return;
+        if (!(await window.pmoConfirm({ title: 'เพิ่ม ' + lines.length + ' รายการ?', body: lines.slice(0, 5).join('\n') + (lines.length > 5 ? '\n…' : ''), ok: 'เพิ่ม ' + lines.length + ' รายการ' }))) return;
         this.clDraft = '';
         this.cl = { ...this.cl, adding: null };
         lines.forEach((text, i) => c.checklist.push({ id: 'tmp' + Date.now() + i, text, done: false, deptId, subId }));
@@ -184,7 +184,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         if (!window.flatpickr) { el.type = 'date'; el.value = get() || ''; el.disabled = !enabled; el.addEventListener('change', () => set(el.value || null)); return; }
         window.flatpickr(el, {
             dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', allowInput: true, clickOpens: enabled, formatDate: beFormat, parseDate: beParse, disableMobile: true,   // the พ.ศ. calendar on phones too (app.js)
-            altInputClass: (width || 'w-[6.75rem]') + ' rounded-lg border-slate-300 px-2 py-1 pr-7 text-[13px] ' + (enabled ? '' : 'bg-slate-50 text-slate-500'),
+            altInputClass: (width || 'w-[6.75rem]') + ' rounded-lg border-slate-300 px-2 py-1 pr-7 text-xs ' + (enabled ? '' : 'bg-slate-50 text-slate-500'),
             defaultDate: get() || null,
             onChange: (d, str) => { if (enabled && str !== (get() || '')) set(str || null); },
         });

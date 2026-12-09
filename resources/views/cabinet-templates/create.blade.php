@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('cabinet-templates.index')" label="เทมเพลตทั้งหมด" />
-            <h1 class="text-lg font-semibold text-slate-900">New Cabinet Template</h1>
+            <div class="min-w-0">
+                <h1 class="text-lg font-semibold text-slate-900">New Cabinet Template</h1>
+                <x-breadcrumb :items="[['ตั้งค่า', route('settings.index')], ['เทมเพลตตู้/เช็คลิสต์', route('cabinet-templates.index')], ['เทมเพลตใหม่']]" />
+            </div>
         </div>
     </x-slot>
 
@@ -29,7 +32,7 @@
                 <p class="text-xs text-slate-400 mt-4">หลังสร้างเทมเพลตแล้ว คุณสามารถเพิ่ม Task / Sub Task / Checklist ได้จากหน้ารายละเอียดเทมเพลต</p>
                 <div class="mt-6 flex justify-end gap-3">
                     <a href="{{ route('cabinet-templates.index') }}" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</a>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">สร้างเทมเพลต</button>
+                    <button type="submit" class="btn btn-primary">สร้างเทมเพลต</button>
                 </div>
             </form>
         </x-card>

@@ -1,10 +1,11 @@
-{{-- A project's PMO status the way Planning shows it: a dot in the status colour on a light tint of it. --}}
+{{-- A project's PMO status the way Planning shows it (its Thai name, Project::$statuses - 2026-12-02: no longer English): a lamp
+     (dot) in the status colour on a light tint of it, in the .badge shape. --}}
 @props(['status'])
 @php
     $color = \App\Services\PlanningBoard::statusColor($status);
-    $label = ['draft' => 'Draft', 'planning' => 'Planning', 'in_progress' => 'In Progress', 'on_hold' => 'On Hold', 'completed' => 'Completed', 'cancelled' => 'Cancelled'][$status] ?? $status;
+    $label = \App\Models\Project::$statuses[$status] ?? $status;
 @endphp
-<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold']) }}
+<span {{ $attributes->merge(['class' => 'badge gap-1.5']) }}
       style="background: {{ $color }}1f; color: color-mix(in srgb, {{ $color }} 70%, #0f172a)">
     <span class="h-1.5 w-1.5 rounded-full" style="background: {{ $color }}"></span>{{ $label }}
 </span>

@@ -109,7 +109,7 @@ class PmWeekTest extends TestCase
         $this->assertSame(['pack' => ['done' => true, 'at' => '16/11'], 'bill' => ['done' => false, 'at' => null], 'depart' => null, 'deliver' => null],
             $fat['cabinetList'][0]['shipMap'], 'the table: packed 16/11, not billed, no items for the last two');
         $this->assertSame([1, true], [$fat['cabinetList'][0]['round'], $fat['cabinetList'][0]['roundDraft']], 'in round 1, still a draft');
-        $this->assertSame(['A', null, null], [$fat['no'], $fat['sales'], $fat['site']], 'the SO number on the card; no sales person or site given');
+        $this->assertSame(['A', null, null], [$fat['no'], $fat['team'], $fat['site']], 'the SO number on the card; no team or site given');
         $this->assertSame('23–29 พ.ย. 2569', app(PmWeek::class)->build($this->pm, offset: 1)['board']['label'], 'the › button: next week, Monday to Sunday');
 
         // the panel's overview: both projects run, the Busbar work to chase first (its FAT is Friday)
@@ -150,7 +150,7 @@ class PmWeekTest extends TestCase
         // no delivery date: no round yet, and a round with no date - both wait in รอแจ้งวันส่ง
         $due('NOROUND', '2026-11-19');
         ProjectDelivery::forceCreate(['project_id' => $due('NODATE', '2026-11-19')->project_id, 'round' => 1, 'delivery_date' => '2026-11-19', 'date_pending_at' => '2026-11-15 10:00', 'status' => ProjectDelivery::WAITING, 'cabinet_ids' => []]);
-        $round($due('BEHIND', '2026-11-28'), '2026-11-20');   // delivers Friday, behind its time but no Task due: grey
+        $round($due('BEHIND', '2026-11-28'), '2026-11-20');   // delivers Friday, behind its time but no Task due: orange (ช้ากว่าแผน, 2026-12-08)
         $round($due('MADE', '2026-11-24', 'completed'), '2026-11-17');   // all done (built and packed): pink
         $round($due('OUT', '2026-11-16', 'completed'), '2026-11-17', ProjectDelivery::DEPARTED);   // gone out of the factory: pink
         $round($due('GONE', '2026-11-12'), '2026-11-12', ProjectDelivery::DEPARTED);   // went out last week, its cabinets not ticked done: not carried to today
@@ -170,12 +170,12 @@ class PmWeekTest extends TestCase
         $this->assertSame([['READY', 'green', 'พร้อมห่อ', ''], ['OUT', 'shipped', 'ออกจากโรงงานแล้ว', ''], ['MADE', 'shipped', 'พร้อมส่ง', '']], $cards(1));
         $this->assertSame([['OLD', 'red', 'กำลังผลิต', 'เกินกำหนด'], ['TODAY', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(2));
         $this->assertSame([['SOON', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(3), 'the first of its two rounds');
-        $this->assertSame([['BEHIND', 'gray', 'กำลังผลิต', '']], $cards(4));
+        $this->assertSame([['BEHIND', 'orange', 'กำลังผลิต', 'ช้ากว่าแผน']], $cards(4), 'behind plan with no Task due: orange, said');
         $this->assertSame([['LATER', 'gray', 'กำลังผลิต', '']], $cards(5), 'Saturday has its own column');
         $this->assertSame(['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'], array_column($board['days'], 'short'));
         $this->assertSame([null, null], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'why'), 'behind the time used is not said: the card shows the production %');
         $this->assertSame([20, 20], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'made'));
-        $this->assertEquals(['red' => 1, 'orange' => 2, 'fat' => 0, 'gray' => 2, 'green' => 1, 'shipped' => 2], $board['tags']);
+        $this->assertEquals(['red' => 1, 'orange' => 3, 'fat' => 0, 'gray' => 1, 'green' => 1, 'shipped' => 2, 'there' => 0], $board['tags']);
 
         $s = $board['days'][3]['items'][0];
         // each cabinet says which round it is in (its first) and where that round stands for it: waiting, nothing done yet
@@ -198,8 +198,8 @@ class PmWeekTest extends TestCase
         $this->assertSame([], app(PmWeek::class)->build($this->pm, offset: -1)['board']['pending'], 'only the week of today lists it');
         $this->assertSame(['OLD'], array_column(app(PmWeek::class)->build($this->pm, offset: -1)['board']['days'][1]['items'], 'no'), 'last week shown: on its own day');
         $next = app(PmWeek::class)->build($this->pm, offset: 1)['board']['days'];
-        $this->assertSame([['F', 'fat'], ['NEXT', 'gray']], [[$next[0]['items'][0]['no'], $next[0]['items'][0]['tag']], [$next[3]['items'][0]['no'], $next[3]['items'][0]['tag']]],
-            'FAT keeps its card; NEXT is on its delivery day, grey: the project ends tomorrow but no Task is due');
+        $this->assertSame([['F', 'fat'], ['NEXT', 'orange', 'ช้ากว่าแผน']], [[$next[0]['items'][0]['no'], $next[0]['items'][0]['tag']], [$next[3]['items'][0]['no'], $next[3]['items'][0]['tag'], $next[3]['items'][0]['ev']]],
+            'FAT keeps its card; NEXT is on its delivery day, orange: no Task is due but the project, ending tomorrow, is behind plan');
     }
 
     public function test_a_slipped_fat_and_a_sent_back_delivery_wait_on_the_pm(): void
@@ -215,6 +215,26 @@ class PmWeekTest extends TestCase
         $this->assertSame('ฝ่ายจัดส่งตีกลับ ส่งมอบรอบ 1 · รถไม่ว่าง', $stuck[1]['what']);
     }
 
+    public function test_a_fat_round_with_no_result_is_gone_once_its_cabinets_went_out(): void
+    {
+        // its one cabinet delivered on the 16th; its FAT (no result) on the 19th: not on the board, not chased
+        $p = $this->project('SENT', '2026-12-10');
+        $c = $this->cabinet($p, 'MO-S');
+        ProjectFat::forceCreate(['project_id' => $p->id, 'round' => 1, 'fat_date' => '2026-11-19', 'status' => ProjectFat::SCHEDULED]);
+        ProjectFat::forceCreate(['project_id' => $p->id, 'round' => 2, 'fat_date' => '2026-11-12', 'status' => ProjectFat::SCHEDULED]);
+        ProjectDelivery::forceCreate(['project_id' => $p->id, 'round' => 1, 'delivery_date' => '2026-11-16', 'status' => ProjectDelivery::DELIVERED, 'cabinet_ids' => [$c->id]]);
+        // a cabinet still in the factory keeps its FAT
+        $q = $this->project('HERE', '2026-12-10');
+        $d = $this->cabinet($q, 'MO-H');
+        ProjectFat::forceCreate(['project_id' => $q->id, 'round' => 1, 'fat_date' => '2026-11-19', 'status' => ProjectFat::SCHEDULED, 'cabinet_ids' => [$d->id]]);
+
+        $week = app(PmWeek::class)->build($this->pm);
+        $fats = collect($week['board']['days'])->flatMap(fn ($day) => $day['items'])->where('kind', 'fat')->pluck('no')->all();
+
+        $this->assertSame(['HERE'], $fats);
+        $this->assertFalse(collect($week['stuck'])->contains(fn ($s) => $s['no'] === 'SENT' && $s['kind'] === 'fat'), 'nothing to chase');
+    }
+
     public function test_two_delivery_rounds_are_two_cards_each_of_its_own_cabinets(): void
     {
         $p = $this->project('TWO', '2026-11-30');
@@ -227,26 +247,53 @@ class PmWeekTest extends TestCase
         $board = app(PmWeek::class)->build($this->pm)['board'];
         $card = fn (int $day) => collect($board['days'][$day]['items'])->firstWhere('no', 'TWO');
 
-        $this->assertSame([1, ['MO-A'], 1, 0, 20, 'gray'], [$card(1)['round'], $card(1)['roundCabinets'], $card(1)['total'], $card(1)['done'], $card(1)['made'], $card(1)['tag']], 'round 1 on Tuesday: MO-A only');
+        $this->assertSame([1, ['MO-A'], 1, 0, 20, 'red'], [$card(1)['round'], $card(1)['roundCabinets'], $card(1)['total'], $card(1)['done'], $card(1)['made'], $card(1)['tag']], 'round 1 on Tuesday: MO-A only, its day gone by and not out: red');
         $this->assertSame([2, ['MO-B'], 1, 1, 100, 'shipped'], [$card(4)['round'], $card(4)['roundCabinets'], $card(4)['total'], $card(4)['done'], $card(4)['made'], $card(4)['tag']], 'round 2 on Friday: MO-B only, done');
         $this->assertSame(['1 ตู้ยังไม่อยู่ในรอบส่ง · จบโครงการ จ. 30 พ.ย.', 1], [collect($board['pending'])->firstWhere('no', 'TWO')['when'], collect($board['pending'])->firstWhere('no', 'TWO')['total']]);
     }
 
-    public function test_a_card_says_the_team_of_its_sales_person(): void
+    public function test_a_round_that_got_there_has_its_own_colour_with_its_time_and_iv(): void
+    {
+        $p = $this->project('GOT', '2026-11-30');
+        $a = $this->cabinet($p, 'MO-A', [], 'completed');
+        $b = $this->cabinet($p, 'MO-B', [], 'completed');
+        $c = $this->cabinet($p, 'MO-C', [], 'completed');
+        ProjectDelivery::forceCreate(['project_id' => $p->id, 'round' => 1, 'delivery_date' => '2026-11-16', 'status' => ProjectDelivery::DELIVERED, 'cabinet_ids' => [$a->id],
+            'departed_at' => '2026-11-16 08:00', 'delivered_at' => '2026-11-16 10:40', 'invoice_no' => 'IV2611-0001']);
+        ProjectDelivery::forceCreate(['project_id' => $p->id, 'round' => 2, 'delivery_date' => '2026-11-17', 'status' => ProjectDelivery::DELIVERED, 'cabinet_ids' => [$b->id],
+            'departed_at' => '2026-11-17 08:00', 'delivered_at' => '2026-11-17 00:00']);
+        // on its way: still ห่อตู้แล้ว
+        ProjectDelivery::forceCreate(['project_id' => $p->id, 'round' => 3, 'delivery_date' => '2026-11-18', 'status' => ProjectDelivery::DEPARTED, 'cabinet_ids' => [$c->id], 'departed_at' => '2026-11-18 08:00']);
+
+        $board = app(PmWeek::class)->build($this->pm)['board'];
+        $card = fn (int $day) => collect($board['days'][$day]['items'])->firstWhere('no', 'GOT');
+
+        $this->assertSame(['there', 'ส่งถึงแล้ว 16 พ.ย. 10:40 · IV IV2611-0001', false, ''], [$card(0)['tag'], $card(0)['ship'], $card(0)['noIv'], $card(0)['ev']]);
+        $this->assertSame(['there', 'ส่งถึงแล้ว 17 พ.ย.', true], [$card(1)['tag'], $card(1)['ship'], $card(1)['noIv']]);
+        $this->assertSame('shipped', $card(2)['tag']);
+        $this->assertSame([1, 2], [$board['tags']['shipped'], $board['tags']['there']]);
+
+        $html = $this->actingAs($this->pm)->get(route('dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString("filter === 'there' ? '' : 'there'", $html);
+        $this->assertStringContainsString('ยังไม่มีเลข IV', $html);
+    }
+
+    public function test_a_card_says_the_team_of_its_project(): void
     {
         $salesDept = Department::create(['name' => 'ขาย', 'code' => 'SL', 'is_active' => true]);
         $team = Team::forceCreate(['department_id' => $salesDept->id, 'name' => 'ทีม A']);
         $sales = User::forceCreate(['name' => 'Maethika', 'email' => 'sales-a', 'password' => 'secret-pass', 'role' => 'member', 'department_id' => $salesDept->id, 'team_id' => $team->id, 'is_active' => true]);
         $t1 = $this->cabinet($this->project('T1', '2026-11-20'), 'MO-T1');
-        $t1->project->forceFill(['sales_person_id' => $sales->id])->save();
-        $t2 = $this->cabinet($this->project('T2', '2026-11-20'), 'MO-T2');   // no sales person: no team
+        $t1->project->forceFill(['sales_person_id' => $sales->id, 'team_id' => $team->id])->save();
+        $t2 = $this->cabinet($this->project('T2', '2026-11-20'), 'MO-T2');   // no team chosen
         foreach ([$t1, $t2] as $c) {   // both delivered on Friday
             ProjectDelivery::forceCreate(['project_id' => $c->project_id, 'round' => 1, 'delivery_date' => '2026-11-20', 'status' => ProjectDelivery::WAITING, 'cabinet_ids' => [$c->id]]);
         }
 
         $items = collect(app(PmWeek::class)->build($this->pm)['board']['days'][4]['items'])->keyBy('no');
 
-        $this->assertSame(['Maethika', 'ทีม A'], [$items['T1']['sales'], $items['T1']['team']]);
+        $this->assertSame('ทีม A', $items['T1']['team']);
+        $this->assertArrayNotHasKey('sales', $items['T1']);
         $this->assertNull($items['T2']['team']);
         $this->actingAs($this->pm)->get(route('dashboard', ['view' => 'pm']))->assertOk()->assertSee('ทีม A');
     }
@@ -263,9 +310,9 @@ class PmWeekTest extends TestCase
         $this->assertSame([2, 1, 1], [$all['projectCount'], $mine['projectCount'], $mine['myProjects']]);
 
         $this->actingAs($this->pm)->get(route('dashboard'))->assertOk()->assertViewHas('view', 'pm')
-            ->assertSeeInOrder(['16–22 พ.ย. 2569', 'เกินกำหนด', 'ใกล้ครบกำหนด', 'FAT', 'ตามแผน', 'พร้อมห่อ', 'ห่อตู้แล้ว', 'จ.', 'ศ.', 'ส.', 'อา.', 'P MINE'])
+            ->assertSeeInOrder(['16–22 พ.ย. 2569', 'ทั้งหมด', 'เกินกำหนด', 'ใกล้ครบกำหนด', 'ตามแผน', 'FAT', 'พร้อมห่อ', 'ห่อตู้แล้ว', 'ส่งถึงแล้ว', 'จ.', 'ศ.', 'ส.', 'อา.', 'P MINE'])
             // the parts the week buttons swap in (resources/js/pm-week.js), and the links they take over
-            ->assertSee(['id="pm-board"', 'id="pm-bar"', 'data-pm-nav="prev"', 'data-pm-nav="next"', 'data-pm-nav="mine"'], false);
+            ->assertSee(['id="pm-board"', 'data-pm-nav="prev"', 'data-pm-nav="next"', 'data-pm-nav="mine"'], false);
         $this->actingAs($this->pm)->get(route('dashboard', ['view' => 'pm', 'mine' => 1]))->assertOk()->assertDontSee('P THEIRS');
 
         $member = User::forceCreate(['name' => 'M', 'email' => 'm', 'password' => 'secret-pass', 'role' => 'member', 'department_id' => $this->busbar->id, 'is_active' => true]);

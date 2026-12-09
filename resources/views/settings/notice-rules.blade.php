@@ -26,13 +26,13 @@
 
         <x-card title="กฎแจ้งเตือน Checklist" subtitle="แจ้งเตือนระหว่างแผนกที่ใช้รายการร่วมกัน (คู่เทียบในเทมเพลต) เช่น คลังรับของแล้วแจ้งจัดซื้อและช่าง · แผนกที่ยังไม่มีกฎของเหตุการณ์นั้นจะแจ้งแบบเดิม · ผู้ใช้แต่ละคนยังปิดของตัวเองได้ที่ “การแจ้งเตือน”">
             <x-slot name="actions">
-                <button type="button" @click="openNew()" class="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3 py-2 text-sm font-semibold text-white hover:bg-ae-navy">
+                <button type="button" @click="openNew()" class="btn btn-primary gap-1.5">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>เพิ่มกฎ
                 </button>
             </x-slot>
 
             <div class="-mx-5 -my-4 overflow-x-auto relative">
-                <table class="w-full min-w-[56rem] text-sm">
+                <table class="data-table w-full min-w-[56rem] text-sm">
                     <thead class="bg-slate-50 text-left text-xs text-slate-500">
                         <tr>
                             <th class="py-2.5 pl-5 pr-3 font-semibold">เปิด</th>
@@ -73,7 +73,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-8 text-center text-sm text-slate-400">ยังไม่มีกฎ — ทุกแผนกแจ้งเตือนแบบเดิม · กด “เพิ่มกฎ” เพื่อเริ่ม</td></tr>
+                            <tr><td colspan="6"><x-empty-state icon="bell" title="ยังไม่มีกฎ" text="ทุกแผนกแจ้งเตือนแบบเดิม กด “เพิ่มกฎ” เพื่อเริ่ม" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -86,7 +86,7 @@
                 @csrf
                 <template x-if="editing"><span><input type="hidden" name="_method" value="PUT"><input type="hidden" name="rule_id" :value="editing"></span></template>
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-bold text-ae-navy" x-text="editing ? 'แก้ไขกฎแจ้งเตือน' : 'เพิ่มกฎแจ้งเตือน'"></h3>
+                    <h3 class="text-base font-semibold text-ae-navy" x-text="editing ? 'แก้ไขกฎแจ้งเตือน' : 'เพิ่มกฎแจ้งเตือน'"></h3>
                     <button type="button" @click="$dispatch('close-modal', 'notice-rule')" class="text-2xl leading-none text-slate-400 hover:text-slate-600" aria-label="ปิด">&times;</button>
                 </div>
 
@@ -192,12 +192,12 @@
                     </label>
                     <template x-if="editing">
                         <span class="flex gap-2">
-                            <button type="submit" :form="'rule-test-' + editing" class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">ลองส่งหาฉัน</button>
+                            <button type="submit" :form="'rule-test-' + editing" class="btn btn-secondary btn-sm text-slate-700">ลองส่งหาฉัน</button>
                             <button type="submit" :form="'rule-delete-' + editing" class="px-3 py-2 text-sm font-medium text-red-600 hover:underline">ลบ</button>
                         </span>
                     </template>
                     <button type="button" @click="$dispatch('close-modal', 'notice-rule')" class="px-3 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button class="rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white hover:bg-ae-navy">บันทึกกฎ</button>
+                    <button class="btn btn-primary">บันทึกกฎ</button>
                 </div>
             </form>
         </x-modal>
@@ -205,7 +205,7 @@
         {{-- the dialog's "ลองส่งหาฉัน" / "ลบ" submit these (a form cannot sit inside another) --}}
         @foreach ($rules as $rule)
             <form id="rule-test-{{ $rule->id }}" method="POST" action="{{ route('settings.notice-rules.test', $rule) }}" class="hidden">@csrf</form>
-            <form id="rule-delete-{{ $rule->id }}" method="POST" action="{{ route('settings.notice-rules.destroy', $rule) }}" onsubmit="return confirm('ลบกฎนี้?')" class="hidden">@csrf @method('DELETE')</form>
+            <form id="rule-delete-{{ $rule->id }}" method="POST" action="{{ route('settings.notice-rules.destroy', $rule) }}" data-confirm="ลบกฎนี้?" data-confirm-ok="ลบกฎ" class="hidden">@csrf @method('DELETE')</form>
         @endforeach
         </div>
     </x-settings-layout>

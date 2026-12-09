@@ -4,11 +4,10 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Support\Collection;
 
 /**
- * People following a project for its news (project_followers): its พนักงานขาย, ticked on the project form, and anyone who
- * can see it and pressed "ติดตามโครงการ". They hear what its people in charge hear (NotificationService::watchers): work
+ * People following a project for its news (project_followers): the people of its ทีม, chosen on the project form, and
+ * anyone who can see it and pressed "ติดตามโครงการ". They hear what its people in charge hear (NotificationService::watchers): work
  * accepted / started / done / sent back, comments, the whole project done, and the project being made. Following gives no
  * sight of a project: a follower who cannot see it hears nothing of it.
  */
@@ -20,27 +19,9 @@ class ProjectFollowers
 
     public function __construct(private NotificationService $notifications) {}
 
-    /** The people the form offers as พนักงานขาย: role "sales", or in a department named ขาย / Sale. */
-    public static function salesPeople(): Collection
-    {
-        return User::where('is_active', true)
-            ->where(fn ($q) => $q->where('role', User::ROLE_SALES)
-                ->orWhereHas('department', fn ($d) => $d->where('name', 'like', '%ขาย%')->orWhere('name', 'like', '%sale%')))
-            ->orderBy('name')->get(['id', 'name', 'department_id']);
-    }
-
-    /** sales_person as saved: the ticked people's names, then any typed for someone without an account. @param list<int> $userIds */
-    public static function salesText(array $userIds, ?string $others): ?string
-    {
-        $names = User::whereIn('id', $userIds)->orderBy('name')->pluck('name')
-            ->merge(collect(preg_split('/\s*,\s*/u', (string) $others))->filter())->unique()->implode(', ');
-
-        return $names !== '' ? mb_substr($names, 0, 255) : null;
-    }
-
     /**
-     * The project form's พนักงานขาย: the ticked people follow it (the ones unticked, if they followed only as its sales,
-     * stop). Newly ticked people hear it.
+     * These people follow it as its sales (the ones left out, if they followed only as its sales, stop). Newly added
+     * people hear it. (setTeam gives it the team's people.)
      *
      * @param  list<int>  $userIds
      */
@@ -57,6 +38,16 @@ class ProjectFollowers
         $this->notifications->followerAdded($project, $actor, $new);
     }
 
+    /**
+     * The project form's ทีม: the team's active people follow it as its sales (whoever followed only as its sales and is
+     * not in the team now stops; no team: nobody follows as its sales). Newly added people hear it.
+     */
+    public function setTeam(Project $project, User $actor): void
+    {
+        $ids = $project->team_id ? User::where('team_id', $project->team_id)->where('is_active', true)->pluck('id')->all() : [];
+        $this->setSales($project, $ids, $actor);
+    }
+
     /** "ติดตามโครงการ" / "เลิกติดตาม" (anyone who can see the project). @return bool following now */
     public function toggle(Project $project, User $user): bool
     {
@@ -68,12 +59,5 @@ class ProjectFollowers
         $project->followers()->attach($user->id, ['source' => self::SELF]);
 
         return true;
-    }
-
-    /** The names typed in sales_person that are not one of these people (shown back in the form's "ชื่ออื่น"). */
-    public static function otherNames(?string $salesPerson, Collection $people): string
-    {
-        return collect(preg_split('/\s*,\s*/u', (string) $salesPerson))->filter()
-            ->reject(fn ($n) => $people->contains('name', $n))->implode(', ');
     }
 }

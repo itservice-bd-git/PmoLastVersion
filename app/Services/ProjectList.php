@@ -31,7 +31,9 @@ class ProjectList
         }
 
         if ($status = $request->get('status')) {
-            if ($status === 'not_started') {   // the dashboard card "รอเริ่ม": Draft and Planning together
+            if ($status === 'all') {   // the "ทั้งหมด" tab: open and closed together (the closed ones last, see ordered())
+                // no status filter
+            } elseif ($status === 'not_started') {   // the dashboard card "รอเริ่ม": Draft and Planning together
                 $query->whereIn('status', [Project::STATUS_DRAFT, Project::STATUS_PLANNING]);
             } elseif ($status === 'closed') {   // "ปิดแล้ว": Completed and Cancelled together (the link under the list)
                 $query->whereIn('status', Project::LOCKED_STATUSES);
@@ -49,7 +51,7 @@ class ProjectList
 
         // ทีม: the projects whose sales person is in that team (a project's team is its sales person's)
         if ($team = (int) $request->get('team')) {
-            $query->whereHas('salesPerson', fn ($q) => $q->where('team_id', $team));
+            $query->where('team_id', $team);
         }
 
         // the dashboard cards "ล่าช้า" / "ตามแผน": in progress and past / not past the due date (Project::scopeRunningLate)
@@ -108,7 +110,7 @@ class ProjectList
             $p->customer_name,
             $p->po_no,
             $p->avt_no,
-            $p->salesPerson?->team?->name,
+            $p->team?->name,
             Project::$statuses[$p->status] ?? $p->status,
             Project::$priorities[$p->priority] ?? $p->priority,
             $p->projectManager?->name,

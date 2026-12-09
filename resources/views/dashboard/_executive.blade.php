@@ -86,7 +86,7 @@
                 <span class="block h-1.5 {{ $bar }}"></span>
                 <span class="flex flex-1 flex-col px-4 pb-3.5 pt-3">
                     <span class="flex items-baseline justify-between gap-2">
-                        <span class="text-[15px] font-semibold text-slate-800">{{ $label }}</span>
+                        <span class="text-base font-semibold text-slate-800">{{ $label }}</span>
                         <span class="text-slate-400 group-hover:text-[#C2410C]" aria-hidden="true">→</span>
                     </span>
                     <span class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $en }}</span>
@@ -104,7 +104,7 @@
     <section aria-labelledby="ov-follow" class="order-none rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200 sm:px-6 lg:order-last">
         <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2 px-1 sm:px-0">
             <div>
-                <h3 id="ov-follow" class="text-lg font-bold text-[#1C1D21]">โครงการที่ควรติดตาม</h3>
+                <h3 id="ov-follow" class="text-lg font-semibold text-[#1C1D21]">โครงการที่ควรติดตาม</h3>
                 <p class="text-sm text-slate-600"><span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Priority projects</span>
                     · <strong class="font-semibold text-[#C42B22]">ล่าช้า</strong> = เลยวันส่งแล้ว
                     · <strong class="font-semibold text-[#B3400B]">เฝ้าระวัง</strong> = มีงานย่อยเลยกำหนด หรือผลิตช้ากว่าเวลาที่ผ่านไปเกิน 10%</p>
@@ -123,9 +123,9 @@
                         <a href="{{ $p['url'] }}" class="block rounded-xl border border-slate-200 px-4 py-3 active:bg-slate-50">
                             <span class="flex items-center justify-between gap-3">
                                 <span class="font-bold text-[#1C1D21]">{{ $p['no'] }}</span>
-                                <span class="inline-flex items-center gap-1.5 text-[15px] font-bold {{ $text }}"><span class="h-2 w-2 rounded-full {{ $dot }}"></span>{{ $th }}</span>
+                                <span class="inline-flex items-center gap-1.5 text-base font-bold {{ $text }}"><span class="h-2 w-2 rounded-full {{ $dot }}"></span>{{ $th }}</span>
                             </span>
-                            <span class="mt-1 block text-[15px] font-medium text-slate-800">{{ $p['name'] }}</span>
+                            <span class="mt-1 block text-base font-medium text-slate-800">{{ $p['name'] }}</span>
                             <span class="mt-1 block text-sm font-medium {{ $text }}">{{ $p['issue'] }}</span>
                             <span class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                                 <span>ส่ง {{ $p['due'] }} <span class="{{ $p['tag'] === 'late' ? 'font-semibold text-[#C42B22]' : '' }}">({{ $p['dueNote'] }})</span></span>
@@ -139,12 +139,12 @@
 
             {{-- tablet and up: the table --}}
             <div class="hidden overflow-x-auto sm:block">
-                <table class="w-full text-[15px]">
+                <table class="w-full text-base">
                     <thead>
                         <tr class="bg-[#26282E] text-left text-white">
                             @foreach (array_filter([['เลขที่ SO', 'SO'], ['โครงการ / ลูกค้า', 'Project'], $hasPm ? ['ผู้จัดการโครงการ', 'PM'] : null, ['กำหนดส่ง', 'Due date'], ['ผลิตแล้ว เทียบเวลา', 'Progress vs time'], ['สถานะ', 'Status']]) as [$th, $en])
                                 <th scope="col" class="whitespace-nowrap px-4 py-2.5 align-bottom font-semibold {{ $loop->first ? 'rounded-l-lg' : '' }} {{ $loop->last ? 'rounded-r-lg' : '' }}">
-                                    {{ $th }}<span class="block text-[12px] font-medium uppercase tracking-wider text-slate-400">{{ $en }}</span>
+                                    {{ $th }}<span class="block text-xs font-medium uppercase tracking-wider text-slate-400">{{ $en }}</span>
                                 </th>
                             @endforeach
                         </tr>
@@ -182,14 +182,14 @@
                 </table>
             </div>
         @else
-            <p class="rounded-lg bg-emerald-50 px-4 py-6 text-center text-[15px] font-medium text-emerald-800">ไม่มีโครงการที่ล่าช้าหรือมีความเสี่ยง</p>
+            <p class="rounded-lg bg-emerald-50 px-4 py-6 text-center text-base font-medium text-emerald-800">ไม่มีโครงการที่ล่าช้าหรือมีความเสี่ยง</p>
         @endif
     </section>
 
     <div class="grid gap-5 lg:grid-cols-[3fr_2fr]">
         {{-- departments: where the late work sits, and how many running projects each still has work in --}}
         <section aria-labelledby="ov-dept" class="rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200 sm:px-6">
-            <h3 id="ov-dept" class="text-lg font-bold text-[#1C1D21]">งานค้างตามแผนก</h3>
+            <h3 id="ov-dept" class="text-lg font-semibold text-[#1C1D21]">งานค้างตามแผนก</h3>
             <p class="mb-3 text-sm text-slate-600"><span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Departments</span> · งานย่อยที่เลยกำหนด และจำนวนโครงการที่แผนกยังมีงานค้าง จาก {{ $openCount }} โครงการที่ยังไม่ปิด</p>
             @if ($departments->isNotEmpty())
                 <div class="hidden grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_6.5rem] gap-4 border-b border-slate-100 px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid">
@@ -201,7 +201,7 @@
                         <li>
                             <{{ $href ? 'a' : 'div' }} @if ($href) href="{{ $href }}" @endif
                                 class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-2 py-2.5 sm:grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_6.5rem] {{ $href ? 'hover:bg-slate-50' : '' }}">
-                                <span class="text-[15px] font-semibold leading-snug text-slate-800">{{ $d['name'] }}</span>
+                                <span class="text-base font-semibold leading-snug text-slate-800">{{ $d['name'] }}</span>
                                 <span class="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
                                     @if ($d['late'])
                                         <span class="block h-3 rounded-full bg-slate-100" role="img" aria-label="{{ $d['name'] }} เลยกำหนด {{ $d['late'] }} งาน">
@@ -212,19 +212,19 @@
                                         <span class="text-sm font-medium text-emerald-800">ไม่มีงานเลยกำหนด</span>
                                     @endif
                                 </span>
-                                <span class="whitespace-nowrap text-right text-[15px] font-bold tabular-nums text-[#1C1D21]">{{ $d['projects'] }} <span class="text-sm font-normal text-slate-600">โครงการ</span></span>
+                                <span class="whitespace-nowrap text-right text-base font-bold tabular-nums text-[#1C1D21]">{{ $d['projects'] }} <span class="text-sm font-normal text-slate-600">โครงการ</span></span>
                             </{{ $href ? 'a' : 'div' }}>
                         </li>
                     @endforeach
                 </ul>
             @else
-                <p class="rounded-lg bg-emerald-50 px-4 py-6 text-center text-[15px] font-medium text-emerald-800">ไม่มีงานค้างในแผนกใด</p>
+                <p class="rounded-lg bg-emerald-50 px-4 py-6 text-center text-base font-medium text-emerald-800">ไม่มีงานค้างในแผนกใด</p>
             @endif
         </section>
 
         {{-- cabinets due per month: what the factory actually ships --}}
         <section aria-labelledby="ov-months" class="rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200 sm:px-6">
-            <h3 id="ov-months" class="text-lg font-bold text-[#1C1D21]">ส่งมอบตู้รายเดือน</h3>
+            <h3 id="ov-months" class="text-lg font-semibold text-[#1C1D21]">ส่งมอบตู้รายเดือน</h3>
             <p class="mb-1 text-sm text-slate-600"><span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cabinet deliveries</span> · ตู้ที่มีกำหนดส่งในเดือนนั้น เสร็จแล้วเทียบกับตามแผน</p>
             <p class="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                 <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-[#1F9D74]"></span>เสร็จแล้ว</span>

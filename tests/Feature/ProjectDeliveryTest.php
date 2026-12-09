@@ -211,7 +211,7 @@ class ProjectDeliveryTest extends TestCase
         $this->assertSame(['งานจัดส่งใหม่ · จัดรถ / คน'], $this->notices($this->clerk, 'delivery_todo'));
         $this->assertSame(0, $this->member->notifications()->count(), 'another department does not hear it');
 
-        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()->assertSee('20/11/2569 · 09:00 น.')->assertSee('2 ตู้')->assertDontSee('รอแผนกจัดส่งจัดรถ / คน')->assertSee('ขอ 6 ล้อเครน + กระบะ · 3 คน');   // the state is its pill; the cabinets a count
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()->assertSee('20/11/2569 · 09:00 น.')->assertSee('2 ตู้')->assertDontSee('รอแผนกจัดส่งจัดรถ / คน')->assertSee('ยังไม่ได้จัดรถ / คน')->assertSeeInOrder(['PM ขอ', '6 ล้อเครน', '1 คัน', 'กระบะ', '1 คัน', 'คน', '3 คน', 'แผนกจัดส่งจัดให้']);   // the ask beside nothing put on it yet   // the state is its pill; the cabinets a count
         $this->actingAs($this->clerk)->get(route('deliveries.index'))->assertOk()->assertViewHas('tab', 'waiting')
             ->assertSee('SO-1')->assertSee('PM ขอ')->assertSee('6 ล้อเครน + กระบะ · 3 คน')->assertSee('จัดรถ / คน')->assertSee('ไม่รับงาน')->assertDontSee('เลือกวันส่ง');
 
@@ -281,7 +281,10 @@ class ProjectDeliveryTest extends TestCase
         $this->assertStringContainsString('รถ 2/3 คัน (น้อยกว่าที่ขอ', $this->pm->notifications()->first()->data['body']);
         $this->actingAs($this->clerk)->get(route('deliveries.index', ['round' => $d->id]))->assertSee('PM ขอ <span class="font-semibold text-slate-700">6 ล้อเครน 2 คัน + กระบะ · 3 คน</span>', false)
             ->assertSee('รถ 2/3 คัน · น้อยกว่าที่ขอ');
-        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSee('รถ 2/3 คัน');
+        // the project page sets PM's ask beside what was put on it - as they are, no verdict
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))
+            ->assertSeeInOrder(['PM ขอ', '6 ล้อเครน', '2 คัน', 'แผนกจัดส่งจัดให้', '6 ล้อเครน · 3กข-1234', 'วิชัย'])->assertDontSee('⚠')
+            ->assertSeeInOrder(['รถ', 'PM ขอ', '<b class="tabular-nums text-slate-900">3</b>', 'จัดให้', '<b class="tabular-nums text-slate-900">2</b>'], false);
 
         // the third one put on: no longer short
         $second = Vehicle::create(['name' => 'เครน 2', 'type' => '6 ล้อเครน', 'plate' => '4กข-999', 'is_active' => true]);
@@ -294,7 +297,7 @@ class ProjectDeliveryTest extends TestCase
         $this->assertSame(['กระบะ', 'กระบะ'], Project::where('project_no', 'PJ-CARS')->firstOrFail()->deliveries()->firstOrFail()->vehicle_types);
     }
 
-    public function test_the_tomorrow_tab_comes_first_with_every_round_still_to_go_tomorrow(): void
+    public function test_the_tomorrow_tab_has_every_round_still_to_go_tomorrow(): void
     {
         // today is 2026-11-10: a round on the 11th (waiting), one over the 10th-12th (scheduled), one on the 12th, one on the 11th delivered
         $one = $this->send(['delivery_date' => '2026-11-11']);
@@ -303,8 +306,9 @@ class ProjectDeliveryTest extends TestCase
         $later = $copy(3, ['delivery_date' => '2026-11-12']);
         $copy(4, ['delivery_date' => '2026-11-11', 'status' => ProjectDelivery::DELIVERED, 'delivered_at' => now()]);
 
-        $this->assertSame('tomorrow', array_key_first(DeliveryController::TABS));
-        $page = $this->actingAs($this->clerk)->get(route('deliveries.index', ['tab' => 'tomorrow']))->assertOk()->assertSeeInOrder(['ส่งพรุ่งนี้', 'รอจัดรถ', 'ส่งวันนี้']);
+        // by day first (วันนี้, พรุ่งนี้), then the steps in order, ไม่รับงาน last (2026-12-03)
+        $this->assertSame(['today', 'tomorrow', 'waiting', 'scheduled', 'departed', 'delivered', 'rejected'], array_keys(DeliveryController::TABS));
+        $page = $this->actingAs($this->clerk)->get(route('deliveries.index', ['tab' => 'tomorrow']))->assertOk()->assertSeeInOrder(['ส่งวันนี้', 'ส่งพรุ่งนี้', 'รอจัดรถ', 'จัดรถแล้ว', 'ไม่รับงาน']);
         $ids = collect($page->viewData('rows'))->pluck('id')->sort()->values()->all();
         $this->assertSame([$one->id, $span->id], $ids);
         $this->assertNotContains($later->id, $ids);
@@ -350,7 +354,7 @@ class ProjectDeliveryTest extends TestCase
             [$d->transport(), $d->people(), $d->peopleText(), $d->otherTypes(), $d->shortOfPeople()]);
         $this->assertSame('การจัดส่งรอบที่ 1: แผนกจัดส่งจัดรถแล้ว: 6 ล้อเครน · 3กข-1234, กระบะขาว · 2กข-555 · คน สมศักดิ์, วิชัย, ธนา (3/3 คน)', $this->lastLog());
         $this->assertSame(['แผนกจัดส่งจัดรถแล้ว'], $this->notices($this->pm, 'delivery'));
-        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSee('สมศักดิ์, วิชัย, ธนา (3/3 คน)')->assertSee('PM ขอ 6 ล้อเครน + กระบะ · 3 คน');
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSeeInOrder(['แผนกจัดส่งจัดให้', 'สมศักดิ์', 'ธนา', '3 คน'])->assertDontSee('ครบตามที่ PM ขอ');   // each vehicle with its people
 
         // a kind PM did not ask for and fewer people: allowed, PM hears both
         $this->assign($d, [['vehicle_id' => $this->van->id]]);
@@ -363,6 +367,82 @@ class ProjectDeliveryTest extends TestCase
         $this->actingAs($this->clerk)->get(route('deliveries.index', ['round' => $d->id]))->assertViewHas('tab', 'scheduled')->assertSee('ไม่ได้ขอ');
         $this->actingAs($this->clerk)->post(route('deliveries.reject', $d), ['reason' => 'รถไม่ว่างวันนั้น'])
             ->assertSessionHasErrors(['delivery' => 'ไม่รับงานได้เฉพาะรอบที่ยังไม่ได้จัดรถ — รอบนี้จัดรถแล้ว · ติดต่อ PM เพื่อเลื่อนหรือยกเลิก']);
+    }
+
+    public function test_the_project_page_card_shows_what_pm_asked_for_beside_what_the_delivery_department_put_on_it(): void
+    {
+        $first = $this->send(['cabinet_ids' => [$this->cab1->id]]);
+        $this->assign($first, [['vehicle_id' => $this->truck->id, 'crew' => ['วิชัย']]])->assertSessionHas('success');
+        $second = $this->send(['delivery_date' => '2026-11-25', 'cabinet_ids' => [$this->cab2->id], 'vehicle_types' => ['กระบะ'], 'crew_size' => 2, 'note' => 'เข้าทางประตูหลัง']);
+
+        // the card (2026-12-03): the next round first, two lines a round; what PM asked for and the vehicles / people are in
+        // the panel it opens (_delivery), at that round
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()
+            ->assertSeeInOrder(['aria-label="การจัดส่ง"', 'ส่งถึง', '0 / 2', 'รอบ 1', 'อีก 10 วัน', 'รอบ 2', 'ลงวันส่งมอบ'], false)
+            ->assertSeeInOrder(['id="delivery-round-'.$first->id.'"', 'PM ขอ', 'สมศักดิ์', 'วิชัย', 'บางนา ประตู 2', 'คุณวิทยา'], false)
+            ->assertSeeInOrder(['id="delivery-round-'.$second->id.'"', 'เข้าทางประตูหลัง'], false)
+            ->assertSee("\$dispatch('pmo-delivery', {$second->id})", false)
+            ->assertSee('id="delivery-round-'.$second->id.'"', false);   // the panel opens at that round
+    }
+
+    public function test_the_vehicles_and_people_are_corrected_after_it_left_and_from_the_project_page(): void
+    {
+        $d = $this->send();
+        $this->pack($d, [$this->cab1, $this->cab2]);
+        $this->assign($d)->assertSessionHasNoErrors();
+        $this->actingAs($this->clerk)->post(route('deliveries.bill', $d))->assertSessionHasNoErrors();
+        $this->actingAs($this->clerk)->post(route('deliveries.depart', $d))->assertSessionHasNoErrors();
+        $scheduledAt = $d->fresh()->scheduled_at;
+
+        // on its way: another person put down - the step stays ออกจากโรงงาน, PM hears it
+        $this->actingAs($this->clerk)->get(route('deliveries.index', ['tab' => 'departed']))->assertSee('แก้รถ / คน');
+        $this->assign($d, [['vehicle_id' => $this->truck->id, 'crew' => ['ธนา']]])->assertSessionHas('success', 'บันทึกรถ / คนแล้ว');
+        $d->refresh();
+        $this->assertSame(['departed', ['สมศักดิ์', 'ธนา']], [$d->status, $d->people()]);
+        $this->assertEquals($scheduledAt, $d->scheduled_at, 'จัดรถ stays when it was');
+        $this->assertStringContainsString('แผนกจัดส่งแก้รถ / คน', $this->lastLog());
+        $this->assertSame(['แผนกจัดส่งเปลี่ยนรถ / คน'], $this->notices($this->pm->fresh(), 'delivery'));
+
+        // got there: still correctable, still ส่งถึงแล้ว
+        $this->actingAs($this->clerk)->post(route('deliveries.deliver', $d), ['delivered_at' => '2026-11-20 10:40', 'cabinet_ids' => [$this->cab1->id, $this->cab2->id]])->assertSessionHasNoErrors();
+        $this->assign($d, [['vehicle_id' => $this->van->id]])->assertSessionHasNoErrors();
+        $this->assertSame(['delivered', '4 ล้อ · 1กก-4455'], [$d->fresh()->status, $d->fresh()->transport()]);
+        $this->actingAs($this->member)->post(route('deliveries.assign', $d), ['vehicles' => [['vehicle_id' => $this->truck->id]]])->assertForbidden();
+
+        // the project page: whoever may work งานจัดส่ง gets แก้รถ / คน (that page, the round's window open); a department working on it does not
+        $edit = route('deliveries.index', ['round' => $d->id, 'edit' => 1]);
+        $this->actingAs($this->clerk)->get(route('projects.show', $this->project))->assertSee(e($edit), false);
+        CabinetSubtask::forceCreate(['cabinet_task_id' => CabinetTask::where('cabinet_id', $this->cab1->id)->value('id'), 'name' => 'ประกอบ', 'department_id' => $this->member->department_id, 'assignment_status' => 'ACCEPTED', 'status' => 'not_started', 'progress' => 0]);
+        $this->actingAs($this->member)->get(route('projects.show', $this->project))->assertOk()->assertSee('1กก-4455')->assertDontSee(e($edit), false);
+        $this->actingAs($this->clerk)->get($edit)->assertOk()->assertViewHas('tab', 'delivered')->assertSee('x-init="setTimeout(() => openAssign(', false);
+        $this->actingAs($this->clerk)->get(route('deliveries.index', ['round' => $d->id]))->assertDontSee('x-init="setTimeout(() => openAssign(', false);
+    }
+
+    public function test_a_delivered_round_takes_its_iv_after_the_project_is_closed(): void
+    {
+        $d = $this->send();
+        $this->pack($d, [$this->cab1, $this->cab2]);
+        $this->assign($d)->assertSessionHasNoErrors();
+        $this->actingAs($this->clerk)->post(route('deliveries.bill', $d))->assertSessionHasNoErrors();
+        $this->actingAs($this->clerk)->post(route('deliveries.depart', $d))->assertSessionHasNoErrors();
+        $arrive = fn (array $over = []) => $this->actingAs($this->clerk)->post(route('deliveries.deliver', $d), $over + ['delivered_at' => '2026-11-20 10:40', 'cabinet_ids' => [$this->cab1->id, $this->cab2->id]]);
+        $arrive()->assertSessionHasNoErrors();
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSee('ยังไม่มีเลข IV')->assertSee(e(route('deliveries.index', ['round' => $d->id, 'edit' => 'arrival'])), false);
+        $this->project->update(['status' => 'completed']);
+
+        // closed: the IV, the note and the vehicles / people still go on the delivered round
+        $arrive(['invoice_no' => 'IV2612-0001', 'issue' => 'ใบ IV มาทีหลัง'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assign($d, [['vehicle_id' => $this->van->id]])->assertSessionHasNoErrors();
+        $d->refresh();
+        $this->assertSame(['delivered', 'IV2612-0001', 'ใบ IV มาทีหลัง', '4 ล้อ · 1กก-4455'], [$d->status, $d->invoice_no, $d->issue, $d->transport()]);
+        $this->assertStringContainsString('IV IV2612-0001', ActivityLog::where('project_id', $this->project->id)->where('description', 'like', '%แก้การส่งถึง%')->latest('id')->value('description'));
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSee('IV2612-0001');
+        $this->actingAs($this->clerk)->get(route('deliveries.index', ['round' => $d->id, 'edit' => 'arrival']))->assertSee('x-init="setTimeout(() => openDeliver(', false);
+
+        // but not the rest: other cabinets, a step back
+        $arrive(['cabinet_ids' => [$this->cab1->id]])->assertSessionHasErrors(['delivery' => 'โครงการปิดแล้ว · แก้เลข IV / วันเวลา / หมายเหตุ / ไฟล์ได้ แต่เอาตู้ออกจากรอบไม่ได้']);
+        $this->actingAs($this->clerk)->post(route('deliveries.back', $d));
+        $this->assertSame(['delivered', 2], [$d->fresh()->status, count($d->fresh()->cabinet_ids)]);
     }
 
     public function test_the_vehicles_a_day_already_has_are_shown_as_busy(): void

@@ -68,6 +68,7 @@ class Project extends Model
         'owner_id',
         'sales_person_id',
         'sales_person',
+        'team_id',
         'project_owner',
         'project_manager_id',
         'start_date',
@@ -75,6 +76,7 @@ class Project extends Model
         'description',
         'remark',
         'payment_terms',
+        'warranty',
         'contract_value',
         'margin',
         'job_type_id',
@@ -107,10 +109,16 @@ class Project extends Model
         return $this->belongsTo(User::class, 'project_manager_id');
     }
 
-    /** ฝ่ายขายของโครงการ; its team is the project's team (the โครงการ list's ทีม filter). */
+    /** ฝ่ายขายของโครงการ (from before the form chose a team; kept for the record, no longer edited). */
     public function salesPerson()
     {
         return $this->belongsTo(User::class, 'sales_person_id');
+    }
+
+    /** ทีม: chosen on the project form; its people follow the project (ProjectFollowers::setTeam). */
+    public function team()
+    {
+        return $this->belongsTo(Team::class);
     }
 
     public function board()
@@ -296,8 +304,10 @@ class Project extends Model
             'due_date' => 'วันครบกำหนด',
             'project_owner' => 'เจ้าของโครงการ',
             'sales_person' => 'พนักงานขาย',
+            'team_id' => 'ทีม',
             'project_manager_id' => 'ผู้จัดการโครงการ',
             'payment_terms' => 'เงื่อนไขการชำระ',
+            'warranty' => 'การรับประกัน',
             'job_type_id' => 'ประเภทงาน',
         ];
     }
@@ -314,6 +324,10 @@ class Project extends Model
 
         if ($field === 'project_manager_id' && $value) {
             return User::find($value)?->name ?? "#{$value}";
+        }
+
+        if ($field === 'team_id' && $value) {
+            return Team::find($value)?->name ?? "#{$value}";
         }
 
         if ($field === 'job_type_id' && $value) {

@@ -155,9 +155,11 @@ class AssignmentDispatchTest extends TestCase
         $this->assertSame('ASSIGNED', $subtask->fresh()->assignment_status);
     }
 
-    public function test_sidebar_link_only_shows_for_admin_and_pm(): void
+    public function test_the_page_is_off_the_menu_for_now_but_still_opens(): void
     {
-        $this->actingAs($this->user(User::ROLE_ADMIN))->get(route('dashboard'))->assertSee(route('assignments.index'), false);
-        $this->actingAs($this->user(User::ROLE_MEMBER))->get(route('dashboard'))->assertDontSee(route('assignments.index'), false);
+        // 2026-12-03: work is not handed out from this page, so the menu leaves it out - even for Admin / PM
+        $this->actingAs($this->user(User::ROLE_ADMIN))->get(route('dashboard'))->assertDontSee('href="'.route('assignments.index').'"', false);
+        $this->actingAs($this->user(User::ROLE_MEMBER))->get(route('dashboard'))->assertDontSee('href="'.route('assignments.index').'"', false);
+        $this->actingAs($this->user(User::ROLE_ADMIN))->get(route('assignments.index'))->assertOk();
     }
 }

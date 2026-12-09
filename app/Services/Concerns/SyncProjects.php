@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\CabinetCopyService;
 use App\Services\ProjectDates;
+use App\Services\ProjectFollowers;
 use App\Services\ProjectLock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,7 @@ trait SyncProjects
             $map['due_date'] = $this->date($f['date']);
         }
         // the project's own record (customer, PO, PM, ...): Admin / PM only, like the dispatch side of PMO
-        $info = ['customer' => 'customer_name', 'customerPhone' => 'customer_phone', 'poNo' => 'po_no', 'soNo' => 'sales_order_no', 'owner' => 'project_owner', 'salesPerson' => 'sales_person',
+        $info = ['customer' => 'customer_name', 'customerPhone' => 'customer_phone', 'poNo' => 'po_no', 'soNo' => 'sales_order_no', 'owner' => 'project_owner', 'teamId' => 'team_id',
             'managerId' => 'project_manager_id', 'paymentTerms' => 'payment_terms', 'jobTypeId' => 'job_type_id', 'pmoStatus' => 'status',
             'contractValue' => 'contract_value', 'margin' => 'margin'];
         if (array_intersect_key($f, $info)) {
@@ -77,6 +78,9 @@ trait SyncProjects
         }
         if ($map) {
             $this->editor->update($project, $map);   // same validation as the project form; the model's own guards (closing a project) apply
+            if ($project->wasChanged('team_id')) {
+                app(ProjectFollowers::class)->setTeam($project, $user);   // the new team's people follow it (as on the project form)
+            }
         }
 
         return null;
@@ -185,10 +189,11 @@ trait SyncProjects
         $extra = Validator::make([
             'customer_phone' => trim((string) ($op['customerPhone'] ?? '')) ?: null,
             'job_type_id' => ($op['jobTypeId'] ?? null) ?: null,
+            'team_id' => ($op['teamId'] ?? null) ?: null,
             'contract_value' => Project::cleanAmount($op['contractValue'] ?? null),
             'margin' => Project::cleanAmount($op['margin'] ?? null),
         ], [
-            'customer_phone' => ['nullable', 'string', 'max:50'], 'job_type_id' => ['nullable', 'exists:job_types,id'],
+            'customer_phone' => ['nullable', 'string', 'max:50'], 'job_type_id' => ['nullable', 'exists:job_types,id'], 'team_id' => ['nullable', 'exists:teams,id'],
             'contract_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999999'], 'margin' => ['nullable', 'numeric', 'max:9999999999999'],
         ], ['contract_value.numeric' => 'มูลค่างานต้องเป็นตัวเลข', 'margin.numeric' => 'Margin ต้องเป็นตัวเลข'])->validate();
         if (! $user->allows('data.finance')) {   // not theirs to set (Settings > สิทธิ์การใช้งาน)
@@ -206,6 +211,7 @@ trait SyncProjects
             'board_id' => $this->boardIdOf($op['boardId'] ?? null),
             'project_manager_id' => User::where('is_active', true)->whereIn('role', Project::MANAGER_ROLES)->find((int) ($op['managerId'] ?? 0))?->id,
         ]);
+        app(ProjectFollowers::class)->setTeam($project, $user);   // the team's people follow it
         $this->created = $project->id;
 
         return "สร้างโครงการ {$project->project_no} แล้ว";

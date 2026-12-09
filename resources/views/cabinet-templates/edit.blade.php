@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('cabinet-templates.show', $template)" :label="$template->name" />
-            <h1 class="text-lg font-semibold text-slate-900">Edit Template — {{ $template->name }}</h1>
+            <div class="min-w-0">
+                <h1 class="text-lg font-semibold text-slate-900">Edit Template — {{ $template->name }}</h1>
+                <x-breadcrumb :items="[['ตั้งค่า', route('settings.index')], ['เทมเพลตตู้/เช็คลิสต์', route('cabinet-templates.index')], [$template->name, route('cabinet-templates.show', $template)], ['แก้ไข']]" />
+            </div>
         </div>
     </x-slot>
 
@@ -34,7 +37,7 @@
                 </div>
                 <div class="mt-6 flex justify-end gap-3">
                     <a href="{{ route('cabinet-templates.show', $template) }}" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</a>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                    <button type="submit" class="btn btn-primary">บันทึก</button>
                 </div>
             </form>
         </x-card>

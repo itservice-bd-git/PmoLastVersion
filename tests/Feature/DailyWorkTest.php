@@ -132,7 +132,9 @@ class DailyWorkTest extends TestCase
         $work = $this->dayOfWork();
         $team = Team::forceCreate(['department_id' => $this->production->id, 'name' => 'ทีมขายเหนือ']);
         $sales = User::forceCreate(['name' => 'S', 'email' => 'sales-1', 'password' => 'secret-pass', 'role' => 'sales', 'is_active' => true, 'team_id' => $team->id]);
-        Project::where('project_no', 'SO-OPEN')->update(['sales_person_id' => $sales->id]);
+        $jobType = \App\Models\JobType::forceCreate(['name' => 'ตู้ MDB']);
+        Project::where('project_no', 'SO-OPEN')->update(['sales_person_id' => $sales->id, 'team_id' => $team->id, 'job_type_id' => $jobType->id, 'customer_name' => 'ลูกค้า ก']);
+        Project::where('project_no', 'SO-CLOSED')->update(['sales_person' => 'เซลพิมพ์เอง']);
         $this->project('SO-IDLE');
         $open = Project::where('project_no', 'SO-OPEN')->first();
         $open->forceFill(['due_date' => '2026-10-20'])->saveQuietly();   // past due, nothing made: late
@@ -145,7 +147,14 @@ class DailyWorkTest extends TestCase
         $this->assertSame(['waiting' => 1, 'inProgress' => 1, 'overdue' => 1, 'pending' => 2], array_intersect_key($openRow, array_flip(['pending', 'waiting', 'inProgress', 'overdue'])));
         $this->assertSame([['name' => 'Production', 'count' => 2]], $openRow['pendingDepartments']);
         $this->assertSame(['late', -1, route('projects.show', $open)], [$openRow['dueTone'], $openRow['daysLeft'], $openRow['url']]);
-        $this->assertSame(['ทีมขายเหนือ', ''], [$openRow['team'], $rows['SO-CLOSED']['team']], 'the sales person\'s team');
+        $this->assertSame(['ทีมขายเหนือ', ''], [$openRow['team'], $rows['SO-CLOSED']['team']], 'the project\'s team');
+        // the card's ลูกค้า, ประเภทงาน and ตู้เสร็จ x/y, as on the dashboard (ทีม in place of เซล)
+        $this->assertSame(['ลูกค้า ก', 'ตู้ MDB', ''], [$openRow['customer'], $openRow['jobType'], $rows['SO-IDLE']['jobType']]);
+        $this->assertArrayNotHasKey('sales', $openRow);
+        $openCabinets = Cabinet::where('project_id', $open->id);
+        $this->assertSame([(clone $openCabinets)->where('status', Cabinet::STATUS_COMPLETED)->count(), $openCabinets->count()], [$openRow['cabinetsDone'], $openRow['cabinetsTotal']]);
+        Cabinet::where('project_id', $open->id)->limit(1)->update(['status' => Cabinet::STATUS_COMPLETED]);
+        $this->assertSame(1, collect(app(DailyWork::class)->build(null, today(), by: DailyWork::BY_PROJECT)['departments'])->firstWhere('projectNo', 'SO-OPEN')['cabinetsDone'], 'a finished cabinet counts');
         $this->assertSame(2, $openRow['ticked'], 'the Checklist items ticked today (completedByChecklist\'s two ticks; yesterday\'s tick not)');
         $this->assertSame(2, $openRow['tickedToday']);
         $this->assertSame([Carbon::parse('2026-10-21 11:15')->getTimestamp(), 'วันนี้ 11:15'], [$openRow['lastTickAt'], $openRow['lastTickLabel']], 'the latest tick: for "เคลื่อนไหวล่าสุด"');

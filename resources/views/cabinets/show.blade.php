@@ -2,9 +2,10 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('projects.show', [$cabinet->project, 'tab' => 'cabinets'])" :label="$cabinet->project->project_no" />
-            <a href="{{ route('projects.show', [$cabinet->project, 'tab' => 'cabinets']) }}" class="hidden text-sm text-slate-400 hover:text-slate-600 sm:inline">{{ $cabinet->project->project_no }}</a>
-            <span class="hidden text-slate-300 sm:inline">/</span>
-            <h2 class="truncate text-lg font-semibold text-slate-900">{{ $cabinet->mo_no }}</h2>
+            <div class="min-w-0">
+                <h2 class="truncate text-lg font-semibold text-slate-900">{{ $cabinet->mo_no }}</h2>
+                <x-breadcrumb :items="[['โครงการ', route('projects.index')], [$cabinet->project->project_no, route('projects.show', [$cabinet->project, 'tab' => 'cabinets'])], ['ตู้ '.$cabinet->mo_no]]" />
+            </div>
         </div>
     </x-slot>
 
@@ -30,9 +31,11 @@
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
-                <h1 class="break-words text-xl font-bold text-ae-navy">{{ $cabinet->mo_no }}</h1>
-                <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                    <span>{{ $cabinet->cabinet_name }}</span>
+                {{-- the cabinet's name large, its MO under it - as the project page (name, then SO); the bar above already
+                     carries the MO (2026-12-03) --}}
+                <h1 class="break-words text-xl font-semibold text-ae-navy">{{ $cabinet->cabinet_name ?: $cabinet->mo_no }}</h1>
+                <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                    @if ($cabinet->cabinet_name)<span class="font-bold tabular-nums text-slate-900">{{ $cabinet->mo_no }}</span>@endif
                     <x-status-badge :status="$cabinet->status" id="cabinet-{{ $cabinet->id }}" />
                     @if ($cabinet->status !== \App\Models\Cabinet::STATUS_COMPLETED && $cabinet->days_remaining !== null && $cabinet->days_remaining < 0)
                         <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>เลยกำหนด {{ abs($cabinet->days_remaining) }} วัน</span>
@@ -56,29 +59,34 @@
                     </nav>
                 @endif
                 @editplan
-                <a href="{{ route('cabinets.edit', $cabinet) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">แก้ไขตู้</a>
-                <form method="POST" action="{{ route('cabinets.destroy', $cabinet) }}" onsubmit="return confirm('ยืนยันการลบตู้ {{ $cabinet->mo_no }} นี้? Task/Sub Task/Checklist ทั้งหมดของตู้นี้จะย้ายไปถังขยะ (Admin/PM กู้คืนได้)')">
-                    @csrf @method('DELETE')
-                    <button class="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100">ลบ</button>
-                </form>
+                <a href="{{ route('cabinets.edit', $cabinet) }}" class="btn btn-secondary">แก้ไขตู้</a>
+                {{-- deleting moves the cabinet and its work to the trash: in the ⋯ menu, not beside แก้ไขตู้ (2026-12-03, as ลบโครงการ) --}}
+                <div class="relative" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape="menu = false">
+                    <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="true" aria-label="เมนูเพิ่มเติม"
+                            class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                    </button>
+                    <div x-show="menu" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl">
+                        <form method="POST" action="{{ route('cabinets.destroy', $cabinet) }}" data-confirm="ลบตู้ {{ $cabinet->mo_no }}?" data-confirm-body="Task / Sub Task / Checklist ทั้งหมดของตู้นี้จะย้ายไปถังขยะ Admin / PM กู้คืนได้" data-confirm-ok="ลบตู้">
+                            @csrf @method('DELETE')
+                            <button class="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 hover:bg-red-50">ลบตู้</button>
+                        </form>
+                    </div>
+                </div>
                 @endeditplan
             </div>
         </div>
 
-        <div class="flex gap-1 overflow-x-auto border-b border-slate-200">
+        <div class="tabs" role="tablist" aria-label="ส่วนของตู้">
             <button type="button" @click="tab = 'tasks'"
-                    :class="tab === 'tasks' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                    class="whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 -mb-px">งาน ({{ $allSubtasks->count() }})</button>
+                    role="tab" :aria-selected="(tab === 'tasks').toString()" class="tab">งาน ({{ $allSubtasks->count() }})</button>
             <button type="button" @click="tab = 'remarks'; remarkTask = null"
-                    :class="tab === 'remarks' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                    class="whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 -mb-px">หมายเหตุ ({{ $remarks->count() }})</button>
+                    role="tab" :aria-selected="(tab === 'remarks').toString()" class="tab">หมายเหตุ ({{ $remarks->count() }})</button>
             @if ($canComments)
             <button type="button" @click="tab = 'comment'"
-                    :class="tab === 'comment' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                    class="whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 -mb-px">ความคิดเห็น</button>
+                    role="tab" :aria-selected="(tab === 'comment').toString()" class="tab">ความคิดเห็น</button>
             <button type="button" @click="tab = 'activity'"
-                    :class="tab === 'activity' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                    class="whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 -mb-px">ประวัติการแก้ไข</button>
+                    role="tab" :aria-selected="(tab === 'activity').toString()" class="tab">ประวัติการแก้ไข</button>
             @endif
         </div>
 
@@ -86,7 +94,7 @@
         @if ($canComments)
         <div x-show="tab === 'comment'" x-cloak>
             <x-comment-thread :comments="$comments" note-route="cabinets.notes.store" :note-model="$cabinet"
-                               title="Comment" subtitle="ความคิดเห็น/บันทึกของตู้นี้ เรียงล่าสุดก่อน" />
+                               title="ความคิดเห็น" subtitle="ความคิดเห็น/บันทึกของตู้นี้ เรียงล่าสุดก่อน" />
         </div>
 
         <div x-show="tab === 'activity'" x-cloak>
@@ -98,7 +106,7 @@
 
             {{-- ===== cabinet facts ===== --}}
             <aside aria-label="ข้อมูลตู้" class="w-full space-y-4 lg:w-72 lg:shrink-0">
-                <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="card">
                     <div class="space-y-2 border-b border-slate-100 p-4">
                         <div class="flex items-baseline justify-between text-xs text-slate-500">
                             <span>ความคืบหน้าตู้</span>
@@ -120,7 +128,7 @@
                                         <button type="button" @click="$dispatch('open-modal', 'project-date-history')" class="text-xs font-semibold text-blue-700 hover:underline">ประวัติ ›</button>
                                     @endif
                                     @if ($canDates && $cabinet->due_date)
-                                        <button type="button" @click="$dispatch('open-modal', 'project-dates')" class="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">เลื่อน / แก้วัน</button>
+                                        <button type="button" @click="$dispatch('open-modal', 'project-dates')" class="btn btn-secondary btn-xs">เลื่อน / แก้วัน</button>
                                     @endif
                                 </span>
                             @endif
@@ -158,7 +166,7 @@
                 {{-- Settings > สีสถานะ Checklist: each status of the cabinet and how many items carry it (live, from the lists below);
                      a row filters the lists to it and scrolls to its first item --}}
                 @if ($tagCatalog)
-                    <div x-show="$store.checklistTags.tally().length" x-cloak class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                    <div x-show="$store.checklistTags.tally().length" x-cloak class="card overflow-hidden"
                          x-data="{ showTag(id) {
                             this.tab = 'tasks';
                             window.dispatchEvent(new CustomEvent('checklist-tag-filter', { detail: { id } }));
@@ -207,11 +215,13 @@
             {{-- ===== the work list: one card per task (open / close), its sub tasks inside, each opening its checklist ===== --}}
             <div class="min-w-0 flex-1 basis-[32rem] space-y-4">
                 @if ($cabinet->tasks->isEmpty() && ! auth()->user()->canSeeAllWork())
-                    <x-card><p class="text-sm text-slate-500">ตู้นี้ยังไม่มีงานของแผนกคุณ</p></x-card>
+                    <x-card><x-empty-state compact icon="task" title="ตู้นี้ยังไม่มีงานของแผนกคุณ" /></x-card>
                 @endif
                 @foreach ($cabinet->tasks as $task)
                     <x-card class="!p-0 scroll-mt-20" id="task-card-{{ $task->id }}">
-                        <details open class="group">
+                        {{-- a Task all done starts folded (2026-12-02): the work still to do comes up without scrolling past it;
+                             a link to one of its Sub Tasks unfolds it (linkedSubtask, cabinet-page.js) --}}
+                        <details @if ($task->progress < 100) open @endif class="group">
                             <summary class="list-none cursor-pointer px-5 py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                                 <div class="flex flex-wrap items-center gap-3 min-w-0">
                                     <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
@@ -219,7 +229,7 @@
                                     @if ($tagCatalog)
                                         {{-- its items' statuses, added up (only the ones it has) --}}
                                         <template x-for="t in $store.checklistTags.tally(@js($task->subtasks->pluck('id')->values()))" :key="t.id">
-                                            <span class="inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold" :style="'background:' + t.bg + ';color:' + t.fg" :title="t.name + ' ' + t.n + ' รายการ'">
+                                            <span class="inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs font-semibold" :style="'background:' + t.bg + ';color:' + t.fg" :title="t.name + ' ' + t.n + ' รายการ'">
                                                 <span class="h-2 w-2 rounded-full" :style="'background:' + t.dot"></span><span x-text="t.name + ' ' + t.n"></span></span>
                                         </template>
                                     @endif
@@ -232,10 +242,10 @@
                                     @endif
                                     <x-status-badge :status="$task->status" id="task-{{ $task->id }}" />
                                     @if ($task->start_date)
-                                        <span class="text-[13px] text-slate-500 whitespace-nowrap">เริ่ม <span class="font-semibold text-slate-800 tabular-nums">{{ $task->start_date->thaiDate() }}</span></span>
+                                        <span class="text-xs text-slate-500 whitespace-nowrap">เริ่ม <span class="font-semibold text-slate-800 tabular-nums">{{ $task->start_date->thaiDate() }}</span></span>
                                     @endif
                                     @if ($task->due_date)
-                                        <span class="text-[13px] text-slate-500 whitespace-nowrap">จบ <span class="font-semibold text-slate-800 tabular-nums">{{ $task->due_date->thaiDate() }}</span></span>
+                                        <span class="text-xs text-slate-500 whitespace-nowrap">จบ <span class="font-semibold text-slate-800 tabular-nums">{{ $task->due_date->thaiDate() }}</span></span>
                                         @if ($task->status !== \App\Models\CabinetTask::STATUS_COMPLETED)
                                             <span class="text-xs font-medium px-1.5 py-0.5 rounded whitespace-nowrap {{ $task->days_remaining < 0 ? 'bg-red-100 text-red-700' : ($task->days_remaining <= 3 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500') }}">
                                                 {{ $task->days_remaining >= 0 ? 'เหลือ '.$task->days_remaining.' วัน' : 'เลยกำหนด '.abs($task->days_remaining).' วัน' }}
@@ -243,13 +253,14 @@
                                         @endif
                                     @endif
                                     @editplan
-                                    <button type="button" x-data @click.stop.prevent="$dispatch('open-modal', 'edit-task-{{ $task->id }}')" class="text-xs font-medium text-blue-600 hover:underline shrink-0">แก้ไข</button>
+                                    {{-- แก้ไข as a grey pencil (2026-12-03): the work's name reads first --}}
+                                    <button type="button" x-data @click.stop.prevent="$dispatch('open-modal', 'edit-task-{{ $task->id }}')" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="แก้ไข Task" aria-label="แก้ไข Task {{ $task->name }}"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                     @endeditplan
                                 </div>
                                 <div class="w-full sm:w-52 sm:shrink-0">
                                     <div class="flex items-center justify-end gap-2 mb-1">
                                         <span class="text-sm font-bold text-slate-800" id="progress-value-task-{{ $task->id }}">{{ $task->progress }}%</span>
-                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                        <span class="badge gap-1 text-blue-700 bg-blue-50">
                                             <span id="checklist-count-task-{{ $task->id }}">{{ $task->checklist_counts['completed'] }}/{{ $task->checklist_counts['total'] }}</span> Checklists
                                         </span>
                                     </div>
@@ -277,7 +288,7 @@
                                                 <button type="button" class="inline-flex items-center gap-0.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                                         data-status-menu-toggle aria-haspopup="menu" aria-expanded="false" title="อัปเดตสถานะงาน">
                                                     {{-- the work's one status (SubtaskAssignmentRules::work_status_*), kept live by applyAssignment (assignment.js) --}}
-                                                    <span id="work-status-{{ $subtask->id }}" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap {{ $subtask->work_status_class }}">{{ $subtask->work_status_label }}</span>
+                                                    <span id="work-status-{{ $subtask->id }}" class="badge badge-status {{ $subtask->work_status_class }}">{{ $subtask->work_status_label }}</span>
                                                     <span class="text-xs text-slate-500" aria-hidden="true">▾</span>
                                                 </button>
                                                 {{-- a click here must not fold the Sub Task, but must still reach the page's handler (รับงาน / เริ่มงาน, _assignment-scripts): prevent, never stop --}}
@@ -285,10 +296,10 @@
                                                     @include('cabinets.partials._assignment', ['subtask' => $subtask, 'departments' => $departments, 'stepBar' => false])
                                                 </div>
                                                 @if ($subtask->start_date)
-                                                    <span class="text-[13px] text-slate-500 whitespace-nowrap">เริ่ม <span class="font-semibold text-slate-800 tabular-nums">{{ $subtask->start_date->thaiDate() }}</span></span>
+                                                    <span class="text-xs text-slate-500 whitespace-nowrap">เริ่ม <span class="font-semibold text-slate-800 tabular-nums">{{ $subtask->start_date->thaiDate() }}</span></span>
                                                 @endif
                                                 @if ($subtask->due_date)
-                                                    <span class="text-[13px] text-slate-500 whitespace-nowrap">จบ <span class="font-semibold text-slate-800 tabular-nums">{{ $subtask->due_date->thaiDate() }}</span></span>
+                                                    <span class="text-xs text-slate-500 whitespace-nowrap">จบ <span class="font-semibold text-slate-800 tabular-nums">{{ $subtask->due_date->thaiDate() }}</span></span>
                                                     @if ($subtask->status !== \App\Models\CabinetSubtask::STATUS_COMPLETED)
                                                         <span class="text-xs font-medium px-1.5 py-0.5 rounded whitespace-nowrap {{ $subtask->days_remaining < 0 ? 'bg-red-100 text-red-700' : ($subtask->days_remaining <= 3 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500') }}">
                                                             {{ $subtask->days_remaining >= 0 ? 'เหลือ '.$subtask->days_remaining.' วัน' : 'เลยกำหนด '.abs($subtask->days_remaining).' วัน' }}
@@ -300,14 +311,14 @@
                                                 <div class="w-full sm:w-44">
                                                     <div class="flex items-center justify-end gap-2 mb-1">
                                                         <span class="text-sm font-bold text-slate-800" id="progress-value-subtask-{{ $subtask->id }}">{{ $subtask->progress }}%</span>
-                                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                                        <span class="badge gap-1 text-blue-700 bg-blue-50">
                                                             <span id="checklist-count-subtask-{{ $subtask->id }}">{{ $subtask->checklists->where('is_completed', true)->count() }}/{{ $subtask->checklists->count() }}</span> Checklists
                                                         </span>
                                                     </div>
                                                     <x-progress-bar :value="$subtask->progress" size="sm" id="subtask-{{ $subtask->id }}" />
                                                 </div>
                                                 @editplan
-                                                <button type="button" x-data @click.stop.prevent="$dispatch('open-modal', 'edit-subtask-{{ $subtask->id }}')" class="text-xs font-medium text-blue-600 hover:underline">แก้ไข</button>
+                                                <button type="button" x-data @click.stop.prevent="$dispatch('open-modal', 'edit-subtask-{{ $subtask->id }}')" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" title="แก้ไข Sub Task" aria-label="แก้ไข Sub Task {{ $subtask->name }}"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                                 @endeditplan
                                             </div>
                                             {{-- the Sub Task's remark, seen at once (it was only in the edit window) --}}
@@ -356,7 +367,7 @@
                                 @endforelse
                                 @if ($canBuild)
                                     <div class="ml-5 py-3 pl-12 pr-5" x-data="{ open: false }">
-                                        <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.name.focus())" class="rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50">+ เพิ่ม Sub Task</button>
+                                        <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.name.focus())" class="btn btn-secondary btn-sm border-dashed text-blue-600">+ เพิ่ม Sub Task</button>
                                         <form x-show="open" x-cloak method="POST" action="{{ route('cabinet-subtasks.store', $task) }}" data-add-inline="subtask" class="flex flex-wrap items-end gap-2">
                                             @csrf
                                             <div class="min-w-[14rem] flex-1">
@@ -372,7 +383,7 @@
                                                     @endforeach
                                                 </select>
                                             </div>
-                                            <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">เพิ่ม</button>
+                                            <button class="btn btn-primary">เพิ่ม</button>
                                             <button type="button" @click="open = false" class="px-2 py-2 text-sm font-medium text-slate-500">ยกเลิก</button>
                                         </form>
                                     </div>
@@ -383,14 +394,14 @@
                 @endforeach
                 @if ($canBuild)
                     <div x-data="{ open: false }">
-                        <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.name.focus())" class="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50">+ เพิ่ม Task</button>
-                        <form x-show="open" x-cloak method="POST" action="{{ route('cabinet-tasks.store', $cabinet) }}" data-add-inline="task" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <button type="button" x-show="!open" @click="open = true; $nextTick(() => $refs.name.focus())" class="btn btn-secondary border-dashed">+ เพิ่ม Task</button>
+                        <form x-show="open" x-cloak method="POST" action="{{ route('cabinet-tasks.store', $cabinet) }}" data-add-inline="task" class="card flex flex-wrap items-end gap-2 p-4">
                             @csrf
                             <div class="min-w-[14rem] flex-1">
                                 <x-input-label value="ชื่อ Task" class="text-xs" />
                                 <x-text-input name="name" x-ref="name" class="mt-1 block w-full text-sm" maxlength="255" placeholder="เช่น QC / แพ็กสินค้า" required @keydown.escape="open = false" />
                             </div>
-                            <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">เพิ่ม</button>
+                            <button class="btn btn-primary">เพิ่ม</button>
                             <button type="button" @click="open = false" class="px-2 py-2 text-sm font-medium text-slate-500">ยกเลิก</button>
                             <p class="w-full text-xs text-slate-400">เพิ่มเฉพาะตู้นี้ · เทมเพลตไม่เปลี่ยน · แล้วเพิ่ม Sub Task ใน Task ใหม่ได้เลย</p>
                         </form>
@@ -436,17 +447,17 @@
                     <button type="submit" form="delete-task-{{ $task->id }}" class="mr-auto px-3 py-2 text-sm font-medium text-red-600 hover:underline">ลบ Task นี้</button>
                     @endeditplan
                     <button type="button" x-data @click="$dispatch('close-modal', 'edit-task-{{ $task->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                    <button type="submit" class="btn btn-primary">บันทึก</button>
                 </div>
             </form>
             @editplan
             @php
                 $taken = $task->subtasks->whereIn('assignment_status', [\App\Models\CabinetSubtask::ASSIGNMENT_ACCEPTED, \App\Models\CabinetSubtask::ASSIGNMENT_IN_PROGRESS, \App\Models\CabinetSubtask::ASSIGNMENT_COMPLETED])->count();
                 $ask = 'ลบ Task "'.$task->name.'" ของตู้นี้ พร้อม Sub Task '.$task->subtasks->count().' งาน และ Checklist '.$task->subtasks->sum(fn ($s) => $s->checklists->count()).' รายการ?'
-                    .($taken ? "\n\n⚠ มี ".$taken.' งานที่แผนกรับงานแล้ว — งานนั้นจะหายจากหน้าของแผนกด้วย' : '')
+                    .($taken ? "\n\nมี ".$taken.' งานที่แผนกรับงานแล้ว — งานนั้นจะหายจากหน้าของแผนกด้วย' : '')
                     ."\n\nกู้คืนได้จากถังขยะ · เทมเพลตไม่เปลี่ยน";
             @endphp
-            <form id="delete-task-{{ $task->id }}" method="POST" action="{{ route('cabinet-tasks.destroy', $task) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from($ask) }})" class="hidden">
+            <form id="delete-task-{{ $task->id }}" method="POST" action="{{ route('cabinet-tasks.destroy', $task) }}" data-confirm="{{ $ask }}" data-confirm-ok="ลบ Task" class="hidden">
                 @csrf @method('DELETE')
             </form>
             @endeditplan
@@ -530,17 +541,17 @@
                         <button type="submit" form="delete-subtask-{{ $subtask->id }}" class="mr-auto px-3 py-2 text-sm font-medium text-red-600 hover:underline">ลบ Sub Task นี้</button>
                         @endeditplan
                         <button type="button" x-data @click="$dispatch('close-modal', 'edit-subtask-{{ $subtask->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                        <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                        <button type="submit" class="btn btn-primary">บันทึก</button>
                     </div>
                 </form>
                 @editplan
                 @php
                     $ask = 'ลบ Sub Task "'.$subtask->name.'" ของตู้นี้ พร้อม Checklist '.$subtask->checklists->count().' รายการ?'
                         .(in_array($subtask->assignment_status, [\App\Models\CabinetSubtask::ASSIGNMENT_ACCEPTED, \App\Models\CabinetSubtask::ASSIGNMENT_IN_PROGRESS, \App\Models\CabinetSubtask::ASSIGNMENT_COMPLETED], true)
-                            ? "\n\n⚠ แผนก ".($subtask->department?->name ?? '-').' รับงานนี้แล้ว — งานจะหายจากหน้าของแผนกด้วย' : '')
+                            ? "\n\nแผนก ".($subtask->department?->name ?? '-').' รับงานนี้แล้ว — งานจะหายจากหน้าของแผนกด้วย' : '')
                         ."\n\nกู้คืนได้จากถังขยะ · เทมเพลตไม่เปลี่ยน";
                 @endphp
-                <form id="delete-subtask-{{ $subtask->id }}" method="POST" action="{{ route('cabinet-subtasks.destroy', $subtask) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from($ask) }})" class="hidden">
+                <form id="delete-subtask-{{ $subtask->id }}" method="POST" action="{{ route('cabinet-subtasks.destroy', $subtask) }}" data-confirm="{{ $ask }}" data-confirm-ok="ลบ Sub Task" class="hidden">
                     @csrf @method('DELETE')
                 </form>
                 @endeditplan

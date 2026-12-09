@@ -61,7 +61,7 @@
             </x-card>
 
             <div class="flex justify-end">
-                <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">บันทึก</button>
+                <button type="submit" class="btn btn-primary">บันทึก</button>
             </div>
         </form>
     </x-settings-layout>

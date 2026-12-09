@@ -129,6 +129,16 @@ class ProjectDelivery extends Model
         return $this->project_id;
     }
 
+    /**
+     * A round already delivered stays correctable when its project is closed (2026-12-03: the IV number comes after the
+     * close; a vehicle or a person put down wrong) - it stays delivered, the cabinets' ticks are not touched (DeliverySteps).
+     */
+    public function editableWhenClosed(): bool
+    {
+        return $this->getOriginal('status') === self::DELIVERED && $this->status === self::DELIVERED
+            && ! $this->isDirty(['project_id', 'cabinet_ids', 'round']);
+    }
+
     /** The reasons "ไม่รับงาน" offers (Settings > รถขนส่ง); "อื่น ๆ" is always there besides. */
     public static function rejectReasons(): array
     {

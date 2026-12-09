@@ -22,10 +22,11 @@ use Illuminate\Support\Collection;
  */
 class DeliveryController extends Controller
 {
+    /** by day first (วันนี้, พรุ่งนี้), then the steps in the order a round goes, then the ones sent back (2026-12-03) */
     public const TABS = [
+        'today' => 'ส่งวันนี้',
         'tomorrow' => 'ส่งพรุ่งนี้',
         'waiting' => 'รอจัดรถ',
-        'today' => 'ส่งวันนี้',
         'scheduled' => 'จัดรถแล้ว',
         'departed' => 'ออกจากโรงงาน',
         'delivered' => 'ส่งถึงแล้ว',
@@ -52,7 +53,9 @@ class DeliveryController extends Controller
         $all = ProjectDelivery::with('project', 'vehicles.vehicle', 'sender', 'rejecter', 'biller')->whereHas('project')
             ->where('status', '!=', ProjectDelivery::DRAFT)
             ->when($project, fn ($q) => $q->where('project_id', $project),
-                fn ($q) => $q->where(fn ($q) => $q->where('status', '!=', ProjectDelivery::DELIVERED)->orWhere('delivered_at', '>=', $today->copy()->subDays(self::DELIVERED_DAYS))))
+                // a round asked for by id (a notice, the project page's แก้รถ / คน) is there even when it got there long ago
+                fn ($q) => $q->where(fn ($q) => $q->where('status', '!=', ProjectDelivery::DELIVERED)->orWhere('delivered_at', '>=', $today->copy()->subDays(self::DELIVERED_DAYS))
+                    ->when($request->integer('round'), fn ($q, $id) => $q->orWhere('id', $id))))
             ->get();
         $day = fn ($d) => $d->delivery_date->format('Ymd').($d->delivery_time ?: '99');
         // a round waiting for sales is a draft again (ProjectDates) - not here; one billed before the wait goes on as usual
@@ -80,6 +83,9 @@ class DeliveryController extends Controller
             $tabs['all'] = $all->sortBy('round');
         }
         $round = $request->integer('round');
+        // ?round=&edit=1 / edit=arrival (the project page's แก้รถ / คน, แก้ข้อมูลส่งถึง · IV): that round's จัดรถ / คน or
+        // ส่งถึงแล้ว window opens by itself
+        $edit = $round ? (string) $request->input('edit', '') : '';
         $tab = $project ? 'all' : $request->input('tab');
         if (! isset($tabs[$tab])) {   // a notice's round opens on its own tab; else the first tab with work in it
             $tab = $round && ($d = $all->firstWhere('id', $round)) ? ($tabs['today']->contains('id', $d->id) ? 'today' : $d->status)
@@ -93,7 +99,7 @@ class DeliveryController extends Controller
         $files = ProjectDelivery::filesOf($tabs[$tab]->where('status', ProjectDelivery::DELIVERED)->pluck('id'));   // ใบส่งของ / รูป sent with ส่งถึงแล้ว
 
         return view('deliveries.index', [
-            'tabs' => $tabs, 'tabLabels' => self::TABS, 'tab' => $tab, 'round' => $round, 'embed' => $embed, 'project' => $project,
+            'tabs' => $tabs, 'tabLabels' => self::TABS, 'tab' => $tab, 'round' => $round, 'edit' => $edit, 'embed' => $embed, 'project' => $project,
             'rows' => $tabs[$tab]->values()->map(fn ($d) => $this->row($d, $names, $today, $files))->all(),
             'vehicles' => $vehicles,
             'busy' => $this->busy($all),
@@ -173,7 +179,7 @@ class DeliveryController extends Controller
             'carrier' => ['nullable', 'string', 'max:150'],
             'map_url' => ProjectDelivery::mapRule(),
         ], [], ['map_url' => 'ลิงก์ GPS']);
-        $again = $delivery->status === ProjectDelivery::SCHEDULED;
+        $again = $delivery->status !== ProjectDelivery::WAITING;
         $this->flow->assign($delivery, $data, $request->user());
 
         return $this->done($request, $again ? 'บันทึกรถ / คนแล้ว' : ($delivery->method === ProjectDelivery::PICKUP ? 'รับงานแล้ว' : 'จัดรถแล้ว'));

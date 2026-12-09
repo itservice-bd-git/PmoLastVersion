@@ -28,8 +28,8 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         c.text = text.trim(); c.edited = true;
         this.send([{ type: 'comment_edit', taskId: this.cur.id, commentId: c.id, text: c.text }]);
     },
-    deleteComment(c) {
-        if (!confirm('ลบคอมเมนต์นี้?')) return;
+    async deleteComment(c) {
+        if (!(await window.pmoConfirm({ title: 'ลบคอมเมนต์นี้?', ok: 'ลบคอมเมนต์' }))) return;
         this.cur.comments = this.cur.comments.filter((x) => x.id !== c.id);
         this.send([{ type: 'comment_delete', taskId: this.cur.id, commentId: c.id }]);
     },
@@ -81,7 +81,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         return rows;
     },
     remarkCount(t) { return this.remarkRows(t).length; },
-    remarkChip(on) { return 'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold ' + (on ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'); },
+    remarkChip(on) { return 'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ' + (on ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'); },
     cabRemarkCount(t, c) { return this.remarkRows(t).filter((r) => r.cabId === c.id).length; },
     remarkDepts(t) { return [...new Set(this.remarkRows(t).map((r) => r.deptId).filter(Boolean))]; },
     remarkGroups(t) {
@@ -175,9 +175,9 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         this.pick = null;
         this.send([{ type: 'subtasks_step', taskId: p.t.id, step, ids, reason }]);
     },
-    acceptAll() {
+    async acceptAll() {
         const list = this.waitingList();
-        if (!list.length || !confirm('รับงานทั้งหมด ' + this.waitingCount() + ' งาน ใน ' + new Set(list.map((w) => w.t.id)).size + ' โครงการ?\nหลังรับงานแล้วจะเปลี่ยนแผนกที่รับผิดชอบไม่ได้')) return;
+        if (!list.length || !(await window.pmoConfirm({ title: 'รับงานทั้งหมด ' + this.waitingCount() + ' งาน ใน ' + new Set(list.map((w) => w.t.id)).size + ' โครงการ?', body: 'หลังรับงานแล้วจะเปลี่ยนแผนกที่รับผิดชอบไม่ได้', ok: 'รับงานทั้งหมด' }))) return;
         this.send(list.map((w) => ({ type: 'stage_step', taskId: w.t.id, deptId: w.s.deptId, step: 'accept' })));
     },
     // a notice's link: the department's window with its "รับงาน" button (and with ?accept=1, ask to accept right away)

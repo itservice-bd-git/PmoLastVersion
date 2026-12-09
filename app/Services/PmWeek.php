@@ -80,7 +80,7 @@ class PmWeek
         $projects = Project::visibleTo($user)
             ->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED])
             ->when($mine, fn ($q) => $q->where('project_manager_id', $user->id))
-            ->with(['projectManager:id,name', 'salesPerson:id,name,team_id', 'salesPerson.team:id,name', 'jobType:id,name', 'fats', 'deliveries', 'cabinets.tasks.subtasks.department:id,name', 'cabinets.tasks.subtasks.acceptedBy:id,name'])
+            ->with(['projectManager:id,name', 'team:id,name', 'jobType:id,name', 'fats', 'deliveries', 'cabinets.tasks.subtasks.department:id,name', 'cabinets.tasks.subtasks.acceptedBy:id,name'])
             ->withAvg('cabinets', 'progress')->orderBy('due_date')->get();
         // each Sub Task knows its cabinet and project without asking again
         $projects->each(fn (Project $p) => $p->cabinets->each(fn (Cabinet $c) => $c->tasks->each(function ($t) use ($c, $p) {
@@ -176,7 +176,7 @@ class PmWeek
         $finished = fn (Collection $cabs) => $cabs->where('status', Cabinet::STATUS_COMPLETED)->count();
 
         foreach ($p->fats as $f) {
-            if (! $this->overlaps($f->fat_date, $f->lastDay(), $from, $to)) {
+            if (! $this->overlaps($f->fat_date, $f->lastDay(), $from, $to) || $this->fatOutrun($p, $f)) {
                 continue;
             }
             $cabs = $this->roundCabinets($p, $f->cabinet_ids);
@@ -271,8 +271,7 @@ class PmWeek
 
             return $e + [
                 'projectId' => $p->id, 'name' => $p->project_name, 'no' => $p->project_no, 'url' => route('projects.show', $p), 'pm' => $p->projectManager?->name ?: 'ยังไม่ระบุ',
-                'sales' => $p->salesPerson?->name ?: (trim((string) $p->sales_person) ?: null),
-                'team' => $p->salesPerson?->team?->name,   // the project's team is its sales person's (the โครงการ list's ทีม)
+                'team' => $p->team?->name,   // the project's ทีม (chosen on the project form)
                 'jobType' => $p->jobType?->name,
                 'site' => null, 'map' => null,
                 'state' => $state, 'stateText' => $states[$state], 'rank' => $rank[$state],
@@ -365,16 +364,18 @@ class PmWeek
                 if (! $on->betweenIncluded($from, $end) && ! $before) {
                     continue;
                 }
-                [$tag, $ev] = $this->workTag($cabs, $ship['out']);
+                // ส่งถึงแล้ว (2026-12-03): a colour of its own, apart from ห่อตู้แล้ว - to see what got there
+                [$tag, $ev] = $d->status === ProjectDelivery::DELIVERED ? ['there', 'ส่งถึงแล้ว']
+                    : $this->workTag($cabs, $ship['out'], $rows->get($p->id)['state'] ?? 'notstarted', $on->lt($this->today));
                 $item = $card($p, [
                     'id' => 'work-'.$p->id.'-'.$d->id, 'kind' => 'work', 'tag' => $tag, 'kindName' => 'งานผลิต', 'title' => 'ส่งรอบ '.$d->round.' · ตู้ '.$cabs->count().' ตู้',
                     // the chip says where this round's work is (พร้อมส่ง, กำลังผลิต …)
                     ...$this->stageOf($p, $cabs, $left),
                     // green and pink: the chip says it (พร้อมห่อ, พร้อมส่ง, ออกจากโรงงานแล้ว); grey: its colour says on plan - no words
-                    'ev' => in_array($tag, ['green', 'shipped', 'gray'], true) ? '' : $ev,
+                    'ev' => in_array($tag, ['green', 'shipped', 'there', 'gray'], true) ? '' : $ev,
                     'tone' => ['red' => 'red', 'orange' => 'amber', 'green' => 'green'][$tag] ?? null,
                     'when' => 'ส่ง '.self::DAY_SHORT[$on->dayOfWeekIso - 1].' '.$this->short($on).$dueText,
-                    'ship' => $ship['text'], 'shipColor' => $ship['color'],
+                    'ship' => $ship['text'], 'shipColor' => $ship['color'], 'noIv' => $ship['noIv'],
                     'evColor' => $tag === 'shipped' ? '#15803d' : null,
                     // the round and its cabinets, on the card
                     'round' => (int) $d->round, 'roundCount' => $p->deliveries->count(), 'roundId' => $d->id,
@@ -406,7 +407,7 @@ class PmWeek
         }
 
         // a day: what needs a hand first (red, orange), then the appointments, then on plan, then made
-        $order = ['red' => 0, 'orange' => 1, 'fat' => 2, 'gray' => 3, 'green' => 4, 'shipped' => 5];
+        $order = ['red' => 0, 'orange' => 1, 'fat' => 2, 'gray' => 3, 'green' => 4, 'shipped' => 5, 'there' => 6];
         foreach ($days as &$d) {
             usort($d['items'], fn ($a, $b) => [$order[$a['tag']], $a['rank']] <=> [$order[$b['tag']], $b['rank']]);
         }
@@ -452,7 +453,13 @@ class PmWeek
      *
      * @return array{0: string, 1: string} [tag, words]
      */
-    private function workTag(Collection $cabs, bool $out): array
+    /**
+     * A งานผลิต card's colour and words. Made / packed / gone out first; then what needs a hand: red - a Task past its due
+     * date, the round's day gone by and not out of the factory, or the project past its due date (เลยวันส่ง); orange - a
+     * Task due within 2 days, or the project behind plan (ช้ากว่าแผน: late Sub Tasks, or production behind the time used);
+     * else grey (on plan). (2026-12-08: behind plan and past the day were grey when no Task had a due date.)
+     */
+    private function workTag(Collection $cabs, bool $out, string $state = 'ok', bool $dayGone = false): array
     {
         $taskDays = $cabs->flatMap->tasks->filter(fn ($t) => $t->due_date && (int) $t->progress < 100)
             ->map(fn ($t) => (int) $this->today->diffInDays($t->due_date->copy()->startOfDay(), false));
@@ -464,7 +471,9 @@ class PmWeek
             $packed => ['shipped', 'ห่อตู้แล้ว'],
             $made => ['green', 'พร้อมห่อ'],
             $taskDays->contains(fn ($d) => $d < 0) => ['red', 'เกินกำหนด'],
+            $dayGone || $state === 'late' => ['red', 'เลยวันส่ง'],
             $taskDays->contains(fn ($d) => $d <= 2) => ['orange', 'ใกล้ครบกำหนด'],
+            $state === 'watch' => ['orange', 'ช้ากว่าแผน'],
             default => ['gray', 'ตามแผน'],
         };
     }
@@ -474,9 +483,13 @@ class PmWeek
     {
         $label = $d->status === ProjectDelivery::DRAFT ? 'ยังไม่ส่งให้ฝ่ายจัดส่ง'
             : $d->stateLabel().(in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED], true) && $d->firstDay()->lt($this->today) ? ' · เลยวันส่ง' : '');
+        // got there: when it did, and its IV (or that there is none yet - it often comes later)
+        $there = $d->status === ProjectDelivery::DELIVERED && $d->delivered_at;
 
         return [
-            'text' => $label.' · '.self::DAY_SHORT[$d->firstDay()->dayOfWeekIso - 1].' '.$this->short($d->firstDay()),
+            'text' => $there ? $label.' '.$this->short($d->delivered_at).($d->delivered_at->format('H:i') !== '00:00' ? ' '.$d->delivered_at->format('H:i') : '').($d->invoice_no ? ' · IV '.$d->invoice_no : '')
+                : $label.' · '.self::DAY_SHORT[$d->firstDay()->dayOfWeekIso - 1].' '.$this->short($d->firstDay()),
+            'noIv' => $there && ! $d->invoice_no,
             'color' => $d->status === ProjectDelivery::DRAFT ? '#64748b' : $d->stateColor(),
             'out' => in_array($d->status, [ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED], true),
             'site' => trim((string) $d->site) ?: null, 'map' => $d->map_url ?: null,
@@ -753,7 +766,7 @@ class PmWeek
 
         $latest = $p->fats->sortByDesc('round')->first();
         foreach ($p->fats->where('status', ProjectFat::SCHEDULED) as $f) {
-            if ($f->lastDay()->lt($this->today) && ! $f->date_pending_at) {
+            if ($f->lastDay()->lt($this->today) && ! $f->date_pending_at && ! $this->fatOutrun($p, $f)) {
                 $out[] = $base('FAT รอบ '.$f->round.' ('.$this->short($f->fat_date).') ผ่านไปแล้ว ยังไม่บันทึกผล', 'PM (FAT)', 'fat', ['date' => $this->today->copy(), 'label' => 'บันทึกผล', 'text' => 'วันนี้']);
             }
         }
@@ -783,7 +796,7 @@ class PmWeek
         $in = fn ($list) => ! $list || array_intersect($ids, array_map('intval', (array) $list));
         $options = collect();
         foreach ($p->fats->where('status', ProjectFat::SCHEDULED) as $f) {
-            if ($f->fat_date->gte($this->today) && $in($f->cabinet_ids)) {
+            if ($f->fat_date->gte($this->today) && $in($f->cabinet_ids) && ! $this->fatOutrun($p, $f)) {
                 $options->push(['date' => $f->fat_date, 'label' => 'FAT รอบ '.$f->round]);
             }
         }
@@ -836,6 +849,22 @@ class PmWeek
             'out' => $ids->diff($sent)->isEmpty(),
             'site' => trim((string) $d->site) ?: null, 'map' => $d->map_url ?: null,
         ];
+    }
+
+    /**
+     * A FAT round with no result yet whose cabinets have all left the factory (ออกจากโรงงานแล้ว / ส่งถึงแล้ว): the work went
+     * out without it, so it is not on the board, not a thing to chase and not a date ahead (2026-12-08).
+     */
+    private function fatOutrun(Project $p, ProjectFat $f): bool
+    {
+        $cabs = $this->roundCabinets($p, $f->cabinet_ids)->pluck('id');
+        if ($f->status !== ProjectFat::SCHEDULED || $cabs->isEmpty()) {
+            return false;
+        }
+        $gone = $p->deliveries->whereIn('status', [ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED])
+            ->flatMap(fn (ProjectDelivery $d) => $this->roundCabinets($p, $d->cabinet_ids)->pluck('id'));
+
+        return $cabs->diff($gone)->isEmpty();
     }
 
     private function roundCabinets(Project $p, $ids): Collection

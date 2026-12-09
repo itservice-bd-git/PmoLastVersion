@@ -118,11 +118,11 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         this.send([{ type: 'checklist', taskId: t.id, cabinetId: c.id, itemId: item.id, done: item.done }]);
     },
     // the box on a Sub Task in the checklist window: tick all its items, or untick all once every one is ticked
-    clTickAll(w) {
+    async clTickAll(w) {
         if (this.readOnly) return;
         const done = w.done < w.items.length;
         const todo = w.items.filter((i) => !!i.done !== done);
-        if (!todo.length || !confirm((done ? 'ติ๊กทั้งหมด ' : 'เอาเครื่องหมายออกทั้งหมด ') + todo.length + ' รายการใน "' + w.name + '"?')) return;
+        if (!todo.length || !(await window.pmoConfirm({ title: (done ? 'ติ๊กทั้งหมด ' : 'เอาเครื่องหมายออกทั้งหมด ') + todo.length + ' รายการใน "' + w.name + '"?', ok: done ? 'ติ๊กทั้งหมด' : 'เอาออกทั้งหมด', tone: 'primary' }))) return;
         todo.forEach((i) => { i.done = done; });
         this.send(todo.map((i) => ({ type: 'checklist', taskId: this.clTask.id, cabinetId: this.clCab.id, itemId: i.id, done })));
     },
@@ -138,7 +138,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         this.send([{ type: 'stage_field', taskId: t.id, deptId, fieldId: f.id, value }]);
     },
     async step(t, deptId, step) {
-        if (step === 'accept' && !confirm('ยืนยันรับงาน? หลังรับงานแล้วจะเปลี่ยนแผนกที่รับผิดชอบไม่ได้')) return;
+        if (step === 'accept' && !(await window.pmoConfirm({ title: 'รับงานนี้?', body: 'หลังรับงานแล้วจะเปลี่ยนแผนกที่รับผิดชอบไม่ได้', ok: 'รับงาน' }))) return;
         let reason;
         if (step === 'reject') {   // "ไม่รับงาน": every piece still waiting for this department in the project goes back to PMO
             const s = this.stageOf(t, deptId);

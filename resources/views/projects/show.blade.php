@@ -2,9 +2,11 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('projects.index')" label="รายการโครงการ" />
-            <h2 class="truncate whitespace-nowrap text-lg font-semibold text-slate-900">{{ $project->project_no }}</h2>
-            {{-- the card below shows it too: on a phone the bar keeps its room for the project number --}}
-            <span class="hidden sm:inline-flex"><x-project-status :status="$project->status" /></span>
+            <div class="min-w-0">
+                <h2 class="truncate whitespace-nowrap text-lg font-semibold text-slate-900">{{ $project->project_no }}</h2>
+                <x-breadcrumb :items="[['โครงการ', route('projects.index')], [$project->project_no]]" />
+            </div>
+            {{-- the project's status is shown once, by its name below (2026-12-03): the bar keeps its room for the number --}}
         </div>
     </x-slot>
 
@@ -18,167 +20,44 @@
 
         <x-closed-project-banner :project="$project" />
 
-        {{-- หัวโครงการ: the project on the left (name, SO, customer, status / risk / job type, follow), its FAT and next
-             delivery on the right with the buttons that open their windows (_fat / _delivery, through the pmo-fat /
-             pmo-delivery events), the rest of the actions in the ⋯ menu. --}}
-        @php
-            // $hdrFat, $hdrRounds, $hdrCanAppt, $followers: App\Services\ProjectPage
-            $hdrNext = $hdrRounds->where('status', '!=', \App\Models\ProjectDelivery::DELIVERED)->sortBy(fn ($d) => $d->firstDay()->format('Ymd').$d->delivery_time)->first();
-            $hdrRisk = ['on_track' => ['ปกติ', 'bg-emerald-50 text-emerald-800', 'bg-emerald-500'], 'watch' => ['เฝ้าระวัง', 'bg-orange-50 text-orange-800', 'bg-orange-500'],
-                'behind' => ['สูง', 'bg-red-50 text-red-800', 'bg-red-500']][$overview['summary']['pace'] ?? ''] ?? null;
-            $today = today();
-            // FAT and the next delivery round: the date large; under it how many days (or what happened) and the time
-            $range = fn ($a, $b) => \App\Models\ProjectDelivery::range($a, $b && $b->gt($a) ? $b : $a);
-            $fatDays = $hdrFat ? (int) $today->diffInDays($hdrFat->fat_date, false) : null;
-            $fatEnd = $hdrFat ? (int) $today->diffInDays($hdrFat->lastDay(), false) : null;
-            $fatTime = $hdrFat?->fat_time ? $hdrFat->fat_time.' น.' : null;
-            // [the date (null = none), the line under it, its colour, the button]
-            $fatTile = match (true) {
-                ! $hdrFat => [null, $project->due_date ? 'ครบกำหนดโครงการ '.$project->due_date->thaiDate() : '', 'text-slate-600', '+ ลงวัน FAT'],
-                // รอฝ่ายขายแจ้งกำหนดส่ง (ProjectDates): no day to count to - the old one said as such
-                (bool) $hdrFat->date_pending_at => ['รอกำหนดส่ง', \App\Models\Project::PENDING_LABEL, 'text-indigo-700', 'แก้วัน FAT'],
-                $hdrFat->status === 'passed' => [$range($hdrFat->fat_date, $hdrFat->fat_end_date), 'ผ่านแล้ว', 'text-emerald-700', 'แก้วัน FAT'],
-                $hdrFat->status === 'failed' => [$range($hdrFat->fat_date, $hdrFat->fat_end_date), 'ไม่ผ่าน · นัดรอบใหม่', 'text-red-700', 'นัด FAT รอบใหม่'],
-                $fatEnd < 0 => [$range($hdrFat->fat_date, $hdrFat->fat_end_date), 'เลย '.abs($fatEnd).' วัน · ยังไม่บันทึกผล', 'text-red-700', 'บันทึกผล FAT'],
-                $fatDays <= 0 => [$range($hdrFat->fat_date, $hdrFat->fat_end_date), 'วันนี้'.($fatTime ? ' · '.$fatTime : ''), 'text-blue-700', 'แก้วัน FAT'],
-                default => [$range($hdrFat->fat_date, $hdrFat->fat_end_date), 'อีก '.$fatDays.' วัน'.($fatTime ? ' · '.$fatTime : ''), 'text-slate-700', 'แก้วัน FAT'],
-            };
-            $dlDays = $hdrNext ? (int) $today->diffInDays($hdrNext->firstDay(), false) : null;
-            $dlEnd = $hdrNext ? (int) $today->diffInDays($hdrNext->lastDay(), false) : null;
-            $dlTime = $hdrNext?->delivery_time ? $hdrNext->delivery_time.' น.' : null;
-            $dlTile = match (true) {
-                ! $hdrRounds->count() => [null, '', 'text-slate-600'],
-                ! $hdrNext => [$range($hdrRounds->max(fn ($d) => $d->lastDay()), null), 'ส่งครบแล้ว · '.$hdrRounds->count().' รอบ', 'text-emerald-700'],
-                (bool) $hdrNext->date_pending_at => ['รอกำหนดส่ง', \App\Models\Project::PENDING_LABEL, 'text-indigo-700'],
-                $dlEnd < 0 => [$range($hdrNext->firstDay(), $hdrNext->lastDay()), 'เลย '.abs($dlEnd).' วัน · ยังไม่บันทึกว่าส่งถึง', 'text-red-700'],
-                $dlDays <= 0 => [$range($hdrNext->firstDay(), $hdrNext->lastDay()), 'วันนี้'.($dlTime ? ' · '.$dlTime : ''), 'text-blue-700'],
-                default => [$range($hdrNext->firstDay(), $hdrNext->lastDay()), 'อีก '.$dlDays.' วัน'.($dlTime ? ' · '.$dlTime : ''), 'text-slate-700'],
-            };
-            $following = $followers->contains('id', auth()->id());
-        @endphp
-        <section aria-label="หัวโครงการ" class="relative rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(11,31,58,.05),0_6px_18px_-12px_rgba(11,31,58,.18)] sm:p-5">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-7">
-                <div class="flex min-w-0 flex-1 flex-col justify-center gap-2.5 pr-12 lg:pr-0">
-                    <div>
-                        <h1 class="text-xl font-bold leading-snug text-ae-navy sm:text-[22px]">{{ $project->project_name }}</h1>
-                        <p class="mt-0.5 flex flex-wrap gap-x-3.5 text-sm text-slate-600">
-                            <span class="font-bold tabular-nums text-slate-900">{{ $project->project_no }}</span>
-                            @if ($project->customer_name)<span>{{ $project->customer_name }}</span>@endif
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <x-project-status :status="$project->status" />
-                        <x-priority-flag :priority="$project->priority" />
-                        @if ($hdrRisk)
-                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold {{ $hdrRisk[1] }}" title="ผลิตแล้ว {{ $overview['summary']['progress'] }}% · เวลาผ่านไป {{ $overview['summary']['timeElapsed'] }}%">
-                                <span class="h-1.5 w-1.5 rounded-full {{ $hdrRisk[2] }}"></span>ความเสี่ยง : {{ $hdrRisk[0] }}</span>
-                        @endif
-                        <span class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $project->jobType ? 'border-slate-200 text-slate-700' : 'border-dashed border-slate-300 text-slate-500' }}">ประเภทงาน : {{ $project->jobType?->name ?? 'ยังไม่ระบุ' }}</span>
-                        {{-- "ติดตามโครงการ": anyone who sees the project (ProjectFollowers); its พนักงานขาย follow it already --}}
-                        <form method="POST" action="{{ route('projects.follow', $project) }}" class="ml-1">
-                            @csrf
-                            <button class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $following ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}"
-                                    title="{{ $following ? 'กดเพื่อเลิกติดตาม' : 'รับแจ้งเตือนความเคลื่อนไหวของโครงการนี้' }}" aria-pressed="{{ $following ? 'true' : 'false' }}">
-                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-                                {{ $following ? 'ติดตามอยู่' : 'ติดตามโครงการ' }}
-                            </button>
-                        </form>
-                        @if ($followers->isNotEmpty())
-                            <span class="text-xs text-slate-500" title="ผู้ติดตาม">ผู้ติดตาม: {{ $followers->pluck('name')->implode(', ') }}</span>
-                        @endif
-                    </div>
-                </div>
+        {{-- แบบแฟ้ม (2026-12-03): the project's head and every field on the left, kept in sight (_spine); on the right the tabs -
+             ภาพรวม (สถานะ / FAT / การจัดส่ง, what to follow up, the cabinets), ความคิดเห็น with how many are new, ประวัติการแก้ไข --}}
+        <div class="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)]">
+            @include('projects.partials._spine')
 
-                {{-- FAT and the next delivery round: how many days, the date, the button --}}
-                <div class="grid grid-cols-2 gap-3 lg:mr-12 lg:flex lg:gap-0">
-                    <div class="flex min-w-0 flex-col gap-0.5 rounded-xl border border-slate-200 p-3 lg:min-w-[11rem] lg:rounded-none lg:border-0 lg:border-l lg:px-5 lg:py-0.5">
-                        <span class="text-[13px] font-semibold text-slate-600">วันที่ FAT @if ($hdrFat && $hdrFat->round > 1)<span class="font-normal">รอบที่ {{ $hdrFat->round }}</span>@endif</span>
-                        <span class="text-xl font-bold leading-tight tabular-nums sm:text-2xl {{ $fatTile[0] ? ($hdrFat?->date_pending_at ? 'text-indigo-700' : 'text-ae-navy') : 'text-slate-500' }}">{{ $fatTile[0] ?? 'ยังไม่ได้นัด' }}</span>
-                        <span class="flex flex-wrap items-center gap-1 text-[13px] font-semibold tabular-nums {{ $fatTile[2] }}">
-                            @if ($hdrFat?->status === 'passed')<svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>@endif
-                            {{ $fatTile[1] ?: ' ' }}</span>
-                        <span class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            @if ($hdrCanAppt)
-                                <button type="button" @click="tab = 'info'; $nextTick(() => $dispatch('pmo-fat', 'edit'))"
-                                        class="inline-flex h-10 items-center rounded-lg px-3 text-[13px] font-semibold sm:h-8 {{ $fatTile[2] === 'text-red-700' && $hdrFat?->status !== 'failed' ? 'bg-red-700 text-white hover:bg-red-800' : ($hdrFat ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50' : 'border border-dashed border-slate-400 bg-white text-slate-800 hover:bg-slate-50') }}">{{ $fatTile[3] }}</button>
-                            @endif
-                            @if ($hdrFat)
-                                <button type="button" @click="tab = 'info'; $nextTick(() => $dispatch('pmo-fat', 'show'))" class="inline-flex min-h-10 items-center text-[13px] font-semibold text-blue-700 hover:underline sm:min-h-0">รายละเอียด</button>
-                            @endif
-                        </span>
-                    </div>
-                    <div class="flex min-w-0 flex-col gap-0.5 rounded-xl border border-slate-200 p-3 lg:min-w-[12.5rem] lg:rounded-none lg:border-0 lg:border-l lg:py-0.5 lg:pl-5 lg:pr-0">
-                        <span class="text-[13px] font-semibold text-slate-600">วันที่ส่งมอบ @if ($hdrNext && $hdrRounds->count() > 1)<span class="font-normal">รอบ {{ $hdrNext->round }} จาก {{ $hdrRounds->count() }}</span>@endif</span>
-                        <span class="text-xl font-bold leading-tight tabular-nums sm:text-2xl {{ $dlTile[0] ? ($hdrNext?->date_pending_at ? 'text-indigo-700' : 'text-ae-navy') : 'text-slate-500' }}">{{ $dlTile[0] ?? 'ยังไม่ได้นัด' }}</span>
-                        <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] tabular-nums">
-                            <span class="font-semibold {{ $dlTile[2] }}">{{ $dlTile[1] ?: ' ' }}</span>
-                            @if ($hdrNext && ! $hdrNext->date_pending_at)<span class="st-pill rounded-full px-2 py-0.5 text-xs font-bold" style="--c: {{ $hdrNext->stateColor() }}">{{ $hdrNext->status === 'scheduled' && $hdrNext->cabinet_ids ? $hdrNext->step()['text'] : $hdrNext->stateLabel() }}</span>
-                                <span class="text-slate-600">{{ $hdrNext->cabinetsText() }}</span>@endif
-                        </span>
-                        <span class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            @if ($hdrCanAppt)
-                                <button type="button" @click="tab = 'info'; $nextTick(() => $dispatch('pmo-delivery', 'new'))"
-                                        class="inline-flex h-10 items-center rounded-lg bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 sm:h-8">ลงวันส่งมอบ</button>
-                            @endif
-                            @if ($hdrRounds->count())
-                                <button type="button" @click="tab = 'info'; $nextTick(() => $dispatch('pmo-delivery', 'show'))" class="inline-flex min-h-10 items-center text-[13px] font-semibold text-blue-700 hover:underline sm:min-h-0">ดูทุกรอบ</button>
-                            @endif
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            @editplan
-            {{-- the rest of the actions; deleting moves the whole project to the trash, so it sits last --}}
-            <div class="absolute right-3 top-3 sm:right-4 sm:top-4" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape="menu = false">
-                <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="true" aria-label="เมนูเพิ่มเติม"
-                        class="flex h-10 w-10 items-center justify-center rounded-[10px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 sm:h-9 sm:w-9">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-                </button>
-                <div x-show="menu" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl">
-                    <a href="{{ route('projects.edit', $project) }}" class="block rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-50">แก้ไขโครงการ</a>
-                    @if (! $project->isLocked() && $project->due_date)
-                        <button type="button" @click="menu = false; tab = 'info'; $nextTick(() => $dispatch('open-modal', 'project-dates'))" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">เลื่อน / แก้วันโครงการ</button>
+            <div class="min-w-0 space-y-4">
+                @php $canComments = auth()->user()->allows('data.comments'); @endphp
+                <div class="tabs" role="tablist" aria-label="ส่วนของโครงการ">
+                    <button type="button" @click="tab = 'info'" role="tab" :aria-selected="(tab === 'info').toString()" class="tab">ภาพรวม</button>
+                    @if ($canComments)
+                    {{-- the number: comments others wrote since this person last opened the tab (CommentReads); opening it reads them --}}
+                    <button type="button" role="tab" :aria-selected="(tab === 'comment').toString()" class="tab inline-flex items-center gap-1.5"
+                            x-data="{ unread: {{ (int) $unreadComments }} }"
+                            @click="tab = 'comment'; if (unread) { unread = 0; fetch(@js(route('projects.comments.seen', $project)), { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' } }) }">
+                        ความคิดเห็น
+                        <span x-show="unread" x-cloak class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold tabular-nums text-white"
+                              x-text="unread" :title="'ความคิดเห็นใหม่ที่ยังไม่ได้อ่าน ' + unread + ' รายการ'">{{ $unreadComments ?: '' }}</span>
+                    </button>
+                    <button type="button" @click="tab = 'activity'" role="tab" :aria-selected="(tab === 'activity').toString()" class="tab">ประวัติการแก้ไข</button>
                     @endif
-                    <button type="button" @click="menu = false; $dispatch('open-modal', 'checklist-bulk')" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">แก้ Checklist ทั้งโครงการ</button>
-                    <div class="my-1 h-px bg-slate-100"></div>
-                    <form method="POST" action="{{ route('projects.destroy', $project) }}" onsubmit="return confirm('ยืนยันการลบโครงการนี้? ตู้และงานทั้งหมดใต้โครงการจะย้ายไปถังขยะ (Admin/PM กู้คืนได้)')">
-                        @csrf @method('DELETE')
-                        <button class="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 hover:bg-red-50">ลบโครงการ</button>
-                    </form>
                 </div>
+
+                <div x-show="tab === 'info'" role="tabpanel">
+                    @include('projects.partials._info')
+                </div>
+
+                @if ($canComments)
+                <div x-show="tab === 'comment'" x-cloak>
+                    <x-comment-thread :comments="$comments" note-route="projects.notes.store" :note-model="$project"
+                                       title="ความคิดเห็น" subtitle="ความคิดเห็น/บันทึกของโครงการนี้ เรียงล่าสุดก่อน" />
+                </div>
+
+                <div x-show="tab === 'activity'" x-cloak>
+                    <x-activity-tree :url="route('projects.activity-tree', $project)" :export-url="auth()->user()->allows('page.export') ? route('projects.activity-export', $project) : null" subtitle="ประวัติการเปลี่ยนแปลงทั้งหมดของโครงการนี้ จัดกลุ่มตามตู้/งาน เรียงล่าสุดก่อน" />
+                </div>
+                @endif
             </div>
-            @endeditplan
-        </section>
-
-        <div class="flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="ส่วนของโครงการ">
-            <button type="button" @click="tab = 'info'" role="tab" :aria-selected="tab === 'info'"
-                    :class="tab === 'info' ? 'bg-ae-navy text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-800'"
-                    class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold">ข้อมูลโครงการ</button>
-            @if (auth()->user()->allows('data.comments'))
-            <button type="button" @click="tab = 'comment'" role="tab" :aria-selected="tab === 'comment'"
-                    :class="tab === 'comment' ? 'bg-ae-navy text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-800'"
-                    class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold">ความคิดเห็น</button>
-            <button type="button" @click="tab = 'activity'" role="tab" :aria-selected="tab === 'activity'"
-                    :class="tab === 'activity' ? 'bg-ae-navy text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-800'"
-                    class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold">ประวัติการแก้ไข</button>
-            @endif
         </div>
-
-        <div x-show="tab === 'info'" role="tabpanel">
-            @include('projects.partials._info')
-        </div>
-
-        @if (auth()->user()->allows('data.comments'))
-        <div x-show="tab === 'comment'" x-cloak>
-            <x-comment-thread :comments="$comments" note-route="projects.notes.store" :note-model="$project"
-                               title="Comment" subtitle="ความคิดเห็น/บันทึกของโครงการนี้ เรียงล่าสุดก่อน" />
-        </div>
-
-        <div x-show="tab === 'activity'" x-cloak>
-            <x-activity-tree :url="route('projects.activity-tree', $project)" :export-url="auth()->user()->allows('page.export') ? route('projects.activity-export', $project) : null" subtitle="ประวัติการเปลี่ยนแปลงทั้งหมดของโครงการนี้ จัดกลุ่มตามตู้/งาน เรียงล่าสุดก่อน" />
-        </div>
-        @endif
 
     </div>
 
@@ -239,7 +118,7 @@
             </div>
             <div class="panel-foot mt-6 flex justify-end gap-3">
                 <button type="button" x-data @click="$dispatch('close-modal', 'add-cabinet')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">เพิ่มตู้</button>
+                <button type="submit" class="btn btn-primary">เพิ่มตู้</button>
             </div>
         </form>
     </x-modal>
@@ -271,7 +150,7 @@
                 </div>
                 <div class="panel-foot mt-6 flex justify-end gap-3">
                     <button type="button" x-data @click="$dispatch('close-modal', 'copy-cabinet-{{ $cabinet->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">คัดลอกตู้</button>
+                    <button type="submit" class="btn btn-primary">คัดลอกตู้</button>
                 </div>
             </form>
         </x-modal>

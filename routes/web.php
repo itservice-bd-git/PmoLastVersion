@@ -84,6 +84,7 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
         Route::get('cabinets/{cabinet}/activity-tree', [ActivityLogController::class, 'cabinetTree'])->name('cabinets.activity-tree');
         Route::put('activity-logs/{activityLog}', [ActivityLogController::class, 'update'])->name('activity-logs.update');
         Route::post('projects/{project}/notes', [ProjectController::class, 'storeNote'])->name('projects.notes.store');
+        Route::post('projects/{project}/comments-seen', [ProjectController::class, 'commentsSeen'])->middleware('throttle:60,1')->name('projects.comments.seen');   // the tab's number goes
         Route::post('cabinets/{cabinet}/notes', [CabinetController::class, 'storeNote'])->name('cabinets.notes.store');
     });
 

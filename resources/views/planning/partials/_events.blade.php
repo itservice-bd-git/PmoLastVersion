@@ -10,7 +10,7 @@
         </button>
     </div>
 
-    <div class="grid grid-cols-7 border-b border-slate-200 bg-white text-[12px] font-bold text-slate-500">
+    <div class="grid grid-cols-7 border-b border-slate-200 bg-white text-xs font-bold text-slate-500">
         <template x-for="w in weekdays()"><div class="px-3 py-2" x-text="w"></div></template>
     </div>
     <template x-for="week in weekRows()" :key="'ev' + week[0].date">
@@ -49,7 +49,7 @@
         </div>
     </template>
     <p x-show="!evCount().shown" class="py-10 text-center text-sm text-slate-400" x-text="mode === 'fat' ? 'ไม่มีนัด FAT ในเดือนนี้ตามเงื่อนไขที่เลือก' : 'ไม่มีรอบส่งในเดือนนี้ตามเงื่อนไขที่เลือก'"></p>
-    <div class="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 text-[12px] text-slate-500">
+    <div class="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 text-xs text-slate-500">
         <template x-for="(s, i) in evLegend()" :key="i">
             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm" :style="'background-color:' + s.color"></span><span x-text="s.name"></span></span>
         </template>

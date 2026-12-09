@@ -72,6 +72,19 @@ class SubtaskAssignmentTest extends TestCase
         ]);
     }
 
+    public function test_the_side_menu_counts_my_departments_work_waiting_to_be_accepted(): void
+    {
+        $this->subtask($this->busbar);
+        $this->subtask($this->busbar);
+        $this->subtask($this->busbar, CabinetSubtask::ASSIGNMENT_ACCEPTED);   // accepted already: not waiting
+        $this->subtask($this->wiring);                                        // another department's
+
+        $this->actingAs($this->admin($this->busbar))->get(route('dashboard'))->assertOk()
+            ->assertSee('งานแผนกของฉัน (รอรับงาน 2 งาน)', false);
+        $this->actingAs($this->admin($this->engineering, 'Other'))->get(route('dashboard'))->assertOk()
+            ->assertDontSee('(รอรับงาน', false);
+    }
+
     public function test_department_can_be_changed_while_assigned_and_is_logged(): void
     {
         $admin = $this->admin($this->engineering);

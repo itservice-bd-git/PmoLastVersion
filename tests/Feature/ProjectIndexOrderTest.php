@@ -79,7 +79,13 @@ class ProjectIndexOrderTest extends TestCase
         $this->get(route('projects.index', ['status' => 'closed']))->assertOk()
             ->assertSeeInOrder(['P-COMPLETED-A', 'P-CANCELLED', 'P-COMPLETED-B'])
             ->assertDontSee('P-OPEN')
-            ->assertSee('ปิดแล้ว (Completed / Cancelled)')
+            ->assertSee('ปิดแล้ว (เสร็จสิ้น / ยกเลิก)')
+            ->assertDontSee('ไม่แสดงโครงการที่ปิดแล้ว');
+
+        // ทั้งหมด: open and closed in one list, the open ones first, then the closed ones in their order
+        $this->get(route('projects.index', ['status' => 'all']))->assertOk()
+            ->assertSeeInOrder(['P-OPEN', 'P-COMPLETED-A', 'P-CANCELLED', 'P-COMPLETED-B'])
+            ->assertSee(route('projects.index', ['status' => 'all']), false)
             ->assertDontSee('ไม่แสดงโครงการที่ปิดแล้ว');
 
         // one status alone still works

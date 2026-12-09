@@ -204,7 +204,7 @@ export default function registerTemplateEditor() {
         }
 
         e.preventDefault();
-        if (!confirm(form.dataset.confirm || 'ลบรายการนี้?')) return;
+        // asked already: data-confirm on the form (confirm-sheet.js) holds the submit until "ลบ"
 
         const btn = form.querySelector('button');
         btn.disabled = true;

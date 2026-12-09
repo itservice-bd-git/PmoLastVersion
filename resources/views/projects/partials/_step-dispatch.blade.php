@@ -2,7 +2,7 @@
 <div x-show="step !== null" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" @keydown.escape.window="step = null" @click.self="step = null">
     <div role="dialog" aria-modal="true" aria-labelledby="step-dispatch-title" class="w-full max-w-lg rounded-xl bg-white shadow-xl" @click.stop>
         <div class="border-b border-slate-100 px-5 py-4">
-            <h3 id="step-dispatch-title" class="font-bold text-ae-navy">จ่ายงานทั้งขั้น</h3>
+            <h3 id="step-dispatch-title" class="font-semibold text-ae-navy">จ่ายงานทั้งขั้น</h3>
             <label for="step-dispatch-step" class="sr-only">ขั้นตอน</label>
             <select id="step-dispatch-step" x-model.number="step" @change="open(step)" class="mt-2 w-full rounded-lg border-slate-300 text-sm">
                 <template x-for="(st, i) in steps" :key="i"><option :value="i" x-text="st.label" :selected="i === step"></option></template>
@@ -39,7 +39,7 @@
             <div class="flex w-full justify-end gap-2 pt-1">
                 <button type="button" @click="step = null" class="px-3 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
                 <button type="button" @click="send('{{ route('cabinet-subtasks.bulk-department') }}')" :disabled="busy || ! department || ! ids().length"
-                        class="rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white hover:bg-ae-navy disabled:opacity-50"
+                        class="btn btn-primary"
                         x-text="'จ่ายงาน ' + ids().length + ' งาน'">จ่ายงาน</button>
             </div>
         </div>

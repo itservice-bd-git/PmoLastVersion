@@ -41,16 +41,21 @@ details.group[open] > summary {
     display: none !important;
 }
 
-/* x-progress-bar ("progress-2"): a round light-blue track, the orange part filling in steps once as the page opens, then
-   resting at the value (it shows a real %, so it does not loop like a loader) */
+/* x-progress-bar ("progress-2"): a round grey track, the filled part growing in steps once as the page opens, then resting
+   at the value (it shows a real %, so it does not loop like a loader). Its colour says the same as everywhere else
+   (2026-12-02): blue while the work goes on, green once it is all done (.is-done) - orange is kept for "behind". */
 .progress-2 {
     border-radius: 9999px;
-    background: #cfe8f3;
+    background: #e2e8f0;
     overflow: hidden;
 }
 .progress-2-fill {
     border-radius: inherit;
-    background: #f59e0b;
+    background: #2563eb;
+    transition: background-color 0.3s;
+}
+.progress-2-fill.is-done {
+    background: #059669;
     animation: progress-2-fill 1s steps(10) both;
 }
 @keyframes progress-2-fill {
@@ -62,6 +67,48 @@ details.group[open] > summary {
 
 /* The buttons of a form in an x-modal panel stay in view at the panel's foot while a long form scrolls. The form (or
    its p-6 box) is the panel's scroll content, so the bar reaches its edges with -mx-6 / -mb-6. */
+/* The side menu (layouts/sidebar-content): each group hangs off a thin copper busbar, every item taps it with an unlit
+   lamp (white, copper rim) and the page you are on is the lit one - a switchboard's pilot light. Rows are 44px high, so
+   the bar runs from the first row's middle (22px) to the last one's; bar and lamps share one centre line at 14px. */
+@layer components {
+    .sidebar-rail {
+        position: relative;
+    }
+    .sidebar-rail::before {
+        content: '';
+        position: absolute;
+        left: 13.5px;
+        top: 22px;
+        bottom: 22px;
+        width: 1px;
+        background: rgba(231, 201, 169, 0.45);   /* copper, dimmed on the navy menu */
+    }
+    .sidebar-link::before {
+        content: '';
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin-top: -3px;
+        border-radius: 9999px;
+        background: #0b1f3a;   /* unlit: the menu's navy in a copper rim */
+        box-shadow: inset 0 0 0 1.5px #b98a5e;
+        transition: box-shadow 150ms;
+    }
+    .sidebar-link:hover::before {
+        box-shadow: inset 0 0 0 1.5px #e7c9a9;
+    }
+    .sidebar-link[aria-current="page"]::before {
+        left: 10px;
+        width: 8px;
+        height: 8px;
+        margin-top: -4px;
+        background: #ff4a00;
+        box-shadow: 0 0 0 3px rgba(255, 74, 0, 0.25), 0 0 10px rgba(255, 74, 0, 0.75);
+    }
+}
+
 @layer components {
     .panel-foot {
         @apply sticky bottom-0 z-10 -mx-6 -mb-6 border-t border-slate-200 bg-white px-6 py-3;
@@ -100,6 +147,18 @@ details.group[open] > summary {
     html.sidebar-collapsed #app-sidebar .sidebar-label {
         display: none;
     }
+    html.sidebar-collapsed #app-sidebar .sidebar-dot,
+    html.sidebar-collapsed #app-sidebar .sidebar-rule {
+        display: block;
+    }
+    /* folded: no busbar and no unlit lamps, only the lit one, moved to the edge clear of the centred icon */
+    html.sidebar-collapsed #app-sidebar .sidebar-rail::before,
+    html.sidebar-collapsed #app-sidebar .sidebar-link:not([aria-current="page"])::before {
+        display: none;
+    }
+    html.sidebar-collapsed #app-sidebar .sidebar-link::before {
+        left: 0.125rem;
+    }
     html.sidebar-collapsed #app-sidebar .sidebar-logo-row {
         justify-content: center;
         padding-left: 0;
@@ -116,53 +175,83 @@ details.group[open] > summary {
     }
 }
 
+/* "บันทึกแล้ว" (window.showToast / components/flash-toasts, 2026-12-04): a white capsule under the top bar, in the middle,
+   the tone in its round icon (a tick / "!" / "i", so not by colour alone). Over the page, never pushing it down. */
 #app-toast-container {
     position: fixed;
-    bottom: 1rem;
-    right: 1rem;
-    z-index: 9999;
+    top: 5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 85;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 0.5rem;
+    width: max-content;
+    max-width: calc(100vw - 1.5rem);
     pointer-events: none;
 }
+body[data-embed] #app-toast-container { top: 1rem; }
 
 .app-toast {
-    /* Default = success (showToast()'s own default `type` argument). A darker
-       shade of the brand Success green than --ae-success, for the same reason
-       the error variant below uses a darker red than --ae-danger: enough
-       contrast for white text on a solid fill. */
-    background: #15803D;
-    color: #f8fafc;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    padding: 0.6rem 1rem;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.15), 0 4px 6px -4px rgb(0 0 0 / 0.15);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: 36rem;
+    padding: 0.375rem 0.375rem 0.375rem 0.5rem;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: #0f172a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.45;
+    box-shadow: 0 14px 30px -14px rgb(11 31 58 / 0.55), 0 0 0 1px rgb(15 23 42 / 0.08);
     opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transform: translateY(-0.5rem);
+    transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.app-toast.app-toast-show { opacity: 1; transform: none; }
+.app-toast-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    color: #fff;
+    background: #15803d;
+}
+.app-toast-icon svg { width: 1rem; height: 1rem; }
+.app-toast-error { color: #7f1d1d; }
+.app-toast-error .app-toast-icon { background: #b91c1c; }
+.app-toast-warning .app-toast-icon { background: #b45309; }
+.app-toast-info .app-toast-icon { background: var(--ae-electric-hover); }
+.app-toast-text { min-width: 0; overflow-wrap: anywhere; }
+.app-toast-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: #64748b;
+}
+.app-toast-close:hover { background: #f1f5f9; color: #334155; }
+.app-toast-close svg { width: 1.125rem; height: 1.125rem; }
+@media (prefers-reduced-motion: reduce) {
+    .app-toast { transition: opacity 0.2s ease; transform: none; }
 }
 
-.app-toast.app-toast-error {
-    background: #b91c1c;
+/* the bell rings once when a new notice comes (layouts/app, bell.js) */
+@keyframes bell-ring {
+    20% { transform: rotate(14deg); }
+    40% { transform: rotate(-12deg); }
+    60% { transform: rotate(8deg); }
+    80% { transform: rotate(-4deg); }
 }
-
-/* Not dispatched by any current showToast() call (only the default/success
-   and 'error' types are used today) - defined for parity with the brand's
-   4-color toast system, ready if a call site ever passes them. */
-.app-toast.app-toast-warning {
-    background: #B45309;
-}
-
-.app-toast.app-toast-info {
-    background: var(--ae-electric-hover);
-}
-
-.app-toast.app-toast-show {
-    opacity: 1;
-    transform: translateY(0);
-}
+.bell-ring svg { animation: bell-ring 0.7s ease; transform-origin: 50% 10%; }
+@media (prefers-reduced-motion: reduce) { .bell-ring svg { animation: none; } }
 
 /* SortableJS state classes for drag & drop reordering */
 .sortable-ghost {
@@ -463,4 +552,284 @@ button.del-band.del-seg > span {
     /* a checkbox alone in a table cell (สิทธิ์การใช้งาน's grid) has no label to grow: the box itself is bigger */
     [data-touch] td > input:is([type=checkbox], [type=radio]) { width: 2rem; height: 2rem; }
     [data-touch] label:has(> input:is([type=checkbox], [type=radio])) { min-height: 2.75rem; display: inline-flex; align-items: center; }
+}
+
+/* The sign-in pages' fields (layouts/guest): filled light grey, no border, a navy edge when typing in */
+.auth-filled input:not([type='checkbox']):not([type='radio']) {
+    min-height: 2.75rem;
+    border-color: transparent;
+    border-radius: 0.375rem;
+    background-color: #eef1f5;
+    box-shadow: none;
+}
+.auth-filled input:not([type='checkbox']):not([type='radio']):focus {
+    border-color: #0b1f3a;
+    background-color: #fff;
+    box-shadow: 0 0 0 1px #0b1f3a;
+    outline: none;
+}
+
+/* One way to look alive, everywhere (2026-12-02, UI UX Pro Max): whatever can be pressed eases its colours in 0.2 s, and
+   a keyboard user always sees where they are. :where() weighs nothing - any element's own transition / focus style wins. */
+@media (prefers-reduced-motion: no-preference) {
+    :where(a, button, summary, [role='button'], [role='tab'], select, label:has(> input)) {
+        transition-property: color, background-color, border-color, box-shadow, opacity;
+        transition-duration: 0.2s;
+        transition-timing-function: ease-out;
+    }
+}
+:where(a, button, summary, [role='button'], [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* While something loads (components/skeleton): grey bars with a light passing over them; still when motion is reduced */
+.skeleton {
+    border-radius: 0.375rem;
+    background-color: #e8edf3;
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0) 100%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: skeleton-shine 1.3s ease-in-out infinite;
+}
+@keyframes skeleton-shine {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .skeleton { animation: none; background-image: none; }
+}
+
+/* Leaving for another page (resources/js/page-loader.js): a thin orange line along the top at once, then - only when the
+   next page is slow - a quiet "กำลังโหลด…" in the middle. The page under it stays usable (a download never unloads it). */
+.page-load-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    height: 3px;
+    background: linear-gradient(90deg, #ff4a00, #f6a25c);
+    box-shadow: 0 0 8px rgba(255, 74, 0, 0.6);
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+.page-load-bar.is-on {
+    opacity: 1;
+    animation: page-load 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@keyframes page-load {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(0.92); }
+}
+.page-load-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(241, 245, 249, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s, visibility 0.2s;
+}
+.page-load-veil.is-on {
+    opacity: 1;
+    visibility: visible;
+}
+.page-load-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 1.125rem;
+    border-radius: 9999px;
+    background: #fff;
+    color: #0b1f3a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 10px 30px -10px rgba(11, 31, 58, 0.35), 0 0 0 1px rgba(11, 31, 58, 0.06);
+}
+.page-load-spin {
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    border: 2.5px solid #fde0d2;
+    border-top-color: #ff4a00;
+    animation: page-load-spin 0.8s linear infinite;
+}
+@keyframes page-load-spin {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .page-load-bar.is-on { animation: none; transform: scaleX(0.6); }
+    .page-load-spin { animation: none; }
+}
+
+/* Page titles in the top bar: the template's heading - larger, medium weight */
+#app-content > header h1,
+#app-content > header h2 {
+    font-size: 1.125rem;
+    font-weight: 500;
+}
+@media (min-width: 640px) {
+    #app-content > header h1,
+    #app-content > header h2 {
+        font-size: 1.25rem;   /* the type scale's 20px step (2026-12-02: was 21px) */
+    }
+}
+
+/*
+ * ชุดหน้าตากลาง (design system) - DESIGN.md. Every page builds its buttons, cards, badges, tables and fields from these
+ * classes (or the x-components that use them) instead of writing the Tailwind classes again. Change the look here, once.
+ * Colours stay the app's own (blue = action, the status colours as they are); the shapes are the Empire template's.
+ */
+@layer components {
+    /* buttons: .btn + one of -primary / -secondary / -danger / -ghost; .btn-sm for small ones in rows and cards, .btn-xs for tiny
+       ones inside a line of text */
+    /* buttons, one set for every page (2026-12-02, UI UX Pro Max: same shape, sizes and weight everywhere; colour says what
+       it does): .btn + one colour + one size at most. 8px corners, 14px semibold; 40px high (44px on a touch screen),
+       .btn-sm 32px, .btn-xs 28px, .btn-lg 48px (the driver's big buttons). Colours: primary (the page's main action),
+       secondary (the others), success (accept / done / send), warning (put off / move), danger (delete), danger-outline
+       (a quieter delete / reject), ghost (no frame). Layout classes (w-full, ml-auto, hidden sm:inline-flex) go beside them. */
+    .btn {
+        @apply inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .btn-sm {
+        @apply min-h-[2rem] px-3 text-xs;
+    }
+    .btn-xs {
+        @apply min-h-[1.75rem] px-2.5 text-xs;
+    }
+    .btn-lg {
+        @apply min-h-[3rem] px-5 text-base;
+    }
+    .btn-primary {
+        @apply bg-blue-600 text-white shadow-sm hover:bg-blue-700 active:bg-blue-800;
+    }
+    .btn-secondary {
+        @apply border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100;
+    }
+    .btn-success {
+        @apply bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600;
+    }
+    .btn-warning {
+        @apply bg-orange-700 text-white shadow-sm hover:bg-orange-800 active:bg-orange-900 focus-visible:ring-orange-600;
+    }
+    .btn-danger {
+        @apply bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800 focus-visible:ring-red-500;
+    }
+    .btn-danger-outline {
+        @apply border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50 focus-visible:ring-red-500;
+    }
+    .btn-ghost {
+        @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    }
+
+    /* cards: .card > .card-header (.card-title, .card-subtitle) + .card-body */
+    .card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-sm;   /* the app's card, as before the template */
+    }
+    .card-header {
+        @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-100 px-5 py-4;
+    }
+    .card-title {
+        @apply text-base font-semibold text-ae-navy;
+    }
+    .card-subtitle {
+        @apply mt-0.5 max-w-prose text-sm text-slate-600;
+    }
+    .card-body {
+        @apply p-5;   /* 20px: pages pull rows edge to edge inside a card with -m-5 / -mx-5 */
+    }
+
+    /* badges (a state, a count, a tag): .badge + its colour classes, e.g. "badge bg-emerald-100 text-emerald-700" */
+    .badge {
+        @apply inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2 py-0.5 text-xs font-medium;
+    }
+    /* a status (not a count or a tag): + .badge-status puts a small lamp of the badge's own colour before the word - the
+       same pilot light as the side menu, so a status reads by its dot as well as its colour and its word */
+    .badge-status {
+        @apply gap-1.5;
+    }
+    .badge-status::before {
+        content: '';
+        @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-80;
+    }
+
+    /* tabs: <nav class="tabs"> (or role="tablist") of .tab links / buttons; the one open has aria-current (a link) or
+       aria-selected="true" (a button): dark text and a blue line under it. The bar's grey line is an inset shadow, so the
+       blue line sits on it and nothing is clipped when the bar scrolls sideways on a phone. */
+    .tabs {
+        @apply flex gap-1 overflow-x-auto;
+        box-shadow: inset 0 -1px 0 theme('colors.slate.200');
+    }
+    .tab {
+        @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-500
+               transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500;
+    }
+    .tab[aria-current]:not([aria-current="false"]),
+    .tab[aria-selected="true"] {
+        @apply border-blue-600 font-semibold text-slate-900;
+    }
+
+    /* fields: .field-label over .field (input, select, textarea) */
+    .field-label {
+        @apply block text-sm font-medium text-slate-700;
+    }
+    .field {
+        @apply block min-h-[2.5rem] w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500;
+    }
+    /* sizes: 40px a button or a field, 32px .btn-sm, 28px .btn-xs, 48px .btn-lg; on a touch screen the full-size ones are 44px */
+    @media (pointer: coarse) {
+        .btn:not(.btn-sm):not(.btn-xs):not(.btn-lg),
+        .field {
+            min-height: 2.75rem;
+        }
+    }
+
+    /* tables of rows: <table class="data-table">. The header and the lines between rows are the same everywhere (they win
+       over a cell's own classes); the cell padding is only a default (:where), so a table that sets its own keeps it. */
+    .data-table {
+        @apply w-full text-sm;
+    }
+    .data-table thead th {
+        @apply whitespace-nowrap border-b border-slate-200 bg-white text-xs font-medium text-slate-500;
+    }
+    /* numbers line up: digits of one width everywhere; a number column is .num (right-aligned) */
+    .data-table {
+        font-variant-numeric: tabular-nums;
+    }
+    .data-table .num {
+        @apply text-right;
+    }
+    /* a long list (+ .data-table-sticky): its header row stays put while the rows scroll. The table's box scrolls (on a
+       computer it is at most a screen high: lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto next to overflow-x-auto), so a
+       wide list still scrolls sideways and a first column frozen with sticky left-0 keeps working. */
+    .data-table-sticky thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+    .data-table tbody td {
+        @apply border-t border-slate-100;
+    }
+    .data-table tbody tr:first-child td {
+        @apply border-t-0;
+    }
+    .data-table tbody tr:hover {
+        @apply bg-slate-50/70;
+    }
+    :where(.data-table) :where(th, td) {
+        padding: 0.625rem 0.75rem;
+    }
+    /* left unless the cell says otherwise (text-right / .num win: this has no weight) */
+    :where(.data-table thead th) {
+        text-align: left;
+    }
 }

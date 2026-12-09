@@ -2,6 +2,7 @@
 
 namespace App\Services\Concerns;
 
+use App\Models\Cabinet;
 use App\Models\CabinetChecklist;
 use App\Models\CabinetSubtask;
 use App\Models\Project;
@@ -40,8 +41,9 @@ trait DailyWorkProjects
                 ->when($departmentIds === null, fn ($running) => $running->orWhereNotIn('status', Project::LOCKED_STATUSES)))
             ->when($onlyProject !== null, fn ($query) => $query->whereKey($onlyProject))
             ->withAvg('cabinets', 'progress')
-            ->with('salesPerson:id,team_id', 'salesPerson.team:id,name')   // ทีมขาย: the team of the project's sales person
-            ->get(['id', 'project_no', 'project_name', 'customer_name', 'sales_person_id', 'status', 'start_date', 'due_date', 'due_pending_at', 'created_at']);
+            ->withCount(['cabinets', 'cabinets as cabinets_done_count' => fn ($query) => $query->where('status', Cabinet::STATUS_COMPLETED)])   // ตู้เสร็จ x/y, as on the dashboard's card
+            ->with('team:id,name', 'jobType:id,name')   // ทีม (the project's), ประเภทงาน
+            ->get(['id', 'project_no', 'project_name', 'customer_name', 'sales_person_id', 'sales_person', 'team_id', 'job_type_id', 'status', 'start_date', 'due_date', 'due_pending_at', 'created_at']);
         $curves = app(ProductionCurve::class)->build($projects, $today, $rangeStart->copy()->subSecond());   // gain: since the range began
         // each project's work, grouped once (not filtered again for every project)
         $receivedBy = $receivedSubtasks->toBase()->groupBy($projectOf);
@@ -68,7 +70,10 @@ trait DailyWorkProjects
                 'icon' => '',
                 'projectNo' => (string) $project->project_no,
                 'customer' => (string) $project->customer_name,
-                'team' => (string) $project->salesPerson?->team?->name,
+                'team' => (string) $project->team?->name,
+                'jobType' => (string) $project->jobType?->name,
+                'cabinetsDone' => (int) $project->cabinets_done_count,
+                'cabinetsTotal' => (int) $project->cabinets_count,
                 'url' => route('projects.show', $project),
                 'statusLabel' => $isClosed ? (Project::$statuses[$project->status] ?? $project->status) : null,
                 'progress' => $progress,

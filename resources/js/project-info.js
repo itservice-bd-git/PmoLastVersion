@@ -4,7 +4,7 @@ export default function pmoProjectInfo(rows) {
         completed: ['เสร็จแล้ว', 'bg-emerald-50 text-emerald-700'], on_hold: ['พักไว้', 'bg-amber-50 text-amber-700'] };
     const RISK = { high: ['สูง', 'text-red-600'], watch: ['เฝ้าระวัง', 'text-orange-600'], ok: ['ปกติ', 'text-slate-500'], none: ['-', 'text-slate-400'] };
     return {
-        rows, q: '', status: '', type: '', risk: '', page: 1, per: 20, alert: null, filters: false,
+        rows, q: '', status: '', type: '', risk: '', page: 1, per: 30, alert: null, filters: false,
         activeFilters() { return [this.status, this.type, this.risk].filter(Boolean).length; },
         filtered() {
             const q = this.q.trim().toLowerCase();

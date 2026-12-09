@@ -13,12 +13,13 @@
     $errorKeys = ['delivery_date', 'delivery_end_date', 'delivery_time', 'cabinet_ids', 'method', 'vehicle_types', 'vehicle_types.0', 'crew_size', 'delivery'];
     $deliveryPage = auth()->user()->allows('edit.delivery');
 @endphp
-{{-- A panel over the page when asked (หัวโครงการ › "ดูทุกรอบ", สถานะโครงการ › ส่งมอบ, a link to #delivery: the pmo-delivery event, 'show');
+{{-- A panel over the page when asked (หัวโครงการ › "ดูทุกรอบ", สถานะโครงการ › ส่งมอบ, a link to #delivery: the pmo-delivery event, 'show';
+     a round's id: open at that round - การจัดส่ง's card, _delivery-card);
      'new' opens the window of a new round. The window stays in the page. --}}
 <section id="delivery" class="scroll-mt-20" aria-label="การจัดส่ง"
          x-data="{ f: null, cabs: @js($win['cabinets']), vehicles: @js($win['vehicles']), shown: location.hash === '#delivery',
                    open(v) { this.f = JSON.parse(JSON.stringify(v)); this.$dispatch('open-modal', 'project-delivery'); } }"
-         @pmo-delivery.window="if ($event.detail === 'new') { @if ($canDeliver) open(@js($form(null))) @endif } else { shown = true }"
+         @pmo-delivery.window="if ($event.detail === 'new') { @if ($canDeliver) open(@js($form(null))) @endif } else { shown = true; if (typeof $event.detail === 'number') $nextTick(() => document.getElementById('delivery-round-' + $event.detail)?.scrollIntoView({ block: 'start' })) }"
          @if ($errors->hasAny($errorKeys) && $old)
              x-init="f = { ...@js($form($rounds->firstWhere('id', (int) ($old['_delivery'] ?? 0)))), ...@js(\Illuminate\Support\Arr::except($old, ['_token', '_method', '_delivery', 'cabinet_ids'])), cabinet_ids: (@js($old['cabinet_ids'] ?? [])).map(Number) }; $nextTick(() => $dispatch('open-modal', 'project-delivery'))"
          @endif>
@@ -46,9 +47,9 @@
     <div class="space-y-2.5 pr-12">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span class="inline-flex h-6 items-center rounded bg-teal-700 px-2 text-xs font-extrabold tracking-wide text-white">ส่ง</span>
-            <h3 class="text-lg font-bold text-ae-navy">การจัดส่ง</h3>
+            <h3 class="text-lg font-semibold text-ae-navy">การจัดส่ง</h3>
             @if ($canDeliver)
-                <button type="button" @click="open(@js($form(null)))" class="ml-auto inline-flex h-11 items-center rounded-lg {{ $rounds->isEmpty() ? 'border border-dashed border-slate-400 bg-white text-slate-700 hover:bg-slate-50' : 'bg-slate-800 text-white hover:bg-slate-700' }} px-3.5 text-sm font-semibold sm:h-9">+ นัดส่ง{{ $rounds->isEmpty() ? '' : 'รอบใหม่' }}</button>
+                <button type="button" @click="open(@js($form(null)))" class="btn ml-auto {{ $rounds->isEmpty() ? 'btn-secondary border-dashed' : 'btn-primary' }}">+ นัดส่ง{{ $rounds->isEmpty() ? '' : 'รอบใหม่' }}</button>
             @endif
         </div>
         @if ($rounds->isNotEmpty())
@@ -77,36 +78,36 @@
                     $count = $moves->whereNotNull('n')->count();
                     $cabIds = $d->cabinet_ids ?? [];
                 @endphp
-                <article class="grid grid-cols-1 gap-x-4 gap-y-2.5 py-4 sm:grid-cols-[minmax(0,1fr)_auto]" aria-label="รอบที่ {{ $d->round }}">
+                <article id="delivery-round-{{ $d->id }}" class="scroll-mt-4 grid grid-cols-1 gap-x-4 gap-y-2.5 py-4 sm:grid-cols-[minmax(0,1fr)_auto]" aria-label="รอบที่ {{ $d->round }}">
                     <div class="min-w-0 space-y-2 text-sm text-slate-700">
                         {{-- the round, its day and where it is --}}
                         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span class="text-sm font-bold text-teal-700">รอบที่ {{ $d->round }}</span>
                             <span class="font-bold tabular-nums {{ $d->date_pending_at ? 'text-indigo-700' : 'text-slate-900' }}">{{ $d->date_pending_at ? 'รอกำหนดส่ง' : ($d->status === 'delivered' && $d->delivered_at ? $d->delivered_at->thaiDate().' · ถึง '.$d->delivered_at->format('H:i').' น.' : $d->when()) }}</span>
-                            <span class="st-pill rounded-full px-2.5 py-0.5 text-xs font-bold" style="--c: {{ $d->stateColor() }}">{{ $d->stateLabel() }}{{ $d->status === 'departed' && $d->departed_at ? ' '.$d->departed_at->format('H:i') : '' }}</span>
-                            @if ($d->review_at)<span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900" title="คนขับแจ้งส่งถึงผ่านลิงก์ · แผนกจัดส่งยังไม่ได้ตรวจ">รอแผนกจัดส่งตรวจ</span>@endif
+                            <span class="badge st-pill" style="--c: {{ $d->stateColor() }}">{{ $d->stateLabel() }}{{ $d->status === 'departed' && $d->departed_at ? ' '.$d->departed_at->format('H:i') : '' }}</span>
+                            @if ($d->review_at)<span class="badge bg-amber-100 text-amber-900" title="คนขับแจ้งส่งถึงผ่านลิงก์ · แผนกจัดส่งยังไม่ได้ตรวจ">รอแผนกจัดส่งตรวจ</span>@endif
                             @if ($d->date_pending_at)
                                 {{-- รอฝ่ายขายแจ้งกำหนดส่ง (ProjectDates): no day yet; the new one comes with the project's --}}
-                                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800">{{ \App\Models\Project::PENDING_LABEL }}</span>
+                                <span class="badge bg-indigo-100 text-indigo-800">{{ \App\Models\Project::PENDING_LABEL }}</span>
                             @elseif ($d->isOverdue())
                                 <span class="text-xs font-semibold text-orange-700">{{ $d->isOpen() ? 'เลยวันส่งแล้ว · ยังไม่ได้จัดรถ' : 'เลยวันนัดแล้ว' }}</span>
                             @endif
-                            @if ($count)<span class="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">เลื่อน {{ $count }} ครั้ง</span>@endif
+                            @if ($count)<span class="badge bg-orange-100 text-orange-800">เลื่อน {{ $count }} ครั้ง</span>@endif
                         </p>
                         @if ($d->status === 'delivered')<p class="text-xs text-slate-500">นัด {{ $d->when() }}</p>@endif
                         {{-- what the pill does not say: why it came back, or that it is not sent yet --}}
                         @if ($d->status === 'rejected')
-                            <p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800">แผนกจัดส่งไม่รับงาน · {{ $d->rejected_reason }}{{ $d->rejected_note ? ' · '.$d->rejected_note : '' }} <span class="text-red-700">· โดย {{ $d->rejecter?->name }} {{ $d->rejected_at?->format('d/m H:i') }}</span></p>
+                            <p class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">แผนกจัดส่งไม่รับงาน · {{ $d->rejected_reason }}{{ $d->rejected_note ? ' · '.$d->rejected_note : '' }} <span class="text-red-700">· โดย {{ $d->rejecter?->name }} {{ $d->rejected_at?->format('d/m H:i') }}</span></p>
                         @elseif ($d->status === 'draft')
-                            <p class="text-[13px] text-slate-600">ยังไม่ได้ส่งให้แผนกจัดส่ง</p>
+                            <p class="text-xs text-slate-600">ยังไม่ได้ส่งให้แผนกจัดส่ง</p>
                         @endif
 
                         {{-- the cabinets: how many, their numbers on demand (the packing shows on the steps below) --}}
                         @if (! $cabIds)
-                            <p class="text-[13px] font-semibold text-slate-700">ทุกตู้</p>
+                            <p class="text-xs font-semibold text-slate-700">ทุกตู้</p>
                         @else
                             <details class="group">
-                                <summary class="inline-flex min-h-[2.25rem] cursor-pointer list-none items-center gap-1.5 rounded-lg text-[13px] [&::-webkit-details-marker]:hidden">
+                                <summary class="inline-flex min-h-[2.25rem] cursor-pointer list-none items-center gap-1.5 rounded-lg text-xs [&::-webkit-details-marker]:hidden">
                                     <span class="font-semibold text-slate-800">{{ count($cabIds) }} ตู้</span>
                                     <span class="font-semibold text-blue-700 group-open:hidden">ดูรายชื่อ</span><span class="hidden font-semibold text-blue-700 group-open:inline">ซ่อนรายชื่อ</span>
                                     <svg class="h-3.5 w-3.5 text-blue-700 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
@@ -125,21 +126,18 @@
                             @include('projects.partials._delivery-steps', ['d' => $d])
                         @endif
 
-                        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13px]">
-                            <dt class="text-slate-500">รถ</dt>
-                            <dd>
-                                @if ($d->method === 'company' && $d->vehicles->isEmpty())
-                                    {{ $d->request() ? 'ขอ '.$d->request() : '-' }}
-                                @else
-                                    {{ $d->transport() ?? '-' }}
-                                    @if ($d->request())<span class="text-slate-500">· PM ขอ {{ $d->request() }}</span>@endif
-                                    @if ($d->shortOfVehicles())<span class="rounded bg-amber-100 px-1 text-xs font-bold text-amber-800">{{ $d->vehiclesShortText() }}</span>@endif
-                                    @if ($d->otherType())<span class="rounded bg-amber-100 px-1 text-xs font-bold text-amber-800">มี {{ implode(', ', $d->otherTypes()) }} ที่ไม่ได้ขอ</span>@endif
+                        {{-- รถบริษัท: what PM asked for (left) beside what the delivery department put on it (right), then what is short --}}
+                        @if ($d->method === 'company' && ($d->vehicle_types || $d->vehicles->isNotEmpty() || $d->crew_size))
+                            @include('projects.partials._delivery-compare', ['d' => $d])
+                        @endif
+                        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+                            @if ($d->method !== 'company')
+                                <dt class="text-slate-500">รถ</dt>
+                                <dd>{{ $d->transport() ?? '-' }}</dd>
+                                @if ($d->people())
+                                    <dt class="text-slate-500">คน</dt>
+                                    <dd>{{ $d->peopleText() }}</dd>
                                 @endif
-                            </dd>
-                            @if ($d->people())
-                                <dt class="text-slate-500">คน</dt>
-                                <dd class="{{ $d->shortOfPeople() ? 'text-amber-800' : '' }}">{{ $d->peopleText() }}</dd>
                             @endif
                             @if ($d->site || $d->contact_name || $d->contact_phone)
                                 <dt class="text-slate-500">ส่งที่</dt>
@@ -177,9 +175,21 @@
                                 <dt class="text-slate-500">หมายเหตุ</dt><dd class="break-words">{{ $d->note }}</dd>
                             @endif
                         </dl>
+                        {{-- the IV often comes after the round (and after the project is closed); the delivery department corrects
+                             the vehicles / people and the arrival on its own page, that round's window open (moved here from the
+                             project page's card, 2026-12-03) --}}
+                        @if ($d->status === 'delivered')
+                            <p class="text-xs text-slate-600">@if ($d->invoice_no)IV <b class="text-slate-900">{{ $d->invoice_no }}</b>@else<span class="font-semibold text-amber-700">ยังไม่มีเลข IV</span>@endif</p>
+                        @endif
+                        @if (auth()->user()->allows('edit.delivery') && ($d->status === 'delivered' || (! $d->isOpen() && $d->vehicles->isNotEmpty())))
+                            <p class="flex flex-wrap gap-x-4">
+                                @if (! $d->isOpen() && $d->vehicles->isNotEmpty())<a href="{{ route('deliveries.index', ['round' => $d->id, 'edit' => 1]) }}" class="inline-flex min-h-9 items-center text-xs font-semibold text-teal-700 hover:underline">แก้รถ / คน</a>@endif
+                                @if ($d->status === 'delivered')<a href="{{ route('deliveries.index', ['round' => $d->id, 'edit' => 'arrival']) }}" class="inline-flex min-h-9 items-center text-xs font-semibold text-teal-700 hover:underline">แก้ข้อมูลส่งถึง / เลข IV</a>@endif
+                            </p>
+                        @endif
                         @if ($moves->isNotEmpty())
                             <details class="group rounded-lg border border-slate-200">
-                                <summary class="flex min-h-[2.75rem] cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                                <summary class="flex min-h-[2.75rem] cursor-pointer list-none items-center gap-2 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
                                     <svg class="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
                                     ประวัติการเลื่อนวัน ({{ $moves->count() }})
                                 </summary>
@@ -190,14 +200,14 @@
                     @if ($canDeliver || $deliveryPage)
                         <div class="flex flex-wrap gap-2 sm:flex-col sm:items-end">
                             @if ($canDeliver && $d->status === 'draft')
-                                <button type="button" @click="open(@js($form($d)))" class="h-11 rounded-lg bg-slate-800 px-3.5 text-sm font-semibold text-white hover:bg-slate-700 sm:h-9">ตรวจแล้วส่งให้แผนกจัดส่ง</button>
+                                <button type="button" @click="open(@js($form($d)))" class="btn btn-primary sm:h-9">ตรวจแล้วส่งให้แผนกจัดส่ง</button>
                             @elseif ($canDeliver && $d->status === 'rejected')
-                                <button type="button" @click="open(@js($form($d)))" class="h-11 rounded-lg bg-slate-800 px-3.5 text-sm font-semibold text-white hover:bg-slate-700 sm:h-9">เลือกวันใหม่แล้วส่ง</button>
+                                <button type="button" @click="open(@js($form($d)))" class="btn btn-primary sm:h-9">เลือกวันใหม่แล้วส่ง</button>
                             @elseif ($canDeliver && ! in_array($d->status, ['departed', 'delivered'], true))
-                                <button type="button" @click="open(@js($form($d)))" class="h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:h-9">เลื่อนวัน / แก้</button>
+                                <button type="button" @click="open(@js($form($d)))" class="btn btn-secondary h-11 sm:h-9 sm:min-h-0">เลื่อนวัน / แก้</button>
                             @endif
                             @if ($deliveryPage && ! in_array($d->status, ['rejected', 'draft'], true))
-                                <a href="{{ route('deliveries.index', ['round' => $d->id]) }}" class="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-teal-700 hover:bg-teal-50 sm:h-9">เปิดในงานจัดส่ง</a>
+                                <a href="{{ route('deliveries.index', ['round' => $d->id]) }}" class="btn btn-ghost text-teal-700 sm:h-9">เปิดในงานจัดส่ง</a>
                             @endif
                         </div>
                     @endif

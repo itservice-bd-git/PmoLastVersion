@@ -10,7 +10,7 @@
                 return u.origin === location.origin && u.pathname !== location.pathname && !/\/(create|edit)\/?$/.test(u.pathname) && !/\/login\/?$/.test(u.pathname); } catch (e) { return false; } })() }"
    @click="if (prev && !$event.metaKey && !$event.ctrlKey && !$event.shiftKey) { $event.preventDefault(); history.back(); }"
    :title="prev ? 'ย้อนกลับไปหน้าก่อน' : @js('ไปที่ '.$label)"
-   {{ $attributes->merge(['class' => 'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white pl-1.5 pr-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900']) }}>
+   {{ $attributes->merge(['class' => 'btn btn-secondary btn-sm min-w-[2.25rem] shrink-0 gap-1 px-1.5 max-sm:min-h-[2.25rem] sm:pr-2.5']) }}>
     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-    <span>ย้อนกลับ</span>
+    <span class="hidden sm:inline">ย้อนกลับ</span>
 </a>

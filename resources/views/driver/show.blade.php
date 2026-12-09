@@ -12,8 +12,8 @@
         </div>
 
         {{-- which job: the round first (what the driver was told), the project and where under it --}}
-        <section class="rounded-xl border border-slate-200 bg-white p-4">
-            <h1 class="text-xl font-bold leading-snug text-slate-900">{{ $d->project->project_no }} <span class="whitespace-nowrap">รอบ {{ $d->round }}</span></h1>
+        <section class="card shadow-none p-4">
+            <h1 class="text-xl font-semibold leading-snug text-slate-900">{{ $d->project->project_no }} <span class="whitespace-nowrap">รอบ {{ $d->round }}</span></h1>
             <p class="mt-0.5 text-base text-slate-700">{{ $d->project->project_name }}</p>
             @if ($d->site)
                 <p class="mt-3 flex gap-2 text-base text-slate-900">
@@ -32,8 +32,8 @@
         </section>
 
         {{-- what is on the truck: one row per cabinet - its name big, its MO and what it is under it, how many at the right --}}
-        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="cabs-head">
-            <h2 id="cabs-head" class="flex items-baseline justify-between gap-3 border-b border-slate-200 px-4 py-3 text-base font-bold text-slate-900">
+        <section class="card shadow-none overflow-hidden" aria-labelledby="cabs-head">
+            <h2 id="cabs-head" class="flex items-baseline justify-between gap-3 border-b border-slate-200 px-4 py-3 text-base font-semibold text-slate-900">
                 ตู้ที่ส่งรอบนี้ <span class="text-sm font-semibold tabular-nums text-slate-600">{{ $units }} ตู้</span>
             </h2>
             <ul class="divide-y divide-slate-100">
@@ -65,7 +65,7 @@
                 <p class="mt-1 text-sm text-amber-900">เมื่อรถออกแล้ว เปิดลิงก์นี้อีกครั้งเพื่อส่งรูปตอนส่งถึง</p>
             </section>
         @elseif ($state === 'closed')
-            <section class="rounded-xl border border-slate-200 bg-white p-5 text-center" role="status">
+            <section class="card shadow-none p-5 text-center" role="status">
                 <p class="text-base font-bold text-slate-900">ลิงก์นี้ใช้ไม่ได้แล้ว</p>
                 <p class="mt-1 text-sm text-slate-600">ติดต่อแผนกจัดส่งเพื่อขอลิงก์ใหม่</p>
             </section>
@@ -112,8 +112,8 @@
                     <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">{{ $errors->first() }}</p>
                 @endif
 
-                <section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-                    <h2 class="text-base font-bold text-slate-900">ถ่ายรูปตอนส่งถึง <span class="font-normal text-slate-600">(ถ้ามี)</span></h2>
+                <section class="card shadow-none space-y-3 p-4">
+                    <h2 class="text-base font-semibold text-slate-900">ถ่ายรูปตอนส่งถึง <span class="font-normal text-slate-600">(ถ้ามี)</span></h2>
                     <p class="text-sm text-slate-600">ใบส่งของที่ลูกค้าเซ็นรับ และรูปตู้ที่หน้างาน · ได้ถึง {{ $max }} รูป</p>
                     <ul x-show="files.length" class="grid grid-cols-3 gap-2" aria-label="รูปที่จะส่ง" aria-live="polite">
                         <template x-for="(f, i) in files" :key="i">
@@ -140,13 +140,13 @@
                     <p x-show="error" x-text="error" class="text-sm font-semibold text-red-700" role="alert"></p>
                 </section>
 
-                <section class="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+                <section class="card shadow-none space-y-2 p-4">
                     <label for="issue" class="block text-base font-bold text-slate-900">หมายเหตุ <span class="font-normal text-slate-600">(ถ้ามี)</span></label>
                     <textarea id="issue" name="issue" rows="4" maxlength="500" placeholder="เช่น ลูกค้ารับไว้ก่อน · ตู้มีรอยขีดข่วนด้านซ้าย · วางตู้ไว้หน้าห้องไฟ"
                               class="block w-full resize-y rounded-lg border-slate-300 px-3 py-2.5 text-base leading-relaxed placeholder:text-slate-500 focus:border-teal-600 focus:ring-teal-600">{{ old('issue') }}</textarea>
                 </section>
 
-                <button type="submit" :disabled="saving || shrinking" class="flex h-14 w-full items-center justify-center rounded-xl bg-teal-700 text-lg font-bold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60"
+                <button type="submit" :disabled="saving || shrinking" class="btn btn-success btn-lg w-full"
                         x-text="shrinking ? 'กำลังย่อรูป…' : (saving ? 'กำลังส่ง…' : 'ส่งถึงแล้ว · ส่งกลับ')">ส่งถึงแล้ว · ส่งกลับ</button>
                 <p class="text-center text-xs text-slate-500">กดแล้วระบบบันทึกว่าส่งถึงตอนนี้ ทุกตู้ในรอบนี้</p>
             </form>

@@ -44,11 +44,11 @@
         </div>
 
         @if ($remarks->isEmpty())
-            <p class="px-5 py-12 text-center text-sm text-slate-500">ยังไม่มีหมายเหตุในตู้นี้</p>
+            <x-empty-state icon="note" title="ยังไม่มีหมายเหตุในตู้นี้" />
         @else
             <p x-show="shown().length === 0" class="px-5 py-12 text-center text-sm text-slate-500">ไม่มีหมายเหตุตามที่เลือก</p>
             <div class="overflow-x-auto">
-                <table x-show="shown().length" class="w-full min-w-[46rem] text-sm">
+                <table x-show="shown().length" class="data-table w-full min-w-[46rem] text-sm">
                     <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-500">
                         <tr>
                             <th class="w-24 px-5 py-2.5">ระดับ</th>

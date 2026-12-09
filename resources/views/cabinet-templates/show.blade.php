@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('cabinet-templates.index')" label="เทมเพลตทั้งหมด" />
-            <h1 class="min-w-0 truncate text-lg font-semibold text-slate-900" title="{{ $template->name }}">{{ $template->name }}</h1>
+            <div class="min-w-0">
+                <h1 class="min-w-0 truncate text-lg font-semibold text-slate-900" title="{{ $template->name }}">{{ $template->name }}</h1>
+                <x-breadcrumb :items="[['ตั้งค่า', route('settings.index')], ['เทมเพลตตู้/เช็คลิสต์', route('cabinet-templates.index')], [$template->name]]" />
+            </div>
             @if ($template->is_default)
                 <span class="text-xs uppercase tracking-wide bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold">Default</span>
             @endif
@@ -35,21 +38,21 @@
                 </div>
                 @edittemplates
                 <div class="flex shrink-0 flex-wrap justify-end gap-2">
-                    <button type="button" x-data @click="$dispatch('open-modal', 'template-sync')" class="px-3 py-2 rounded-lg bg-blue-50 text-sm font-medium text-blue-700 hover:bg-blue-100"
+                    <button type="button" x-data @click="$dispatch('open-modal', 'template-sync')" class="btn btn-secondary btn-sm text-blue-700"
                             title="เพิ่มรายการที่ตู้เดิม (ที่สร้างจากเทมเพลตนี้) ยังไม่มี">ส่งรายการใหม่ไปตู้เดิม</button>
                     @if ($pairCabinets)
                         <form method="POST" action="{{ route('cabinet-templates.pairs.apply', $template) }}"
-                              onsubmit="return confirm(@js('ใช้คู่เทียบ Checklist ของเทมเพลตนี้กับตู้เดิม '.$pairCabinets.' ตู้ (โครงการที่ยังไม่ปิด)?'."\n\nคู่เทียบเดิมของตู้เหล่านั้นจะถูกแทนด้วยของเทมเพลต"))">@csrf
-                            <button class="px-3 py-2 rounded-lg bg-blue-50 text-sm font-medium text-blue-700 hover:bg-blue-100" title="Sub Task ที่ตรงกัน (จากเทมเพลต หรือชื่อเดียวกัน) จะเทียบกันเหมือนในเทมเพลต">ใช้คู่เทียบกับตู้เดิม ({{ $pairCabinets }} ตู้)</button></form>
+                              data-confirm="ใช้คู่เทียบ Checklist ของเทมเพลตนี้กับตู้เดิม {{ $pairCabinets }} ตู้ (โครงการที่ยังไม่ปิด)?" data-confirm-body="คู่เทียบเดิมของตู้เหล่านั้นจะถูกแทนด้วยของเทมเพลต" data-confirm-ok="ใช้คู่เทียบกับตู้เดิม">@csrf
+                            <button class="btn btn-secondary btn-sm text-blue-700" title="Sub Task ที่ตรงกัน (จากเทมเพลต หรือชื่อเดียวกัน) จะเทียบกันเหมือนในเทมเพลต">ใช้คู่เทียบกับตู้เดิม ({{ $pairCabinets }} ตู้)</button></form>
                     @endif
-                    <a href="{{ route('cabinet-templates.export', $template) }}" class="px-3 py-2 rounded-lg bg-slate-100 text-sm font-medium text-slate-700 hover:bg-slate-200" title="Task | Sub Task | แผนก | Checklist | หมายเหตุ">ดาวน์โหลด Excel</a>
-                    <form method="POST" action="{{ route('cabinet-templates.duplicate', $template) }}" onsubmit="return confirm('ทำสำเนาเทมเพลตนี้ทั้งหมด?')">@csrf
-                        <button class="px-3 py-2 rounded-lg bg-slate-100 text-sm font-medium text-slate-700 hover:bg-slate-200">ทำสำเนา</button></form>
-                    <a href="{{ route('cabinet-templates.edit', $template) }}" class="px-3 py-2 rounded-lg bg-slate-100 text-sm font-medium text-slate-700 hover:bg-slate-200" title="ชื่อ รหัส คำอธิบาย ค่าเริ่มต้น เปิด/ปิดใช้งาน">แก้ไขข้อมูล</a>
+                    <a href="{{ route('cabinet-templates.export', $template) }}" class="btn btn-secondary btn-sm text-slate-700" title="Task | Sub Task | แผนก | Checklist | หมายเหตุ">ดาวน์โหลด Excel</a>
+                    <form method="POST" action="{{ route('cabinet-templates.duplicate', $template) }}" data-confirm="ทำสำเนาเทมเพลตนี้ทั้งหมด?" data-confirm-ok="ทำสำเนา">@csrf
+                        <button class="btn btn-secondary btn-sm text-slate-700">ทำสำเนา</button></form>
+                    <a href="{{ route('cabinet-templates.edit', $template) }}" class="btn btn-secondary btn-sm text-slate-700" title="ชื่อ รหัส คำอธิบาย ค่าเริ่มต้น เปิด/ปิดใช้งาน">แก้ไขข้อมูล</a>
                     <form method="POST" action="{{ route('cabinet-templates.destroy', $template) }}"
-                          onsubmit="return confirm(@js('ลบเทมเพลต “'.$template->name.'” ทั้งหมด (Task / Sub Task / Checklist)?'.($usedBy ? "\n\nตู้ {$usedBy} ตู้ที่สร้างจากเทมเพลตนี้ยังอยู่ครบ (เป็นสำเนาแยกกัน) แต่จะส่งรายการใหม่จากเทมเพลตไปให้ไม่ได้อีก" : '').($template->is_default ? "\n\nเทมเพลตนี้เป็นค่าเริ่มต้น (Default) — ตู้ใหม่จะไม่มีเทมเพลตเริ่มต้นจนกว่าจะตั้งอันอื่น" : '')."\n\nกู้คืนไม่ได้"))">
+                          data-confirm="{{ 'ลบเทมเพลต “'.$template->name.'” ทั้งหมด (Task / Sub Task / Checklist)?'.($usedBy ? "\n\nตู้ {$usedBy} ตู้ที่สร้างจากเทมเพลตนี้ยังอยู่ครบ (เป็นสำเนาแยกกัน) แต่จะส่งรายการใหม่จากเทมเพลตไปให้ไม่ได้อีก" : '').($template->is_default ? "\n\nเทมเพลตนี้เป็นค่าเริ่มต้น (Default) — ตู้ใหม่จะไม่มีเทมเพลตเริ่มต้นจนกว่าจะตั้งอันอื่น" : '')."\n\nกู้คืนไม่ได้" }}" data-confirm-ok="ลบเทมเพลต">
                         @csrf @method('DELETE')
-                        <button class="px-3 py-2 rounded-lg bg-red-50 text-sm font-medium text-red-700 hover:bg-red-100">ลบเทมเพลต</button>
+                        <button class="btn btn-danger-outline btn-sm text-red-700">ลบเทมเพลต</button>
                     </form>
                 </div>
                 @endedittemplates
@@ -58,8 +61,8 @@
 
         <x-card data-dense title="โครงสร้างงาน" subtitle="Task → Sub Task (แผนก) → Checklist — ลาก ⋮⋮ เพื่อจัดลำดับ · กดชื่อ Task เพื่อยุบ / ขยาย">
             <div class="-mt-2 mb-3 flex justify-end gap-1 text-xs">
-                <button type="button" x-data @click="$dispatch('tpl-fold', true)" class="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">ยุบทั้งหมด</button>
-                <button type="button" x-data @click="$dispatch('tpl-fold', false)" class="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">ขยายทั้งหมด</button>
+                <button type="button" x-data @click="$dispatch('tpl-fold', true)" class="btn btn-ghost btn-xs text-slate-500">ยุบทั้งหมด</button>
+                <button type="button" x-data @click="$dispatch('tpl-fold', false)" class="btn btn-ghost btn-xs text-slate-500">ขยายทั้งหมด</button>
             </div>
             <div class="space-y-3" data-task-list data-reorder-url="{{ route('task-templates.reorder') }}">
                 @foreach ($template->taskTemplates as $taskTemplate)
@@ -69,7 +72,7 @@
 
             @edittemplates
             <div class="mt-4 pt-4 border-t border-slate-100" x-data="{ addTask: false }">
-                <button type="button" @click="addTask = !addTask" class="rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50">+ เพิ่ม Task</button>
+                <button type="button" @click="addTask = !addTask" class="btn btn-secondary btn-sm border-dashed text-blue-600">+ เพิ่ม Task</button>
                 <div x-show="addTask" x-cloak class="mt-3">
                     <form class="task-template-add-form" method="POST" action="{{ route('task-templates.store', $template) }}">
                         @csrf
@@ -78,7 +81,7 @@
                                 <x-input-label value="ชื่อ Task" class="text-xs" />
                                 <x-text-input name="name" class="mt-1 block w-full text-sm" placeholder="เช่น QC / แพ็กสินค้า" required />
                             </div>
-                            <button class="px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">เพิ่ม</button>
+                            <button class="btn btn-primary">เพิ่ม</button>
                         </div>
                     </form>
                 </div>
@@ -118,7 +121,7 @@
                             <tr class="border-t border-slate-100 align-top">
                                 <td class="p-2"><input type="checkbox" :value="r.id" x-model.number="picked" class="rounded border-slate-300"></td>
                                 <td class="p-2"><span class="font-medium text-slate-800" x-text="r.mo"></span> <span class="text-slate-500" x-text="r.name"></span>
-                                    <div class="text-[12px] text-slate-400" x-text="r.sample.join(', ') + (r.missing > r.sample.length ? ' …' : '')"></div></td>
+                                    <div class="text-xs text-slate-400" x-text="r.sample.join(', ') + (r.missing > r.sample.length ? ' …' : '')"></div></td>
                                 <td class="p-2 text-slate-600" x-text="r.project"></td>
                                 <td class="p-2 text-right font-semibold tabular-nums" x-text="r.missing + ' รายการ'"></td>
                             </tr>
@@ -127,8 +130,8 @@
                 </table>
             </div>
             <div class="mt-4 flex justify-end gap-2">
-                <button type="button" @click="$dispatch('close-modal', 'template-sync')" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">ปิด</button>
-                <button type="button" x-show="rows && rows.length" @click="apply()" :disabled="busy || !picked.length" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                <button type="button" @click="$dispatch('close-modal', 'template-sync')" class="btn btn-ghost btn-sm text-slate-600">ปิด</button>
+                <button type="button" x-show="rows && rows.length" @click="apply()" :disabled="busy || !picked.length" class="btn btn-primary"
                         x-text="'เพิ่มให้ ' + picked.length + ' ตู้'"></button>
             </div>
         </div>

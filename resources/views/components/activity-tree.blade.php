@@ -59,12 +59,12 @@
         </div>
 
         {{-- Column header (desktop) --}}
-        <div class="hidden md:grid grid-cols-[minmax(0,1fr)_110px_170px_minmax(0,34%)] gap-3 px-5 py-1.5 border-y border-slate-100 bg-slate-50 text-[12px] font-medium uppercase tracking-wide text-slate-400">
+        <div class="hidden md:grid grid-cols-[minmax(0,1fr)_110px_170px_minmax(0,34%)] gap-3 px-5 py-1.5 border-y border-slate-100 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-400">
             <span>โครงสร้าง / กิจกรรม <span x-show="total" class="normal-case font-normal" x-text="'· ' + total + ' กิจกรรม'"></span></span>
             <span>เวลา</span><span>ผู้ดำเนินการ</span><span>รายละเอียด</span>
         </div>
 
-        <p x-show="loading" class="px-5 py-6 text-center text-slate-400 text-sm">กำลังโหลด...</p>
+        <x-skeleton x-show="loading" class="px-5 py-6" :rows="4" />
         <p x-show="error" x-text="error" class="px-5 py-6 text-center text-red-500 text-sm"></p>
         <p x-show="!loading && !error && nodes.length === 0" x-cloak class="px-5 py-6 text-center text-slate-400 text-sm"
            x-text="hasFilter() ? 'ไม่พบกิจกรรมตามเงื่อนไขที่เลือก' : 'ยังไม่มีประวัติการเปลี่ยนแปลง'"></p>
@@ -85,18 +85,18 @@
                                 :style="'padding-left: calc(var(--ind) * ' + r.depth + ' + 20px)'">
                             <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open[r.node.key] ? 'rotate-90' : ''" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6V4z"/></svg>
                             <span class="shrink-0 text-slate-400" x-html="icon(r.node.type)"></span>
-                            <span class="text-[12px] text-slate-400 shrink-0 hidden sm:inline" x-text="typeWord(r.node)"></span>
-                            <span class="truncate" :class="r.node.type === 'cabinet' ? 'font-semibold text-ae-navy text-sm' : (r.node.type === 'task' ? 'font-medium text-slate-800 text-sm' : 'text-slate-700 text-[13px]')" x-text="r.node.label"></span>
+                            <span class="text-xs text-slate-400 shrink-0 hidden sm:inline" x-text="typeWord(r.node)"></span>
+                            <span class="truncate" :class="r.node.type === 'cabinet' ? 'font-semibold text-ae-navy text-sm' : (r.node.type === 'task' ? 'font-medium text-slate-800 text-sm' : 'text-slate-700 text-xs')" x-text="r.node.label"></span>
                             <span class="ml-auto shrink-0 flex items-center gap-3">
-                                <span class="hidden lg:inline text-[12px] text-slate-400" x-show="!open[r.node.key] && r.node.latest" x-text="'ล่าสุด ' + r.node.latest"></span>
-                                <span class="rounded-full bg-slate-100 text-slate-600 text-xs font-medium px-2 py-0.5 tabular-nums" x-text="r.node.count"></span>
+                                <span class="hidden lg:inline text-xs text-slate-400" x-show="!open[r.node.key] && r.node.latest" x-text="'ล่าสุด ' + r.node.latest"></span>
+                                <span class="badge bg-slate-100 text-slate-600 tabular-nums" x-text="r.node.count"></span>
                             </span>
                         </button>
                     </template>
 
                     {{-- activity leaf --}}
                     <template x-if="r.act">
-                        <div class="relative md:grid grid-cols-[minmax(0,1fr)_110px_170px_minmax(0,34%)] gap-3 items-start pr-5 py-2 min-h-[38px] text-[13px]"
+                        <div class="relative md:grid grid-cols-[minmax(0,1fr)_110px_170px_minmax(0,34%)] gap-3 items-start pr-5 py-2 min-h-[38px] text-xs"
                              :style="'padding-left: calc(var(--ind) * ' + r.depth + ' + 20px)'">
                             <div class="flex items-start gap-2 min-w-0">
                                 <span class="mt-0.5 shrink-0" :class="actionColor(r.act.icon)" x-html="icon(r.act.icon)"></span>

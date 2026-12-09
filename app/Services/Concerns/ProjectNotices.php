@@ -67,15 +67,16 @@ trait ProjectNotices
         return $sent;
     }
 
-    /** Ticked as a project's พนักงานขาย (ProjectFollowers::setSales): they follow it now - its news comes to them. */
+    /** In a project's ทีม (ProjectFollowers::setTeam): they follow it now - its news comes to them. */
     public function followerAdded(Project $project, User $actor, Collection $people): int
     {
         $people = $people->reject(fn (User $u) => $u->id === $actor->id)->filter(fn (User $u) => WorkScope::canSeeProject($project, $u));
 
         return $this->send($people, new PmoNotice(
             'follow',
-            "{$actor->name} ให้คุณติดตามโครงการ {$project->project_no}",
-            $project->project_name.($project->customer_name ? ' · '.$project->customer_name : '').' — แจ้งเตือนความเคลื่อนไหวของโครงการนี้จะมาที่คุณ',
+            $project->team ? "โครงการ {$project->project_no} เป็นของ{$project->team->name}" : "{$actor->name} ให้คุณติดตามโครงการ {$project->project_no}",
+            $project->project_name.($project->customer_name ? ' · '.$project->customer_name : '').' — แจ้งเตือนความเคลื่อนไหวของโครงการนี้จะมาที่คุณ'
+                .($project->team ? " (คุณอยู่ใน{$project->team->name})" : ''),
             route('planning.board', ['project' => $project->id]),
             projectId: $project->id,
             group: "project:{$project->id}",

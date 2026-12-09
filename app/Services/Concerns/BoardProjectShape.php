@@ -62,7 +62,7 @@ trait BoardProjectShape
                 'customer' => (string) $project->customer_name, 'customerPhone' => $user->allows('data.contact') ? (string) $project->customer_phone : '', 'poNo' => (string) $project->po_no, 'soNo' => (string) $project->sales_order_no,
                 'contractValue' => $user->allows('data.finance') && $project->contract_value !== null ? (float) $project->contract_value : null,
                 'margin' => $user->allows('data.finance') && $project->margin !== null ? (float) $project->margin : null,
-                'owner' => (string) $project->project_owner, 'salesPerson' => (string) $project->sales_person,
+                'owner' => (string) $project->project_owner, 'teamId' => $project->team_id,
                 'managerId' => $project->project_manager_id, 'paymentTerms' => (string) $project->payment_terms,
                 'jobTypeId' => $project->job_type_id, 'jobType' => (string) ($this->jobTypes->get($project->job_type_id) ?? ''), 'pmoStatus' => $project->status,
                 'production' => (int) round((float) ($this->production->get($project->id)?->pct ?? 0)), 'cabinetCount' => (int) ($this->production->get($project->id)?->n ?? 0),

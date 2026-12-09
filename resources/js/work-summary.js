@@ -145,6 +145,18 @@ export default function registerWorkSummary() {
                 }))
                 .filter((group) => group.events.length);
         },
+        // สรุปงาน's cards (2026-12-02): a card for a department with work in or done in the days shown, new work, or picked;
+        // the others (big zeros and an empty chart said nothing) one line each under them, the most behind first
+        hasMoved(department) {
+            return department.received + department.completed > 0 || department.unacknowledged > 0 || this.feedFilter === department.id;
+        },
+        movedDepartments() {
+            return this.summary.departments.filter((department) => this.hasMoved(department));
+        },
+        stillDepartments() {
+            return this.summary.departments.filter((department) => !this.hasMoved(department))
+                .sort((a, b) => b.overdue - a.overdue || b.pending - a.pending || a.name.localeCompare(b.name, 'th'));
+        },
         toggleFeedFilter(filter) {
             this.feedFilter = this.feedFilter === filter ? null : filter;
         },

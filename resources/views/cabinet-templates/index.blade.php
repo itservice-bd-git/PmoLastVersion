@@ -19,8 +19,8 @@
                 <input type="search" x-model="q" placeholder="ค้นหาชื่อ / รหัส / Task" class="h-9 w-full rounded-lg sm:w-60 border-slate-300 pl-8 text-sm">
             </label>
             @edittemplates
-                <button type="button" @click="importing = !importing" class="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50" :aria-expanded="importing">นำเข้าจาก Excel</button>
-                <a href="{{ route('cabinet-templates.create') }}" class="inline-flex h-9 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">+ เทมเพลตใหม่</a>
+                <button type="button" @click="importing = !importing" class="btn btn-secondary h-9 min-h-0" :aria-expanded="importing">นำเข้าจาก Excel</button>
+                <a href="{{ route('cabinet-templates.create') }}" class="btn btn-primary h-9 min-h-0">+ เทมเพลตใหม่</a>
             @endedittemplates
             </div>
         </div>
@@ -35,8 +35,8 @@
             <div class="mt-3 flex flex-wrap items-center gap-2">
                 <input name="name" required maxlength="255" value="{{ old('name') }}" placeholder="ชื่อเทมเพลตใหม่" class="h-9 w-64 rounded-lg border-slate-300 text-sm">
                 <input type="file" name="file" required accept=".csv,text/csv" class="text-xs file:mr-2 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-slate-700 file:ring-1 file:ring-slate-300">
-                <button class="h-9 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-700">นำเข้า</button>
-                <button type="button" @click="importing = false" class="h-9 rounded-lg px-3 text-sm text-slate-500 hover:bg-white">ยกเลิก</button>
+                <button class="btn btn-primary btn-sm">นำเข้า</button>
+                <button type="button" @click="importing = false" class="btn btn-ghost btn-sm text-slate-500">ยกเลิก</button>
             </div>
             @if ($errors->any())<p class="mt-2 text-xs text-red-600">{{ $errors->first() }}</p>@endif
         </form>
@@ -74,7 +74,7 @@
                             @foreach ([['Task', $template->taskTemplates->count()], ['Sub Task', $subs->count()], ['Checklist', $subs->sum('checklist_templates_count')], ['ใช้กับตู้', $template->cabinets_count]] as [$label, $n])
                                 <div class="rounded-lg bg-slate-50 py-1.5">
                                     <dd class="text-base font-semibold tabular-nums text-slate-900">{{ number_format($n) }}</dd>
-                                    <dt class="text-[12px] text-slate-500">{{ $label }}</dt>
+                                    <dt class="text-xs text-slate-500">{{ $label }}</dt>
                                 </div>
                             @endforeach
                         </dl>
@@ -96,14 +96,14 @@
 
                     @edittemplates
                     <div class="relative z-10 mt-auto flex items-center gap-1 border-t border-slate-100 px-3 py-2 text-xs">
-                        <a href="{{ route('cabinet-templates.show', $template) }}" class="rounded-md px-2 py-1 font-medium text-blue-600 hover:bg-blue-50">เปิด / แก้ไข</a>
-                        <a href="{{ route('cabinet-templates.export', $template) }}" class="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" title="Task | Sub Task | แผนก | Checklist | หมายเหตุ">ดาวน์โหลด Excel</a>
-                        <form method="POST" action="{{ route('cabinet-templates.duplicate', $template) }}" onsubmit="return confirm('ทำสำเนาเทมเพลตนี้ทั้งหมด?')">@csrf
-                            <button class="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100">ทำสำเนา</button></form>
+                        <a href="{{ route('cabinet-templates.show', $template) }}" class="btn btn-ghost btn-xs text-blue-600">เปิด / แก้ไข</a>
+                        <a href="{{ route('cabinet-templates.export', $template) }}" class="btn btn-ghost btn-xs text-slate-600" title="Task | Sub Task | แผนก | Checklist | หมายเหตุ">ดาวน์โหลด Excel</a>
+                        <form method="POST" action="{{ route('cabinet-templates.duplicate', $template) }}" data-confirm="ทำสำเนาเทมเพลตนี้ทั้งหมด?" data-confirm-ok="ทำสำเนา">@csrf
+                            <button class="btn btn-ghost btn-xs text-slate-600">ทำสำเนา</button></form>
                         <form method="POST" action="{{ route('cabinet-templates.destroy', $template) }}" class="ml-auto"
-                              onsubmit="return confirm(@js('ลบเทมเพลต “'.$template->name.'” ทั้งหมด (Task / Sub Task / Checklist)?'.($template->cabinets_count ? "\n\nตู้ {$template->cabinets_count} ตู้ที่สร้างจากเทมเพลตนี้ยังอยู่ครบ (เป็นสำเนาแยกกัน)" : '')."\n\nกู้คืนไม่ได้"))">
+                              data-confirm="{{ 'ลบเทมเพลต “'.$template->name.'” ทั้งหมด (Task / Sub Task / Checklist)?'.($template->cabinets_count ? "\n\nตู้ {$template->cabinets_count} ตู้ที่สร้างจากเทมเพลตนี้ยังอยู่ครบ (เป็นสำเนาแยกกัน)" : '')."\n\nกู้คืนไม่ได้" }}" data-confirm-ok="ลบเทมเพลต">
                             @csrf @method('DELETE')
-                            <button class="rounded-md px-2 py-1 text-red-600 hover:bg-red-50">ลบ</button>
+                            <button class="btn btn-ghost btn-xs text-red-600 hover:bg-red-50">ลบ</button>
                         </form>
                     </div>
                     @endedittemplates

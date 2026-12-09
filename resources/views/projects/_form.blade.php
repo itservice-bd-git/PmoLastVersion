@@ -10,6 +10,8 @@
                num(v) { const n = parseFloat(String(v || '').replace(/[\s,฿]|บาท/g, '')); return isNaN(n) ? null : n; },
                pct() { const v = this.num(this.value), m = this.num(this.margin); return v && m !== null ? (m / v * 100).toFixed(1) + ' %' : ''; },
                withVat() { const v = this.num(this.value); return v === null ? '' : (Math.round(v * {{ 1 + \App\Models\Project::VAT_RATE }} * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }">
+    {{-- the fields in four headed groups (2026-12-03); เงื่อนไขการชำระ moved down beside the value --}}
+    <h3 class="md:col-span-2 -mb-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-ae-navy">ข้อมูลโครงการ</h3>
     <div>
         <x-input-label for="project_no" value="เลขที่โครงการ" />
         <x-text-input id="project_no" name="project_no" class="mt-1 block w-full" :value="old('project_no', $p?->project_no)" required />
@@ -41,29 +43,18 @@
         <x-text-input id="avt_no" name="avt_no" class="mt-1 block w-full" :value="old('avt_no', $p?->avt_no)" maxlength="50" placeholder="เช่น AVT69502" />
         <x-input-error :messages="$errors->get('avt_no')" class="mt-1" />
     </div>
-    {{-- พนักงานขาย: tick the sales people (several at once) - they follow the project and hear its news (ProjectFollowers);
-         a project made before this keeps its typed names, and a name that is one of them comes ticked --}}
-    @php
-        $salesPeople ??= collect();
-        $typed = collect(preg_split('/\s*,\s*/u', (string) $p?->sales_person))->filter();
-        $salesTicked = collect(old('sales_ids', ($salesChosen ?? []) ?: $salesPeople->whereIn('name', $typed->all())->pluck('id')->all()))->map(fn ($id) => (int) $id);
-        $salesOther = old('sales_person', \App\Services\ProjectFollowers::otherNames($p?->sales_person, $salesPeople->whereIn('id', $salesTicked->all())));
-    @endphp
-    <div class="md:col-span-2">
-        <span class="block text-sm font-medium text-slate-700">พนักงานขาย <span class="font-normal text-slate-400">— เลือกได้หลายคน · คนที่เลือกจะติดตามโครงการนี้และได้รับแจ้งเตือนความเคลื่อนไหว</span></span>
-        <div class="mt-1 flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-2">
-            @forelse ($salesPeople as $person)
-                <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-800">
-                    <input type="checkbox" name="sales_ids[]" value="{{ $person->id }}" @checked($salesTicked->contains($person->id)) class="rounded border-slate-300 text-blue-600">
-                    {{ $person->name }}
-                </label>
-            @empty
-                <span class="px-1 py-1 text-xs text-slate-400">ยังไม่มีผู้ใช้ในแผนกขาย (ตั้งค่า → ผู้ใช้งาน)</span>
-            @endforelse
-        </div>
-        <x-text-input id="sales_person" name="sales_person" class="mt-2 block w-full" :value="$salesOther" placeholder="ชื่ออื่นที่ไม่มีบัญชีในระบบ (คั่นด้วย ,)" />
-        <x-input-error :messages="$errors->get('sales_person')" class="mt-1" />
-        <x-input-error :messages="$errors->get('sales_ids')" class="mt-1" />
+    <h3 class="md:col-span-2 -mb-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-ae-navy mt-2">ทีมและบอร์ด</h3>
+    {{-- ทีม: one of the sales teams (ตั้งค่า → ทีม); its people follow the project and hear its news (ProjectFollowers::setTeam) --}}
+    <div>
+        <x-input-label for="team_id" value="ทีม" />
+        <select id="team_id" name="team_id" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
+            <option value="">-</option>
+            @foreach ($teams ?? [] as $team)
+                <option value="{{ $team->id }}" @selected(old('team_id', $p?->team_id) == $team->id)>{{ $team->name }}</option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-slate-500">คนในทีมจะติดตามโครงการนี้และได้รับแจ้งเตือนความเคลื่อนไหว</p>
+        <x-input-error :messages="$errors->get('team_id')" class="mt-1" />
     </div>
     <div>
         <x-input-label for="project_manager_id" value="ผู้จัดการโครงการ (PM)" />
@@ -97,11 +88,7 @@
             <x-input-error :messages="$errors->get('board_id')" class="mt-1" />
         </div>
     @endif
-    <div>
-        <x-input-label for="payment_terms" value="เงื่อนไขการชำระ" />
-        <x-text-input id="payment_terms" name="payment_terms" class="mt-1 block w-full" :value="old('payment_terms', $p?->payment_terms)" />
-        <x-input-error :messages="$errors->get('payment_terms')" class="mt-1" />
-    </div>
+    <h3 class="md:col-span-2 -mb-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-ae-navy mt-2">กำหนดการและสถานะ</h3>
     {{-- once the project has a date it moves only through หน้าโครงการ › "เลื่อน / แก้วัน" (with a reason; App\Services\ProjectDates) --}}
     @foreach (['start_date' => 'วันเริ่ม', 'due_date' => 'วันครบกำหนด'] as $field => $label)
         <div>
@@ -134,6 +121,7 @@
             @endforeach
         </select>
     </div>
+    <h3 class="md:col-span-2 -mb-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-ae-navy mt-2">สัญญาและการเงิน</h3>
     @if (auth()->user()->allows('data.finance'))
     <div>
         <x-input-label for="contract_value" value="มูลค่างาน ก่อน VAT (บาท)" />
@@ -153,6 +141,18 @@
         <x-input-error :messages="$errors->get('margin')" class="mt-1" />
     </div>
     @endif
+    <div>
+        <x-input-label for="payment_terms" value="เงื่อนไขการชำระ" />
+        <x-text-input id="payment_terms" name="payment_terms" class="mt-1 block w-full" :value="old('payment_terms', $p?->payment_terms)" />
+        <x-input-error :messages="$errors->get('payment_terms')" class="mt-1" />
+    </div>
+    {{-- การรับประกัน: its conditions / details, free text (2026-12-03) --}}
+    <div class="md:col-span-2">
+        <x-input-label for="warranty" value="การรับประกัน" />
+        <textarea id="warranty" name="warranty" rows="3" maxlength="5000" class="mt-1 block w-full rounded-lg border-slate-300 text-sm"
+                  placeholder="เงื่อนไข / รายละเอียด เช่น รับประกัน 1 ปีนับจากวันส่งมอบ ครอบคลุมอุปกรณ์และการติดตั้ง">{{ old('warranty', $p?->warranty) }}</textarea>
+        <x-input-error :messages="$errors->get('warranty')" class="mt-1" />
+    </div>
     {{-- a new project (Admin / PM): its FAT and its delivery, with the same fields as the project page's windows (_fat-form,
          _delivery-form) except the cabinets - there are none yet, so both are for every cabinet. FAT round 1 is saved as
          it is; delivery round 1 always as a draft, sent to the delivery department later from the project page, once its

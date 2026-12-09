@@ -28,14 +28,14 @@
                                 <input type="text" name="driver_phone" value="{{ $v->driver_phone }}" maxlength="30" class="{{ $field }} mt-1 w-32 font-normal tabular-nums"></label>
                             <label class="inline-flex h-[38px] items-center gap-1.5 text-sm text-slate-700"><input type="checkbox" name="is_active" value="1" @checked($v->is_active) class="rounded border-slate-300"> ใช้งาน</label>
                             <span class="inline-flex h-[38px] items-center text-xs text-slate-500">ส่งไป {{ $used[$v->id] ?? 0 }} รอบ</span>
-                            <button class="h-[38px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">บันทึก</button>
+                            <button class="btn btn-secondary text-slate-700">บันทึก</button>
                         </form>
-                        <form method="POST" action="{{ route('settings.vehicles.destroy', $v) }}" data-confirm="ลบรถ &quot;{{ $v->label() }}&quot;?" onsubmit="return confirm(this.dataset.confirm)">@csrf @method('DELETE')
+                        <form method="POST" action="{{ route('settings.vehicles.destroy', $v) }}" data-confirm="ลบรถ &quot;{{ $v->label() }}&quot;?" data-confirm-ok="ลบรถ">@csrf @method('DELETE')
                             <button class="h-[38px] text-xs text-red-600 hover:underline">ลบ</button>
                         </form>
                     </div>
                 @empty
-                    <p class="py-2 text-sm text-slate-500">ยังไม่มีรถ — เพิ่มด้านล่าง</p>
+                    <x-empty-state compact icon="truck" title="ยังไม่มีรถ" text="เพิ่มรถได้ด้านล่าง" />
                 @endforelse
             </div>
         </x-card>
@@ -55,13 +55,13 @@
                     <input type="text" name="driver_name" maxlength="100" class="{{ $field }} mt-1 w-32 font-normal"></label>
                 <label class="flex flex-col text-xs font-semibold text-slate-600">เบอร์คนขับ
                     <input type="text" name="driver_phone" maxlength="30" class="{{ $field }} mt-1 w-32 font-normal tabular-nums"></label>
-                <button class="h-[38px] rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-700">+ เพิ่มรถ</button>
+                <button class="btn btn-primary">+ เพิ่มรถ</button>
             </form>
         </x-card>
         <x-card title="เหตุผลไม่รับงาน" subtitle="ให้แผนกจัดส่งเลือกตอนกด &quot;ไม่รับงาน&quot; ในหน้างานจัดส่ง · บรรทัดละ 1 เหตุผล · มีตัวเลือก &quot;อื่น ๆ&quot; ให้พิมพ์เองเสมอ">
             <form method="POST" action="{{ route('settings.vehicles.reasons') }}" class="space-y-2">@csrf @method('PUT')
                 <textarea name="reasons" aria-label="เหตุผลไม่รับงาน หนึ่งบรรทัดต่อหนึ่งเหตุผล" rows="5" maxlength="2000" class="{{ $field }} block w-full max-w-md">{{ implode("\n", $reasons) }}</textarea>
-                <button class="h-[38px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">บันทึก</button>
+                <button class="btn btn-secondary text-slate-700">บันทึก</button>
             </form>
         </x-card>
         <x-card title="แจ้งเปิดบิล" subtitle="เมื่อแผนกจัดส่งกด &quot;แจ้งเปิดบิล&quot; (ห่อตู้ครบทั้งรอบแล้ว) แผนกนี้ได้แจ้งเตือนแบบต้องทำ · ไม่เลือก = แจ้งแค่ PM">
@@ -72,7 +72,7 @@
                         @foreach ($departments as $dept)<option value="{{ $dept->id }}" @selected($billing === $dept->id)>{{ $dept->name }}</option>@endforeach
                     </select>
                 </label>
-                <button class="h-[38px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">บันทึก</button>
+                <button class="btn btn-secondary text-slate-700">บันทึก</button>
             </form>
         </x-card>
     </x-settings-layout>

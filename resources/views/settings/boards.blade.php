@@ -9,9 +9,9 @@
                         <form method="POST" action="{{ route('settings.boards.update', $b) }}" class="flex flex-1 items-center gap-2">@csrf @method('PUT')
                             <input type="text" name="name" value="{{ $b->name }}" aria-label="ชื่อบอร์ด" maxlength="60" required class="min-w-0 flex-1 rounded-lg border-slate-300 text-sm">
                             <span class="text-xs text-slate-400">{{ $b->projects_count }} โครงการ</span>
-                            <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">บันทึก</button>
+                            <button class="btn btn-secondary btn-xs text-slate-700">บันทึก</button>
                         </form>
-                        <form method="POST" action="{{ route('settings.boards.destroy', $b) }}" onsubmit="return confirm('ลบบอร์ดนี้? โครงการในบอร์ดจะกลับไปอยู่บอร์ดหลัก')">@csrf @method('DELETE')
+                        <form method="POST" action="{{ route('settings.boards.destroy', $b) }}" data-confirm="ลบบอร์ดนี้? โครงการในบอร์ดจะกลับไปอยู่บอร์ดหลัก" data-confirm-ok="ลบบอร์ด">@csrf @method('DELETE')
                             <button class="text-xs text-red-600 hover:underline">ลบ</button>
                         </form>
                     </div>
@@ -21,7 +21,7 @@
         <x-card title="เพิ่มบอร์ด">
             <form method="POST" action="{{ route('settings.boards.store') }}" class="flex gap-2">@csrf
                 <input type="text" name="name" required maxlength="60" aria-label="ชื่อบอร์ดใหม่" placeholder="ชื่อบอร์ด เช่น Service" class="min-w-0 flex-1 rounded-lg border-slate-300 text-sm">
-                <button class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">+ เพิ่ม</button>
+                <button class="btn btn-primary">+ เพิ่ม</button>
             </form>
         </x-card>
     </x-settings-layout>

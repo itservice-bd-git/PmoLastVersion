@@ -68,7 +68,7 @@ export default ({ config }) => ({
         this.dn.edit = null;
     },
     async deleteDayNote(n) {
-        if (this.dn.busy || !window.confirm('ลบหมายเหตุนี้?')) return;
+        if (this.dn.busy || !(await window.pmoConfirm({ title: 'ลบหมายเหตุนี้?', ok: 'ลบหมายเหตุ' }))) return;
         if (!(await this.dayNoteSend('DELETE', config.urls.dayNotes + '/' + n.id))) return;
         this.dayNotes = { ...this.dayNotes, [n.date]: this.notesOn(n.date).filter((x) => x.id !== n.id) };
     },

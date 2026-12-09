@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('projects.show', $project)" :label="$project->project_no" />
-            <h1 class="text-lg font-semibold text-slate-900">Edit Project — {{ $project->project_no }}</h1>
+            <div class="min-w-0">
+                <h1 class="text-lg font-semibold text-slate-900">Edit Project — {{ $project->project_no }}</h1>
+                <x-breadcrumb :items="[['โครงการ', route('projects.index')], [$project->project_no, route('projects.show', $project)], ['แก้ไข']]" />
+            </div>
         </div>
     </x-slot>
 
@@ -15,7 +18,7 @@
 
                 <div class="mt-6 flex justify-end gap-3">
                     <a href="{{ route('projects.show', $project) }}" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900">ยกเลิก</a>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึกการแก้ไข</button>
+                    <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
                 </div>
             </form>
         </x-card>

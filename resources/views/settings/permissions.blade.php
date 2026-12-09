@@ -10,12 +10,11 @@
                                         needs: @js(\App\Support\Access::NEEDS), labels: @js(collect($permissions)->map(fn ($p) => $p['label'])) })">
             @csrf @method('PUT')
             <x-card title="สิทธิ์การใช้งานตามแผนก">
-                <div role="tablist" aria-label="มุมมอง" class="-mt-1 mb-5 inline-flex rounded-lg bg-slate-100 p-1">
+                <div role="tablist" aria-label="มุมมอง" class="tabs -mt-1 mb-5">
                     @foreach (['dept' => 'ตามแผนก', 'table' => 'ตารางรวม'] as $v => $name)
                         <button type="button" role="tab" id="perm-tab-{{ $v }}" aria-controls="perm-view-{{ $v }}"
                                 :aria-selected="(view === '{{ $v }}').toString()" @click="view = '{{ $v }}'"
-                                :class="view === '{{ $v }}' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
-                                class="h-9 rounded-md px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{{ $name }}</button>
+                                class="tab">{{ $name }}</button>
                     @endforeach
                 </div>
 
@@ -47,7 +46,7 @@
                     <div class="min-w-0">
                         <div class="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-slate-100 pb-4">
                             <div class="min-w-0">
-                                <h4 class="text-lg font-bold text-slate-900" x-text="colName(col)"></h4>
+                                <h4 class="text-lg font-semibold text-slate-900" x-text="colName(col)"></h4>
                                 <p class="text-sm text-slate-600 tabular-nums">เปิด <span x-text="onIn(col)"></span> จาก <span x-text="total()"></span> สิทธิ์</p>
                             </div>
                             <div class="flex items-center gap-2">
@@ -59,7 +58,7 @@
                                     @endforeach
                                 </select>
                                 <button type="button" @click="copyCol()" :disabled="!copyFrom"
-                                        class="h-9 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">คัดลอก</button>
+                                        class="btn btn-secondary btn-sm text-slate-700">คัดลอก</button>
                             </div>
                         </div>
 
@@ -159,11 +158,11 @@
                     <span x-show="!dirty()" class="text-slate-600">ยังไม่มีการแก้ไข</span>
                 </p>
                 <button type="button" x-show="dirty()" x-cloak @click="undo()"
-                        class="h-10 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">ยกเลิกการแก้ไข</button>
+                        class="btn btn-ghost text-slate-700">ยกเลิกการแก้ไข</button>
                 <button :disabled="!dirty()"
-                        class="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">บันทึก</button>
+                        class="btn btn-primary h-10 disabled:cursor-not-allowed disabled:bg-slate-300">บันทึก</button>
             </div>
         </form>
-        <form id="reset-permissions" method="POST" action="{{ route('settings.permissions.reset') }}" onsubmit="return confirm('กลับไปใช้สิทธิ์ค่าเริ่มต้นทั้งหมด? (ทุกแผนกจะเห็นเฉพาะโครงการที่มีงาน)')">@csrf @method('DELETE')</form>
+        <form id="reset-permissions" method="POST" action="{{ route('settings.permissions.reset') }}" data-confirm="กลับไปใช้สิทธิ์ค่าเริ่มต้นทั้งหมด? ทุกแผนกจะเห็นเฉพาะโครงการที่มีงาน" data-confirm-ok="คืนสิทธิ์ค่าเริ่มต้น" data-confirm-tone="danger">@csrf @method('DELETE')</form>
     </x-settings-layout>
 </x-app-layout>

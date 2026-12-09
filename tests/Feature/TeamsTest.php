@@ -35,7 +35,7 @@ class TeamsTest extends TestCase
 
     private function project(string $no, ?User $sales): Project
     {
-        return Project::forceCreate(['project_no' => $no, 'project_name' => $no, 'customer_name' => 'C', 'status' => 'in_progress', 'priority' => 'normal', 'sales_person_id' => $sales?->id]);
+        return Project::forceCreate(['project_no' => $no, 'project_name' => $no, 'customer_name' => 'C', 'status' => 'in_progress', 'priority' => 'normal', 'sales_person_id' => $sales?->id, 'team_id' => $sales?->team_id]);
     }
 
     public function test_admin_adds_renames_and_removes_a_team_of_a_department(): void

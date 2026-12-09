@@ -16,7 +16,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     mine: config.mine || [], mineOnly: false,
     files: [],
     templates: config.templates || [],
-    jobTypes: config.jobTypes || [], pmoStatuses: config.pmoStatuses || {}, staff: config.staff || [],
+    jobTypes: config.jobTypes || [], teams: config.teams || [], pmoStatuses: config.pmoStatuses || {}, staff: config.staff || [],
     cabOpen: {},                      // expanded cabinet rows: { c12: { loading, cabinet, subtasks } }
     cabDialog: null,                  // the "new cabinet" window: MO, name, template, and which department gets each of its sub tasks
     dispatch: null,                   // the "hand out work" window: { taskId, cabId, preset, assign: { s12: 'd_5' } }

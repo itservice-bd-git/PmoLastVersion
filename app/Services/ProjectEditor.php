@@ -29,6 +29,7 @@ class ProjectEditor
         'sales_order_no' => ['sometimes', 'nullable', 'string', 'max:100'],
         'project_owner' => ['sometimes', 'nullable', 'string', 'max:255'],
         'sales_person' => ['sometimes', 'nullable', 'string', 'max:255'],
+        'team_id' => ['sometimes', 'nullable', 'exists:teams,id'],
         'project_manager_id' => ['sometimes', 'nullable', 'exists:users,id'],
         'payment_terms' => ['sometimes', 'nullable', 'string', 'max:255'],
         'job_type_id' => ['sometimes', 'nullable', 'exists:job_types,id'],

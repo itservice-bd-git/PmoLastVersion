@@ -20,7 +20,7 @@
                     <span x-show="q.trim()" x-cloak>พบ <span x-text="shown()"></span> แผนก</span>
                 </p>
                 <button type="button" @click="$dispatch('open-modal', 'add-department')"
-                        class="ml-auto inline-flex h-11 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                        class="btn btn-primary ml-auto h-11 gap-2">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                     เพิ่มแผนก
                 </button>
@@ -50,21 +50,21 @@
                                         <button type="button" @click="$dispatch('open-modal', 'edit-team-{{ $team->id }}')" class="inline-flex h-8 items-center rounded-full px-2.5 text-blue-700 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="แก้ไขทีม {{ $team->name }}">แก้ไข</button>
                                     </span>
                                 @endforeach
-                                <button type="button" x-show="!adding" @click="adding = true; $nextTick(() => $refs.name.focus())" class="inline-flex h-9 items-center rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ เพิ่มทีม</button>
+                                <button type="button" x-show="!adding" @click="adding = true; $nextTick(() => $refs.name.focus())" class="btn btn-ghost btn-sm text-blue-700">+ เพิ่มทีม</button>
                                 <form x-show="adding" x-cloak method="POST" action="{{ route('settings.departments.teams.store', $department) }}" class="flex flex-wrap items-center gap-1.5" @keydown.escape="adding = false">
                                     @csrf
                                     <label class="sr-only" for="team-new-{{ $department->id }}">ชื่อทีมใหม่ของ {{ $department->name }}</label>
                                     <input id="team-new-{{ $department->id }}" x-ref="name" name="name" maxlength="100" required placeholder="ชื่อทีม เช่น ทีม A" class="h-10 w-44 rounded-lg border-slate-300 text-sm">
-                                    <button class="h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">เพิ่ม</button>
+                                    <button class="btn btn-primary h-10">เพิ่ม</button>
                                     <button type="button" @click="adding = false" class="h-10 px-2 text-sm text-slate-600">ยกเลิก</button>
                                 </form>
                             </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-1">
-                            <button type="button" @click="$dispatch('open-modal', 'edit-department-{{ $department->id }}')" class="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50" aria-label="แก้ไขแผนก {{ $department->name }}">แก้ไข</button>
-                            <form method="POST" action="{{ route('settings.departments.destroy', $department) }}" data-confirm="ลบแผนก {{ $department->name }}?" onsubmit="return confirm(this.dataset.confirm)">
+                            <button type="button" @click="$dispatch('open-modal', 'edit-department-{{ $department->id }}')" class="btn btn-ghost text-blue-700" aria-label="แก้ไขแผนก {{ $department->name }}">แก้ไข</button>
+                            <form method="POST" action="{{ route('settings.departments.destroy', $department) }}" data-confirm="ลบแผนก {{ $department->name }}?" data-confirm-ok="ลบแผนก">
                                 @csrf @method('DELETE')
-                                <button class="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50" aria-label="ลบแผนก {{ $department->name }}">ลบ</button>
+                                <button class="btn btn-ghost text-red-700 hover:bg-red-50" aria-label="ลบแผนก {{ $department->name }}">ลบ</button>
                             </form>
                         </div>
                     </div>
@@ -109,7 +109,7 @@
             </div>
             <div class="mt-6 flex justify-end gap-3">
                 <button type="button" x-data @click="$dispatch('close-modal', 'add-department')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">เพิ่มแผนก</button>
+                <button type="submit" class="btn btn-primary">เพิ่มแผนก</button>
             </div>
         </form>
     </x-modal>
@@ -126,10 +126,10 @@
                     </div>
                     <div class="flex justify-end gap-3">
                         <button type="button" x-data @click="$dispatch('close-modal', 'edit-team-{{ $team->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                        <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                        <button type="submit" class="btn btn-primary">บันทึก</button>
                     </div>
                 </form>
-                <form method="POST" action="{{ route('settings.teams.destroy', $team) }}" data-confirm="ลบทีม {{ $team->name }}? ผู้ใช้ในทีมจะไม่มีทีม (ไม่ถูกลบ)" onsubmit="return confirm(this.dataset.confirm)" class="border-t border-slate-100 pt-4">
+                <form method="POST" action="{{ route('settings.teams.destroy', $team) }}" data-confirm="ลบทีม {{ $team->name }}? ผู้ใช้ในทีมจะไม่มีทีม (ไม่ถูกลบ)" data-confirm-ok="ลบทีม" class="border-t border-slate-100 pt-4">
                     @csrf @method('DELETE')
                     <button class="text-sm font-medium text-red-600 hover:underline">ลบทีมนี้</button>
                     <span class="text-xs text-slate-500">ผู้ใช้ {{ $team->users_count }} คนในทีมจะไม่มีทีม แต่ไม่ถูกลบ</span>
@@ -183,7 +183,7 @@
                 </div>
                 <div class="mt-6 flex justify-end gap-3">
                     <button type="button" x-data @click="$dispatch('close-modal', 'edit-department-{{ $department->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                    <button type="submit" class="btn btn-primary">บันทึก</button>
                 </div>
             </form>
         </x-modal>

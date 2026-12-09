@@ -14,7 +14,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     // a round waiting with its project for sales to give the dates (ProjectDates): said instead of its state
     fatStatus(t) { return t.fat.pending ? 'รอฝ่ายขายแจ้งกำหนดส่ง' : this.evState('fat', t.fat.status).name; },
     fatPill() { return 'st-pill'; },
-    fatChip(t) { return 'st-chip flex h-6 w-full min-w-0 items-center gap-1 rounded-md border pl-0.5 pr-1.5 text-left text-[12px] font-semibold' + (t.fat.status === 'failed' ? ' line-through' : ''); },
+    fatChip(t) { return 'st-chip flex h-6 w-full min-w-0 items-center gap-1 rounded-md border pl-0.5 pr-1.5 text-left text-xs font-semibold' + (t.fat.status === 'failed' ? ' line-through' : ''); },
     // "29/10", "29–31/10", "30/10–02/11"
     fatRange(f) {
         const [, m1, d1] = f.date.split('-'), [, m2, d2] = (f.end || f.date).split('-');

@@ -3,8 +3,9 @@
      it leaves and arrives. Each step posts to DeliveryFlow, which ticks the cabinets' Checklist to match. --}}
 @php
     $field = 'mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal';
-    $btn = 'inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50';
-    $main = 'inline-flex h-11 items-center rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white hover:bg-teal-800';
+    // the app's one set of buttons (app.css .btn, 2026-12-02): the plain one, and the step's own (green: done / send)
+    $btn = 'btn btn-secondary';
+    $main = 'btn btn-success';
     $steps = ['ห่อตู้', 'แจ้งเปิดบิล', 'ออกจากโรงงาน', 'ส่งถึง'];
     // small line icons for the card's details (one family, one stroke)
     $icons = [
@@ -22,7 +23,6 @@
     <x-slot name="header">
         <div class="flex min-w-0 items-baseline gap-3">
             <h1 class="shrink-0 text-lg font-semibold text-slate-900">งานจัดส่ง</h1>
-            <span class="hidden truncate text-sm text-slate-500 xl:block">จัดรถ / คนตามวันที่ PM ลง · ห่อตู้ · แจ้งเปิดบิล · ออกจากโรงงาน · ส่งถึง (Checklist ของตู้ติ๊กให้เอง)</span>
         </div>
     </x-slot>
 
@@ -35,16 +35,23 @@
 
         @unless ($project || $embed)
             {{-- the two views of the page, this one first: it is where the steps are worked --}}
-            <nav aria-label="มุมมองงานจัดส่ง" class="inline-flex rounded-xl bg-slate-200 p-1 text-sm font-semibold">
-                <a href="{{ route('deliveries.index', ['view' => 'list']) }}" aria-current="page" class="rounded-lg bg-white px-3 py-1.5 text-slate-900 shadow-sm">จัดการรอบส่ง</a>
-                <a href="{{ route('deliveries.index', ['view' => 'week']) }}" class="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900">ปฏิทินสัปดาห์</a>
-            </nav>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <nav aria-label="มุมมองงานจัดส่ง" class="inline-flex rounded-xl bg-slate-200 p-1 text-sm font-semibold">
+                    <a href="{{ route('deliveries.index', ['view' => 'list']) }}" aria-current="page" class="rounded-lg bg-white px-3 py-1.5 text-slate-900 shadow-sm">จัดการรอบส่ง</a>
+                    <a href="{{ route('deliveries.index', ['view' => 'week']) }}" class="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900">ปฏิทินสัปดาห์</a>
+                </nav>
+                {{-- what the page is for: under the title, whole (in the top bar it was cut off, 2026-12-03) --}}
+                <p class="text-sm text-slate-600">จัดรถและคนตามวันที่ PM ลง แล้วไล่ขั้น ห่อตู้ › แจ้งเปิดบิล › ออกจากโรงงาน › ส่งถึง · Checklist ของตู้ติ๊กให้เอง</p>
+            </div>
         @endunless
 
         @unless ($project)
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <nav id="dl-tabs" class="flex min-w-0 basis-full gap-1 sm:basis-auto sm:flex-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 text-sm" aria-label="ขั้นงาน">
             @foreach ($tabLabels as $key => $label)
+                {{-- three groups: by day | the steps, left to right | sent back to PM --}}
+                @if (in_array($key, ['waiting', 'rejected'], true))<span class="mx-1 my-2 w-px shrink-0 bg-slate-300" aria-hidden="true"></span>@endif
+                @if (in_array($key, ['scheduled', 'departed', 'delivered'], true))<span class="flex shrink-0 items-center text-xs text-slate-400" aria-hidden="true">›</span>@endif
                 @php $n = $key === 'delivered' ? $tabs[$key]->whereNotNull('review_at')->count() : $tabs[$key]->count(); @endphp   {{-- ส่งถึงแล้ว: how many wait to be checked --}}
                 <a href="{{ route('deliveries.index', ['tab' => $key]) }}" @if ($tab === $key) aria-current="page" @endif
                    class="inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-lg px-3 font-medium {{ $tab === $key ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' }}">
@@ -59,7 +66,7 @@
                             };
                         @endphp
                         <span @if ($key === 'delivered') title="รอตรวจ {{ $n }} รอบ" @endif
-                              class="rounded-full px-1.5 text-xs font-bold tabular-nums {{ $badge }}">{{ $n }}</span>
+                              class="badge tabular-nums {{ $badge }}">{{ $n }}</span>
                     @endif
                 </a>
             @endforeach
@@ -70,14 +77,17 @@
 
         {{-- what the panels need that changes once something is saved; read again by refreshList() --}}
         <script type="application/json" id="dl-live">@json(['busy' => (object) $busy, 'people' => $people])</script>
-        <section id="dl-rows" class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="{{ $tabLabels[$tab] ?? 'รอบส่งของโครงการ' }}">
+        <section id="dl-rows" class="card shadow-none overflow-hidden" aria-label="{{ $tabLabels[$tab] ?? 'รอบส่งของโครงการ' }}">
             @forelse ($rows as $row)
                 @php
                     $before = in_array($row['status'], ['waiting', 'rejected', 'scheduled'], true);   // packing / แจ้งเปิดบิล may happen
                     $packable = $before && ! $row['billed'];
                 @endphp
                 <article class="grid gap-x-4 gap-y-3 break-words border-t border-slate-100 px-4 py-3 first:border-t-0 {{ $embed ? 'md:grid-cols-2' : 'md:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto]' }} {{ $round === $row['id'] ? 'bg-teal-50/70 ring-2 ring-inset ring-teal-600' : '' }}"
-                         id="round-{{ $row['id'] }}" @if ($round === $row['id']) data-picked @endif>
+                         id="round-{{ $row['id'] }}" @if ($round === $row['id']) data-picked @endif
+                         {{-- after the whole page is up: the ส่งถึงแล้ว window (further down) listens by then --}}
+                         @if ($round === $row['id'] && $edit === '1' && $row['method'] !== 'pickup' && in_array($row['status'], ['scheduled', 'departed', 'delivered'], true)) x-init="setTimeout(() => openAssign({{ \Illuminate\Support\Js::from($row) }}))"
+                         @elseif ($round === $row['id'] && $edit === 'arrival' && $row['status'] === 'delivered') x-init="setTimeout(() => openDeliver({{ \Illuminate\Support\Js::from($row) }}))" @endif>
                     @php
                         $toBill = $packable && $row['allPacked'] && $row['status'] !== 'rejected';
                         $cabLabel = $packable && ! $row['allPacked'] ? 'ห่อตู้ '.$row['packedCount'].'/'.count($row['cabinets']) : ($toBill ? 'แจ้งเปิดบิล' : 'รายการตู้ ('.count($row['cabinets']).')');
@@ -90,8 +100,8 @@
                     <div class="min-w-0">
                         @if ($round === $row['id'])<p class="mb-1"><span class="inline-flex h-5 items-center rounded bg-teal-700 px-1.5 text-xs font-bold text-white">รอบที่เลือก</span></p>@endif
                         <p class="truncate text-sm font-bold text-slate-900" title="{{ $row['project'] }} {{ $row['name'] }}">{{ $row['project'] }} <span class="font-semibold text-slate-600">{{ $row['name'] }}</span></p>
-                        <p class="flex min-w-0 text-[13px] text-slate-600"><span class="shrink-0">รอบ {{ $row['round'] }} · {{ count($row['cabinets']) }} ตู้</span>@if ($row['site'])<span class="truncate" title="{{ $row['site'] }}">&nbsp;· {{ $row['site'] }}</span>@endif</p>
-                        <p class="mt-1.5 flex items-baseline gap-1.5 text-[13px]">
+                        <p class="flex min-w-0 text-xs text-slate-600"><span class="shrink-0">รอบ {{ $row['round'] }} · {{ count($row['cabinets']) }} ตู้</span>@if ($row['site'])<span class="truncate" title="{{ $row['site'] }}">&nbsp;· {{ $row['site'] }}</span>@endif</p>
+                        <p class="mt-1.5 flex items-baseline gap-1.5 text-xs">
                             <span class="line-clamp-2 min-w-0 text-slate-700" title="{{ $cabTitles->implode(', ') }}">{{ $cabTitles->take(8)->implode(', ') }}</span>
                             @if ($cabTitles->count() > 2)<button type="button" @click="openCabs(@js($row))" class="-my-3 shrink-0 px-1 py-3 font-semibold text-teal-700 hover:underline">ดูทั้งหมด</button>@endif
                         </p>
@@ -105,7 +115,7 @@
                         </ol>
                     </div>
                     {{-- on what: PM's request, the vehicles put on it (after the day on a phone) --}}
-                    <div class="order-2 min-w-0 space-y-1 text-[13px] text-slate-700 md:order-none">
+                    <div class="order-2 min-w-0 space-y-1 text-xs text-slate-700 md:order-none">
                         @if ($row['request'])<p class="text-slate-500">PM ขอ <span class="font-semibold text-slate-700">{{ $row['request'] }}</span></p>@endif
                         @forelse ($row['vehicles'] as $v)
                             <p class="flex gap-1.5">@if ($row['method'] === 'company'){!! $icon('truck') !!}@endif<span class="line-clamp-2 min-w-0" title="{{ $v['name'] }}{{ ($v['driver_name'] || $v['crew']) ? ' · '.implode(', ', array_filter([$v['driver_name'], ...$v['crew']])) : '' }}"><span class="font-semibold">{{ $v['name'] }}</span>
@@ -120,7 +130,7 @@
                         @if ($row['contact'])<p class="flex gap-1.5 text-slate-500">{!! $icon('phone') !!}<span class="line-clamp-2 min-w-0" title="{{ $row['contact'] }}">{!! $phone($row['contact']) !!}</span></p>@endif
                     </div>
                     {{-- when: PM's day (right under the cabinets on a phone) --}}
-                    <div class="order-1 min-w-0 text-[13px] md:order-none">
+                    <div class="order-1 min-w-0 text-xs md:order-none">
                         @if ($row['status'] === 'delivered')
                             <p class="font-semibold text-slate-800">ส่งถึง {{ $row['delivered'] }}</p>
                             @if ($row['review'])<p class="text-xs text-slate-500">คนขับแจ้งทางลิงก์ {{ $row['review'] }}</p>@endif
@@ -155,8 +165,8 @@
                             @if ($row['sender'] && in_array($row['status'], ['waiting', 'rejected'], true))<p class="text-slate-500">PM {{ $row['sender'] }}</p>@endif
                             @if ($row['billed'])<p class="text-slate-500">แจ้งเปิดบิล {{ $row['billed'] }}</p>@endif
                         @endif
-                        <span class="st-pill mt-1 inline-block rounded-full px-2 text-xs font-bold" style="--c: {{ $row['color'] }}">{{ $row['state'] }}</span>
-                        @if ($row['review'])<span class="mt-1 inline-block rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-900" title="คนขับแจ้งส่งถึงทางลิงก์ · ยังไม่ได้แจ้ง PM">รอตรวจ</span>@endif
+                        <span class="badge st-pill mt-1" style="--c: {{ $row['color'] }}">{{ $row['state'] }}</span>
+                        @if ($row['review'])<span class="badge mt-1 bg-amber-100 text-amber-900" title="คนขับแจ้งส่งถึงทางลิงก์ · ยังไม่ได้แจ้ง PM">รอตรวจ</span>@endif
                     </div>
                     {{-- one main button, always first: what is next for this round; then the others, same width, same order --}}
                     <div class="order-3 grid grid-cols-2 content-start gap-2 md:order-none md:w-48 md:grid-cols-1">
@@ -187,19 +197,22 @@
                             <x-round-button main x-on:click="openDeliver({{ \Illuminate\Support\Js::from($row) }})">{{ \App\Models\ProjectDelivery::statusName('delivered') }}</x-round-button>
                             <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
                             @if ($row['brief'])<x-round-button icon="message" x-on:click="openBrief({{ \Illuminate\Support\Js::from($row) }})">ข้อความส่งงาน</x-round-button>@endif
+                            {{-- รถ / คน put right after it left (2026-12-03): the step stays where it is --}}
+                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">แก้รถ / คน</x-round-button>@endif
                         @elseif ($row['status'] === 'delivered')
                             @if ($row['review'])
                                 <x-round-button main x-on:click="askReview({{ \Illuminate\Support\Js::from($row) }})">ตรวจแล้ว · แจ้ง PM</x-round-button>
                             @endif
                             <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
                             <x-round-button icon="edit" x-on:click="openDeliver({{ \Illuminate\Support\Js::from($row) }})">แก้ข้อมูลส่งถึง</x-round-button>
+                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">แก้รถ / คน</x-round-button>@endif
                         @else
                             <span class="col-span-2 text-sm text-slate-500 md:col-span-1">รอ PM เลือกวันใหม่แล้วส่งมาอีกครั้ง</span>
                             <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
                         @endif
                     </div>
                     @if ($row['rejected'])
-                        <p class="order-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">ไม่รับงาน · {{ $row['rejected'] }}</p>
+                        <p class="order-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">ไม่รับงาน · {{ $row['rejected'] }}</p>
                     @endif
                     @if ($row['issue'])
                         {{-- หมายเหตุ said at arrival (the driver's or the department's), on its own row; PM gets it with ส่งถึงแล้ว --}}
@@ -209,7 +222,7 @@
                         </div>
                     @endif
                     @if ($row['note'])
-                        <p class="order-4 text-[13px] text-slate-600 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">หมายเหตุจาก PM: {{ $row['note'] }}</p>
+                        <p class="order-4 text-xs text-slate-600 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">หมายเหตุจาก PM: {{ $row['note'] }}</p>
                     @endif
                 </article>
             @empty
@@ -322,8 +335,8 @@
                             <div x-show="cab.back" class="space-y-2">
                                 <p class="text-sm text-slate-800">ย้อนจาก <span class="font-bold" x-text="'“' + cab.row.step.text + '”'"></span> หนึ่งขั้น · Checklist ที่ติ๊กไว้ของขั้นนี้จะเอาออกด้วย</p>
                                 <div class="flex items-center gap-2">
-                                    <button type="button" @click="cab.back = false" class="ml-auto inline-flex h-11 items-center rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">ไม่ย้อน</button>
-                                    <button type="button" @click="cabAct('back')" :disabled="!!cab.act" class="inline-flex h-11 items-center rounded-lg bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50" x-text="cab.act === 'back' ? 'กำลังย้อน…' : 'ย้อนขั้น'"></button>
+                                    <button type="button" @click="cab.back = false" class="btn btn-ghost ml-auto text-slate-600">ไม่ย้อน</button>
+                                    <button type="button" @click="cabAct('back')" :disabled="!!cab.act" class="btn btn-danger" x-text="cab.act === 'back' ? 'กำลังย้อน…' : 'ย้อนขั้น'"></button>
                                 </div>
                             </div>
                             <div x-show="!cab.back" class="flex flex-wrap items-center gap-2">
@@ -331,7 +344,7 @@
                                 <template x-if="cabStep === 'pack'">
                                     <div class="contents">
                                         <span class="min-w-0 flex-1 text-xs text-slate-500" aria-live="polite" x-text="cab.saving ? 'กำลังบันทึก…' : 'กดที่ตู้เพื่อห่อ / เอาออก · ห่อได้เมื่อ Checklist ของตู้ครบ · แจ้งเปิดบิลได้เมื่อห่อครบ'"></span>
-                                        <button type="button" @click="packCabs(cab.list, true)" :disabled="!cabCount('ready')" class="inline-flex h-11 items-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50" x-text="'ห่อที่พร้อม (' + cabCount('ready') + ')'"></button>
+                                        <button type="button" @click="packCabs(cab.list, true)" :disabled="!cabCount('ready')" class="btn btn-success" x-text="'ห่อที่พร้อม (' + cabCount('ready') + ')'"></button>
                                     </div>
                                 </template>
                                 {{-- แจ้งเปิดบิล --}}
@@ -339,28 +352,28 @@
                                     <div class="contents">
                                         <span class="min-w-0 flex-1 text-sm"><span class="inline-flex items-center gap-1 font-semibold text-emerald-700">{!! $check !!}<span x-text="'ห่อครบ ' + cab.list.length + '/' + cab.list.length + ' แล้ว'"></span></span>
                                             <span class="block text-xs text-slate-500" x-text="cab.saving ? 'กำลังบันทึก…' : 'แจ้งฝ่ายบัญชีเปิดบิลรอบนี้ · เอาการห่อออกได้จนกว่าจะแจ้ง'"></span></span>
-                                        <button type="button" @click="cabAct('bill')" :disabled="!!cab.act || cab.saving > 0" class="inline-flex h-11 items-center rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50" x-text="cab.act === 'bill' ? 'กำลังแจ้ง…' : 'แจ้งเปิดบิล'"></button>
+                                        <button type="button" @click="cabAct('bill')" :disabled="!!cab.act || cab.saving > 0" class="btn btn-success" x-text="cab.act === 'bill' ? 'กำลังแจ้ง…' : 'แจ้งเปิดบิล'"></button>
                                     </div>
                                 </template>
                                 <template x-if="cabStep === 'wait'">
                                     <div class="contents">
                                         <span class="min-w-0 flex-1 text-sm text-slate-600">ห่อครบแล้ว · รอ PM ส่งรอบนี้มาใหม่ก่อนแจ้งเปิดบิล</span>
-                                        <button type="button" @click="cab.open = false" class="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">ปิด</button>
+                                        <button type="button" @click="cab.open = false" class="btn btn-secondary h-11">ปิด</button>
                                     </div>
                                 </template>
                                 {{-- แจ้งเปิดบิลแล้ว: ออกจากโรงงาน next (once the vehicles are on it) --}}
                                 <template x-if="cabStep === 'billed'">
                                     <div class="contents">
-                                        <button type="button" @click="cab.back = true" class="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">ย้อนขั้น</button>
+                                        <button type="button" @click="cab.back = true" class="btn btn-ghost text-slate-600">ย้อนขั้น</button>
                                         <span x-show="cab.row.status !== 'scheduled'" class="ml-auto text-xs text-slate-500">จัดรถ / คนก่อนถึงจะออกจากโรงงานได้</span>
-                                        <button type="button" x-show="cab.row.status === 'scheduled'" @click="cabAct('depart')" :disabled="!!cab.act" class="ml-auto inline-flex h-11 items-center rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50" x-text="cab.act === 'depart' ? 'กำลังบันทึก…' : 'ออกจากโรงงาน'"></button>
+                                        <button type="button" x-show="cab.row.status === 'scheduled'" @click="cabAct('depart')" :disabled="!!cab.act" class="btn btn-success ml-auto" x-text="cab.act === 'depart' ? 'กำลังบันทึก…' : 'ออกจากโรงงาน'"></button>
                                     </div>
                                 </template>
                                 {{-- ออกจากโรงงาน / ส่งถึงแล้ว: look, or one step back --}}
                                 <template x-if="cabStep === 'after'">
                                     <div class="contents">
-                                        <button type="button" @click="cab.back = true" class="inline-flex h-11 items-center rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">ย้อนขั้น</button>
-                                        <button type="button" @click="cab.open = false" class="ml-auto inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">ปิด</button>
+                                        <button type="button" @click="cab.back = true" class="btn btn-ghost text-slate-600">ย้อนขั้น</button>
+                                        <button type="button" @click="cab.open = false" class="btn btn-secondary ml-auto h-11">ปิด</button>
                                     </div>
                                 </template>
                             </div>
@@ -418,7 +431,7 @@
                                     <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
                                         <span class="font-bold text-slate-900" x-text="'ตู้ในรอบนี้ ' + cabUnits(r.cabinets) + ' ตู้'"></span>
                                         <span x-show="cabUnits(r.cabinets) !== r.cabinets.length" class="text-xs text-slate-500" x-text="'(' + r.cabinets.length + ' รายการ)'"></span>
-                                        <span x-show="r.method === 'company' && asgRoom" class="ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                                        <span x-show="r.method === 'company' && asgRoom" class="badge ml-auto tabular-nums"
                                               :class="asgRoom >= cabUnits(r.cabinets) ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'"
                                               x-text="'รถที่เลือกจุ ~' + asgRoom + ' ตู้' + (asgRoom >= cabUnits(r.cabinets) ? '' : ' · ไม่พอ')"></span>
                                     </p>
@@ -460,7 +473,7 @@
                                     <legend class="flex w-full items-center gap-2 px-1 text-sm font-semibold text-slate-800">
                                         <span x-text="'คันที่ ' + (i + 1)"></span>
                                         <span x-show="v.want" class="text-xs font-normal text-slate-500" x-text="'PM ขอ ' + v.want"></span>
-                                        <button type="button" @click="asg.rows.splice(i, 1)" x-show="asg.rows.length > 1" class="ml-auto h-8 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700" :aria-label="'เอาคันที่ ' + (i + 1) + ' ออก'">เอาออก</button>
+                                        <button type="button" @click="asg.rows.splice(i, 1)" x-show="asg.rows.length > 1" class="btn btn-ghost btn-xs ml-auto text-slate-500 hover:text-red-700" :aria-label="'เอาคันที่ ' + (i + 1) + ' ออก'">เอาออก</button>
                                     </legend>
                                     <div class="grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                                         <select x-show="r.method === 'company'" :name="'vehicles[' + i + '][vehicle_id]'" x-model="v.vehicle_id" @change="pickCar(v)" :disabled="r.method !== 'company'"
@@ -508,9 +521,9 @@
                                 น้อยกว่าที่ PM ขอ · บันทึกได้ PM จะได้แจ้งเตือน</p>
                             <p x-show="asg.error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" x-text="asg.error"></p>
                             <div class="flex items-center gap-2">
-                                <button type="button" x-show="r.status === 'waiting'" @click="asg.open = false; openReject(r)" class="h-11 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50">ไม่รับงาน</button>
+                                <button type="button" x-show="r.status === 'waiting'" @click="asg.open = false; openReject(r)" class="btn btn-ghost text-red-700 hover:bg-red-50">ไม่รับงาน</button>
                                 <button type="submit" :disabled="!canSave || asg.saving"
-                                        class="ml-auto inline-flex h-11 items-center rounded-lg bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                                        class="btn btn-success ml-auto"
                                         x-text="asg.saving ? 'กำลังบันทึก…' : (r.vehicles.length ? 'บันทึกรถ / คน' : (r.method === 'pickup' ? 'รับงาน' : 'บันทึกจัดรถ'))"></button>
                             </div>
                         </div>
@@ -534,7 +547,7 @@
                 <div class="absolute inset-0 bg-slate-900/40" @click="rv = null" aria-hidden="true"></div>
                 <div class="relative w-full max-w-md space-y-4 rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6">
                     <div>
-                        <h3 id="rv-title" class="text-lg font-bold text-slate-900">ยืนยันว่าตรวจแล้ว?</h3>
+                        <h3 id="rv-title" class="text-lg font-semibold text-slate-900">ยืนยันว่าตรวจแล้ว?</h3>
                         <p class="text-sm text-slate-600" x-text="rv.project + ' รอบ ' + rv.round + ' · ' + rv.name"></p>
                     </div>
                     <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-xl bg-slate-50 p-3 text-sm">
@@ -569,7 +582,7 @@
                 <template x-if="brief.row">
                     <div class="flex min-h-0 flex-1 flex-col">
                         <div class="border-b border-slate-200 p-4 pr-14 sm:p-5 sm:pr-16">
-                            <h3 class="text-base font-bold text-slate-900">ข้อความส่งงาน</h3>
+                            <h3 class="text-base font-semibold text-slate-900">ข้อความส่งงาน</h3>
                             <p class="truncate text-sm text-slate-600" :title="brief.row.project + ' ' + brief.row.name" x-text="brief.row.project + ' รอบ ' + brief.row.round + ' · ' + brief.row.name"></p>
                         </div>
                         <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
@@ -577,7 +590,7 @@
                             <label class="block">
                                 <span class="sr-only">ข้อความ</span>
                                 <textarea x-model="brief.text" rows="18" spellcheck="false"
-                                          class="block w-full resize-y rounded-lg border-slate-300 px-3 py-2.5 text-[15px] leading-relaxed text-slate-900 focus:border-teal-600 focus:ring-teal-600"></textarea>
+                                          class="block w-full resize-y rounded-lg border-slate-300 px-3 py-2.5 text-base leading-relaxed text-slate-900 focus:border-teal-600 focus:ring-teal-600"></textarea>
                             </label>
                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                                 <button type="button" x-show="brief.text !== brief.row.brief" @click="brief.text = brief.row.brief" class="inline-flex h-11 items-center font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900">เริ่มใหม่จากข้อมูลในระบบ</button>
@@ -657,9 +670,9 @@
                         <div class="space-y-2 border-t border-slate-200 p-4 sm:px-5">
                             <p x-show="rej.error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" x-text="rej.error"></p>
                             <div class="flex items-center gap-2">
-                                <button type="button" x-show="r.method === 'company' || r.method === 'external'" @click="rej.open = false; openAssign(r)" class="h-11 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">กลับไปจัดรถ</button>
+                                <button type="button" x-show="r.method === 'company' || r.method === 'external'" @click="rej.open = false; openAssign(r)" class="btn btn-ghost text-slate-600">กลับไปจัดรถ</button>
                                 <button type="submit" :disabled="!rej.reason || (rej.reason === 'อื่น ๆ' && !rej.note.trim()) || rej.saving"
-                                        class="ml-auto inline-flex h-11 items-center rounded-lg bg-red-700 px-5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+                                        class="btn btn-danger ml-auto"
                                         x-text="rej.saving ? 'กำลังส่งกลับ…' : 'ส่งกลับให้ PM'"></button>
                             </div>
                         </div>
@@ -682,7 +695,7 @@
                     @csrf
                     {{-- which job --}}
                     {{-- the title stays at the top while the list scrolls under it (the panel's ✕ sits on it, never on the content) --}}
-                    <h3 class="sticky top-0 z-[5] -mx-5 -mt-5 border-b border-slate-200 bg-white py-4 pl-5 pr-16 text-lg font-bold leading-snug text-slate-900 sm:-mx-6 sm:-mt-6 sm:pl-6"
+                    <h3 class="sticky top-0 z-[5] -mx-5 -mt-5 border-b border-slate-200 bg-white py-4 pl-5 pr-16 text-lg font-semibold leading-snug text-slate-900 sm:-mx-6 sm:-mt-6 sm:pl-6"
                         x-text="'บันทึกส่งถึง · ' + r.project + ' รอบ ' + r.round"></h3>
                     <div class="space-y-1">
                         <p class="text-base text-slate-700" x-text="r.name"></p>
@@ -709,7 +722,7 @@
                         <legend class="sr-only">ตู้ที่ส่งถึง</legend>
                         <div class="border-b border-slate-200 bg-slate-50 px-4 py-2.5">
                             <p class="flex items-baseline justify-between gap-3 text-base font-bold text-slate-900">ตู้ที่ส่งถึง <span class="text-sm font-semibold tabular-nums text-slate-600" x-text="dlv.cabinet_ids.length + '/' + r.cabinets.length + ' ตู้'"></span></p>
-                            <p class="text-[13px] text-slate-600">ตู้ที่ไม่ได้ส่ง เอาติ๊กออก · PM นัดรอบใหม่ได้</p>
+                            <p class="text-xs text-slate-600">ตู้ที่ไม่ได้ส่ง เอาติ๊กออก · PM นัดรอบใหม่ได้</p>
                         </div>
                         <ul class="divide-y divide-slate-100">
                             <template x-for="c in r.cabinets" :key="c.id">
@@ -769,11 +782,11 @@
                                    @change="pickFiles($event.target)" class="sr-only">
                         </label>
                         <button type="button" x-show="dlv.files.length" @click="unpickFiles($el.closest('form').querySelector('input[name=&quot;files[]&quot;]'))"
-                                class="inline-flex h-11 items-center text-[13px] font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900"
+                                class="inline-flex h-11 items-center text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900"
                                 x-text="'เอาไฟล์ที่เลือกออกทั้งหมด (' + dlv.files.length + ')'"></button>
-                        <p x-show="dlv.files.length >= {{ \App\Models\ProjectDelivery::FILES_MAX }}" class="text-[13px] text-slate-600">ครบ {{ \App\Models\ProjectDelivery::FILES_MAX }} ไฟล์แล้ว · บันทึกก่อน แล้วกด แก้ข้อมูลส่งถึง เพื่อเพิ่มได้อีก</p>
-                        <p x-show="dlv.fileError" x-text="dlv.fileError" class="text-[13px] font-semibold text-red-700" role="alert"></p>
-                        <p class="text-[13px] text-slate-600">PDF, Word, Excel, รูป JPG / PNG, DWG / DXF · ไม่เกิน 20 MB ต่อไฟล์ · เห็นได้ที่คอมเมนต์ของโครงการด้วย</p>
+                        <p x-show="dlv.files.length >= {{ \App\Models\ProjectDelivery::FILES_MAX }}" class="text-xs text-slate-600">ครบ {{ \App\Models\ProjectDelivery::FILES_MAX }} ไฟล์แล้ว · บันทึกก่อน แล้วกด แก้ข้อมูลส่งถึง เพื่อเพิ่มได้อีก</p>
+                        <p x-show="dlv.fileError" x-text="dlv.fileError" class="text-xs font-semibold text-red-700" role="alert"></p>
+                        <p class="text-xs text-slate-600">PDF, Word, Excel, รูป JPG / PNG, DWG / DXF · ไม่เกิน 20 MB ต่อไฟล์ · เห็นได้ที่คอมเมนต์ของโครงการด้วย</p>
                     </div>
 
                     {{-- หมายเหตุ (the driver's page says it the same way); PM gets it with ส่งถึงแล้ว --}}
@@ -784,8 +797,8 @@
                     </label>
 
                     <div class="panel-foot flex items-center gap-2">
-                        <button type="button" @click="$dispatch('close-modal', 'dl-deliver')" class="ml-auto h-11 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">ปิด</button>
-                        <button type="submit" :disabled="!dlv.cabinet_ids.length || dlv.saving || dlv.shrinking" class="h-11 rounded-lg bg-teal-700 px-5 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                        <button type="button" @click="$dispatch('close-modal', 'dl-deliver')" class="btn btn-ghost ml-auto text-slate-600">ปิด</button>
+                        <button type="submit" :disabled="!dlv.cabinet_ids.length || dlv.saving || dlv.shrinking" class="btn btn-success"
                                 x-text="dlv.shrinking ? 'กำลังย่อรูป…' : dlv.saving ? (dlv.files.length ? 'กำลังอัปโหลด…' : 'กำลังบันทึก…') : (r.review ? 'บันทึก · แจ้ง PM' : 'บันทึกส่งถึง')">บันทึกส่งถึง</button>
                     </div>
                 </form>

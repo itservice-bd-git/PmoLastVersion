@@ -45,11 +45,12 @@ class User extends Authenticatable
     public static function roleLabels(): array
     {
         return [
-            self::ROLE_ADMIN => 'Admin',
-            self::ROLE_PROJECT_MANAGER => 'Project Manager',
-            self::ROLE_SALES => 'Sales',
-            self::ROLE_PRODUCTION => 'Production',
-            self::ROLE_MEMBER => 'Member',
+            // in Thai like the rest of the app (2026-12-02)
+            self::ROLE_ADMIN => 'ผู้ดูแลระบบ',
+            self::ROLE_PROJECT_MANAGER => 'ผู้จัดการโครงการ (PM)',
+            self::ROLE_SALES => 'ฝ่ายขาย',
+            self::ROLE_PRODUCTION => 'ฝ่ายผลิต',
+            self::ROLE_MEMBER => 'สมาชิก',
         ];
     }
 
@@ -95,6 +96,26 @@ class User extends Authenticatable
     {
         return $this->departmentIdsCache ??= array_values(array_unique(array_filter(array_merge(
             [$this->department_id], $this->id ? $this->extraDepartments()->pluck('departments.id')->map(fn ($id) => (int) $id)->all() : []))));
+    }
+
+    private ?int $waitingWorkCache = null;
+
+    /**
+     * How many Sub Tasks handed to my departments still wait to be accepted (รอรับงาน) - the number on "งานแผนกของฉัน" in
+     * the side menu. The same work as the board's รอรับงาน box, but only my own departments' (not what Admin / PM may
+     * accept for others). Asked once per request: the menu is drawn twice (desktop and phone).
+     */
+    public function waitingWorkCount(): int
+    {
+        if ($this->isViewOnly() || ! $this->departmentIds()) {
+            return 0;
+        }
+
+        return $this->waitingWorkCache ??= CabinetSubtask::query()
+            ->whereIn('department_id', $this->departmentIds())
+            ->where('assignment_status', CabinetSubtask::ASSIGNMENT_ASSIGNED)
+            ->whereHas('cabinetTask.cabinet.project')
+            ->count();
     }
 
     public function inDepartment(?int $departmentId): bool

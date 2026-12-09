@@ -36,7 +36,7 @@
                 <button type="button" @click="shiftMonth(1)" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" aria-label="เดือนถัดไป">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
-                <button type="button" x-show="monthKey !== summary.today.slice(0, 7)" x-cloak @click="showMonth(summary.today.slice(0, 7))" class="h-11 rounded-lg px-3 text-sm font-medium text-blue-700 hover:bg-blue-50">กลับเดือนนี้</button>
+                <button type="button" x-show="monthKey !== summary.today.slice(0, 7)" x-cloak @click="showMonth(summary.today.slice(0, 7))" class="btn btn-ghost text-blue-700">กลับเดือนนี้</button>
             </div>
 
             {{-- ทีมขาย and the order: one line, both remembered --}}
@@ -59,20 +59,13 @@
             </div>
 
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                {{-- live state: a word as well as a colour --}}
-                <span class="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium" :class="liveBadgeClass()">
-                    <span class="relative flex h-2.5 w-2.5" x-show="connection === 'ok' && summary.range.isLive">
-                        <span class="absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75 motion-safe:animate-ping"></span>
-                        <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
-                    </span>
-                    <span x-text="liveBadgeText()"></span>
-                </span>
+                {{-- the live state ("สด · อัปเดต 11:09:21") is not shown on this page (2026-12-02); it still refreshes itself --}}
                 <div class="hide-in-fullscreen inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="group" aria-label="รูปแบบการแสดง">
                     <button type="button" @click="setViewMode('weeks')" class="h-9 rounded-md px-3 font-medium" :class="viewMode === 'weeks' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" :aria-pressed="viewMode === 'weeks'">สัปดาห์</button>
                     <button type="button" @click="setViewMode('cards')" class="h-9 rounded-md px-3 font-medium" :class="viewMode === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" :aria-pressed="viewMode === 'cards'">การ์ด</button>
                     <button type="button" @click="setViewMode('table')" class="h-9 rounded-md px-3 font-medium" :class="viewMode === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" :aria-pressed="viewMode === 'table'">ตาราง</button>
                 </div>
-                <button type="button" @click="toggleFullscreen()" class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 font-medium text-slate-700 hover:bg-slate-50">
+                <button type="button" @click="toggleFullscreen()" class="btn btn-secondary gap-2">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
                     <span x-text="isFullscreen ? 'ออกจากเต็มจอ' : 'เต็มจอ'">เต็มจอ</span>
                 </button>
@@ -81,7 +74,7 @@
 
         {{-- the month in one line: how many projects, how they stand (each a filter - tap again to show all), and how many
              moved; the projects shown follow it (statusFilter) --}}
-        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-xl border border-slate-200 bg-white px-2 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.05)]" role="group" aria-label="กรองตามสถานะ">
+        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-xl border border-slate-200 bg-white px-2 py-2 shadow-sm" role="group" aria-label="กรองตามสถานะ">
             <button type="button" @click="setStatusFilter(null)" :aria-pressed="statusFilter === null"
                     class="inline-flex h-10 items-baseline gap-1.5 rounded-lg px-3 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                     :class="statusFilter === null ? 'bg-slate-100' : 'hover:bg-slate-50'">
@@ -140,11 +133,13 @@
                                         <li>
                                             <button type="button" data-project-chip :data-chip-id="department.id" @click="toggleExpanded(department.id)"
                                                     :aria-expanded="isExpanded(department.id)" aria-controls="project-panel" :aria-label="department.name + ' ' + department.projectNo + ' — ' + curveDescription(department)"
-                                                    class="relative w-full rounded-lg border bg-white px-2.5 py-2 text-left shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition hover:border-slate-300 hover:shadow-[0_4px_10px_-4px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                                                    class="relative w-full rounded-lg border bg-white px-2.5 py-2 text-left shadow-sm transition hover:border-slate-300 hover:shadow-[0_4px_10px_-4px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                                     :class="[isExpanded(department.id) ? 'border-blue-600 ring-2 ring-blue-600' : 'border-slate-200', highlightedDepartments[department.id] ? 'bg-blue-50' : '', department.isQuiet && !isExpanded(department.id) ? 'opacity-75' : '']">
-                                                <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                                                    <span class="shrink-0 font-medium tabular-nums" x-text="department.projectNo"></span>
-                                                    <span x-show="department.team" class="truncate rounded-full bg-[#eef2ff] px-1.5 font-medium text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]" x-text="department.team"></span>
+                                                {{-- how it stands and when it is due first (a glance down the week finds the late ones), then the name, whose it
+                                                     is (ลูกค้า), SO · ประเภทงาน · ทีม, and how far it is made --}}
+                                                <span class="flex items-center justify-between gap-2 text-xs tabular-nums" :class="badgeTicks(department) > 0 ? 'pr-4' : ''">
+                                                    <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset" :class="statusOf(department).pill" x-text="statusOf(department).word"></span>
+                                                    <span class="min-w-0 text-right" :class="{ late: 'font-semibold text-red-700', soon: 'font-semibold text-orange-700', none: 'text-slate-500' }[department.dueTone]" x-text="'ส่ง ' + dueShort(department) + (department.daysLeft !== null && department.daysLeft < 0 ? ' · เลย ' + (-department.daysLeft) + ' วัน' : '')"></span>
                                                     {{-- งานขยับ (count badge, the card's top-right corner): Checklist items ticked since the count was last reset - it runs
                                                          up as the live refresh brings more; a tap starts it again from 0 (markSeen), without opening the project --}}
                                                     <span x-show="badgeTicks(department) > 0" role="button" tabindex="0" @click.stop="markSeen(department.id)" @keydown.enter.stop.prevent="markSeen(department.id)" @keydown.space.stop.prevent="markSeen(department.id)"
@@ -154,14 +149,18 @@
                                                         <span class="sr-only" x-text="'งานขยับ ' + badgeTicks(department) + ' งาน · ' + movementText(department) + ' กดเพื่อเริ่มนับใหม่'"></span>
                                                     </span>
                                                 </span>
-                                                <span class="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-slate-900" :title="department.name" x-text="department.name"></span>
-                                                <span class="mt-2 flex items-center gap-2">
-                                                    <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span class="bar-grow block h-full rounded-full" :style="{ width: Math.min(100, department.progress) + '%', background: curveColor(department) }"></span></span>
-                                                    <span class="text-xs font-semibold tabular-nums text-slate-900" x-text="department.progress + '%'"></span>
+                                                <span class="mt-1 line-clamp-2 text-sm font-semibold leading-snug text-slate-900" :title="department.name" x-text="department.name"></span>
+                                                <span x-show="department.customer" class="mt-0.5 block text-xs leading-snug text-slate-600"
+                                                      x-text="department.customer"></span>
+                                                <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                                                    <span class="shrink-0 font-medium tabular-nums" x-text="department.projectNo"></span>
+                                                    <span x-show="department.jobType" class="rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" x-text="department.jobType"></span>
+                                                    <span x-show="department.team" class="rounded-full bg-[#eef2ff] px-1.5 font-medium text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]" x-text="department.team"></span>
                                                 </span>
-                                                <span class="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums">
-                                                    <span :class="{ late: 'font-semibold text-red-700', soon: 'font-semibold text-orange-700', none: 'text-slate-500' }[department.dueTone]" x-text="'ส่ง ' + dueShort(department) + (department.daysLeft !== null && department.daysLeft < 0 ? ' · เลย ' + (-department.daysLeft) + ' วัน' : '')"></span>
-                                                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset" :class="statusOf(department).pill" x-text="statusOf(department).word"></span>
+                                                <span class="mt-2 flex items-center gap-2 text-xs tabular-nums">
+                                                    <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span class="bar-grow block h-full rounded-full" :style="{ width: Math.min(100, department.progress) + '%', background: curveColor(department) }"></span></span>
+                                                    <span class="font-semibold text-slate-900" x-text="department.progress + '%'"></span>
+                                                    <span x-show="department.cabinetsTotal" class="whitespace-nowrap text-slate-500">ตู้เสร็จ <b class="font-semibold" :class="department.cabinetsDone >= department.cabinetsTotal ? 'text-[#047857]' : 'text-slate-900'" x-text="department.cabinetsDone + '/' + department.cabinetsTotal"></b></span>
                                                 </span>
                                             </button>
                                         </li>
@@ -191,14 +190,17 @@
                         <div class="min-w-0" :style="'--i:' + index">
                             <div :id="'project-chip-' + department.id" :data-chip-id="department.id" data-project-chip @click="toggleExpanded(department.id)" @keydown.enter.prevent="toggleExpanded(department.id)" @keydown.space.prevent="toggleExpanded(department.id)"
                                  role="button" tabindex="0" :aria-expanded="isExpanded(department.id)" aria-controls="project-panel" :aria-label="department.projectNo + ' ' + department.name + ' — กดเพื่อดูรายละเอียด'"
-                                 class="relative flex cursor-pointer flex-col rounded-xl border bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 motion-reduce:hover:translate-y-0"
+                                 class="relative flex cursor-pointer flex-col rounded-xl border bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 motion-reduce:hover:translate-y-0"
                                  :class="[isExpanded(department.id) ? 'border-blue-600 ring-2 ring-blue-600' : 'border-slate-200 hover:border-slate-300', highlightedDepartments[department.id] ? 'bg-blue-50' : '', department.isQuiet && !isExpanded(department.id) ? 'opacity-75' : '']">
                                 {{-- name (and the live dot), then how far and how it stands in one word, then when --}}
                                 <div class="flex items-start gap-2">
                                     <span class="min-w-0 flex-1">
-                                        <span class="line-clamp-2 text-[15px] font-semibold leading-snug text-ae-navy" :title="department.name" x-text="department.name"></span>
-                                        <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+                                        <span class="line-clamp-2 text-base font-semibold leading-snug text-ae-navy" :title="department.name" x-text="department.name"></span>
+                                        <span x-show="department.customer" class="mt-0.5 block truncate text-xs text-slate-600" :title="department.customer" x-text="department.customer"></span>
+                                        {{-- SO, ประเภทงาน, ทีม: as on the dashboard's card --}}
+                                        <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
                                             <span class="shrink-0 tabular-nums" x-text="department.projectNo"></span>
+                                            <span x-show="department.jobType" class="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" x-text="department.jobType"></span>
                                             <span x-show="department.team" class="truncate rounded-full bg-[#eef2ff] px-1.5 font-medium text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]" x-text="department.team"></span>
                                         </span>
                                     </span>
@@ -247,8 +249,11 @@
                                     <span class="absolute right-0 font-semibold text-slate-700" x-text="department.curve.endLabel"></span>
                                 </div>
                                 </div>
-                                <p class="mt-2 text-sm tabular-nums" :class="{ late: 'font-semibold text-red-700', soon: 'font-semibold text-orange-700', none: 'text-slate-600' }[department.dueTone]"
-                                   x-text="'ส่ง ' + dueShort(department) + (department.daysLeft === null ? '' : (department.daysLeft < 0 ? ' · เลย ' + (-department.daysLeft) + ' วัน' : (department.daysLeft === 0 ? ' · วันนี้' : ' · อีก ' + department.daysLeft + ' วัน')))"></p>
+                                <div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm tabular-nums">
+                                    <p :class="{ late: 'font-semibold text-red-700', soon: 'font-semibold text-orange-700', none: 'text-slate-600' }[department.dueTone]"
+                                       x-text="'ส่ง ' + dueShort(department) + (department.daysLeft === null ? '' : (department.daysLeft < 0 ? ' · เลย ' + (-department.daysLeft) + ' วัน' : (department.daysLeft === 0 ? ' · วันนี้' : ' · อีก ' + department.daysLeft + ' วัน')))"></p>
+                                    <p x-show="department.cabinetsTotal" class="whitespace-nowrap text-slate-500">ตู้เสร็จ <b class="font-semibold" :class="department.cabinetsDone >= department.cabinetsTotal ? 'text-[#047857]' : 'text-slate-900'" x-text="department.cabinetsDone + '/' + department.cabinetsTotal"></b></p>
+                                </div>
                             </div>
                         </div>
                     </template>
@@ -258,19 +263,24 @@
                 </div>
 
                 <div x-show="viewMode === 'table'" x-cloak class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                    <table class="w-full min-w-[720px] text-left text-sm tabular-nums">
+                    <table class="data-table w-full min-w-[720px] text-left text-sm tabular-nums">
                         <thead class="bg-slate-50 text-slate-600">
+                            {{-- งานเข้า / เสร็จ each over its two counts, งาน and ตู้ (2026-12-03): two columns were named "ตู้" alone --}}
                             <tr>
-                                <th class="px-4 py-3 font-semibold">โครงการ</th>
-                                <th class="px-3 py-3 font-semibold">ทีมขาย</th>
-                                <th class="px-3 py-3 text-right font-semibold">ผลิต</th>
-                                <th class="px-3 py-3 font-semibold">กำหนดส่ง</th>
-                                <th class="px-3 py-3 text-right font-semibold">งานเข้า</th>
-                                <th class="px-3 py-3 text-right font-semibold">ตู้</th>
-                                <th class="px-3 py-3 text-right font-semibold">เสร็จ</th>
-                                <th class="px-3 py-3 text-right font-semibold">ตู้</th>
-                                <th class="px-3 py-3 text-right font-semibold">รอรับ</th>
-                                <th class="px-3 py-3 text-right font-semibold">กำลังทำ</th>
+                                <th rowspan="2" class="px-4 py-3 align-bottom font-semibold">โครงการ</th>
+                                <th rowspan="2" class="px-3 py-3 align-bottom font-semibold">ทีมขาย</th>
+                                <th rowspan="2" class="px-3 py-3 text-right align-bottom font-semibold">ผลิต</th>
+                                <th rowspan="2" class="px-3 py-3 align-bottom font-semibold">กำหนดส่ง</th>
+                                <th colspan="2" scope="colgroup" class="border-b border-slate-200 px-3 pb-1 pt-3 text-center font-semibold text-slate-900">งานเข้า</th>
+                                <th colspan="2" scope="colgroup" class="border-b border-slate-200 px-3 pb-1 pt-3 text-center font-semibold text-slate-900">เสร็จ</th>
+                                <th rowspan="2" class="px-3 py-3 text-right align-bottom font-semibold">รอรับ</th>
+                                <th rowspan="2" class="px-3 py-3 text-right align-bottom font-semibold">กำลังทำ</th>
+                            </tr>
+                            <tr>
+                                <th class="px-3 pb-3 pt-1 text-right font-semibold">งาน</th>
+                                <th class="px-3 pb-3 pt-1 text-right font-semibold">ตู้</th>
+                                <th class="px-3 pb-3 pt-1 text-right font-semibold">งาน</th>
+                                <th class="px-3 pb-3 pt-1 text-right font-semibold">ตู้</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">

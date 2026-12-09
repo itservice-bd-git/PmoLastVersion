@@ -8,13 +8,14 @@ use App\Models\CabinetSubtask;
 use App\Models\CabinetTask;
 use App\Models\Department;
 use App\Models\Project;
+use App\Models\Team;
 use App\Models\User;
 use App\Services\SubtaskAssignmentService;
 use App\Support\Access;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Following a project (ProjectFollowers): its พนักงานขาย ticked on the form, or "ติดตามโครงการ" - its news comes to them. */
+/** Following a project (ProjectFollowers): the people of its ทีม chosen on the form, or "ติดตามโครงการ" - its news comes to them. */
 class ProjectFollowersTest extends TestCase
 {
     use RefreshDatabase;
@@ -53,26 +54,43 @@ class ProjectFollowersTest extends TestCase
         return ['project_no' => 'SO-1', 'project_name' => 'MDB', 'customer_name' => 'ลูกค้า', 'priority' => 'normal'] + $extra;
     }
 
-    public function test_the_ticked_sales_people_follow_the_project_and_hear_it(): void
+    public function test_the_chosen_teams_people_follow_the_project_and_hear_it(): void
     {
-        $this->actingAs($this->pm)->get(route('projects.create'))->assertOk()->assertSee('เซลล์ เอ')->assertSee('เซลล์ บี');
+        $teamA = Team::forceCreate(['department_id' => $this->sales->id, 'name' => 'ทีม A']);
+        $teamB = Team::forceCreate(['department_id' => $this->sales->id, 'name' => 'ทีม B']);
+        $this->saleA->forceFill(['team_id' => $teamA->id])->save();
+        $this->saleB->forceFill(['team_id' => $teamA->id])->save();
+        $saleC = $this->user('member', $this->sales, 'เซลล์ ซี');
+        $saleC->forceFill(['team_id' => $teamB->id])->save();
+        $gone = $this->user('member', $this->sales, 'ลาออกแล้ว');
+        $gone->forceFill(['team_id' => $teamA->id, 'is_active' => false])->save();
 
-        $this->actingAs($this->pm)->post(route('projects.store'), $this->form(['sales_ids' => [$this->saleA->id, $this->saleB->id], 'sales_person' => 'คุณสมชาย']))->assertRedirect();
+        // the form offers the teams by name only (2026-12-08), not the sales people one by one
+        $this->actingAs($this->pm)->get(route('projects.create'))->assertOk()
+            ->assertSee('name="team_id"', false)->assertSee('>ทีม A</option>', false)->assertDontSee('เซลล์ บี')->assertDontSee('name="sales_ids[]"', false);
+
+        $this->actingAs($this->pm)->post(route('projects.store'), $this->form(['team_id' => $teamA->id]))->assertRedirect();
         $project = Project::firstWhere('project_no', 'SO-1');
 
-        $this->assertSame('เซลล์ บี, เซลล์ เอ, คุณสมชาย', $project->sales_person, 'their names, then the ones typed');
-        $this->assertEqualsCanonicalizing([$this->saleA->id, $this->saleB->id], $project->followers()->pluck('users.id')->all());
+        $this->assertSame($teamA->id, $project->team_id);
+        $this->assertEqualsCanonicalizing([$this->saleA->id, $this->saleB->id], $project->followers()->pluck('users.id')->all(), 'the team\'s active people');
         $this->assertStringContainsString('คุณติดตามโครงการนี้', $this->saleA->notifications()->first()->data['body']);
+        // said by the team's name (2026-12-08): the notice, and the follow button (not its people one by one)
+        $this->assertStringContainsString('โครงการ SO-1 เป็นของทีม A', json_encode($this->saleA->notifications()->first()->data, JSON_UNESCAPED_UNICODE));
+        $this->actingAs($this->pm)->get(route('projects.show', $project))->assertOk()->assertSee('ทีม A')
+            ->assertSee('· ทีม A</span>', false)->assertSee('ผู้ติดตาม: ทีม A ·')->assertDontSee('เซลล์ เอ');
 
-        // the edit form shows them ticked and the typed name apart
-        $this->actingAs($this->pm)->get(route('projects.edit', $project))->assertOk()->assertSee('value="คุณสมชาย"', false);
-
-        // unticked: B stops following as its sales; one who follows by themselves stays
+        // another team: A's people stop following as its sales; one who follows by themselves stays
         $self = $this->user('member', $this->sales);
         $this->actingAs($self)->postJson(route('projects.follow', $project))->assertOk()->assertJsonPath('following', true);
-        $this->actingAs($this->pm)->put(route('projects.update', $project), $this->form(['status' => 'draft', 'sales_ids' => [$this->saleA->id]]))->assertRedirect();
-        $this->assertEqualsCanonicalizing([$this->saleA->id, $self->id], $project->followers()->pluck('users.id')->all());
-        $this->assertSame('เซลล์ เอ', $project->fresh()->sales_person);
+        $this->actingAs($this->pm)->put(route('projects.update', $project), $this->form(['status' => 'draft', 'team_id' => $teamB->id]))->assertRedirect();
+        $this->assertEqualsCanonicalizing([$saleC->id, $self->id], $project->followers()->pluck('users.id')->all());
+        $this->actingAs($this->pm)->get(route('projects.show', $project))->assertSee('· ทีม B +1 คน</span>', false);   // the team, and one more who follows by themselves
+
+        // no team: nobody follows as its sales
+        $this->actingAs($this->pm)->put(route('projects.update', $project), $this->form(['status' => 'draft', 'team_id' => '']))->assertRedirect();
+        $this->assertNull($project->fresh()->team_id);
+        $this->assertSame([$self->id], $project->followers()->pluck('users.id')->all());
     }
 
     public function test_anyone_who_sees_the_project_may_follow_it_even_view_only_and_hears_its_news(): void

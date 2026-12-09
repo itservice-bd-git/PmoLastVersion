@@ -87,7 +87,8 @@ class UserController extends Controller
 
         $user->delete();
 
-        return back()->with('success', 'ลบผู้ใช้งานเรียบร้อยแล้ว');
+        // deleted from the person's own page: back to the list (their page is gone)
+        return redirect()->route('settings.users.index')->with('success', 'ลบผู้ใช้งานเรียบร้อยแล้ว');
     }
 
     /** The departments looked after on top of their own (never their own again). @param list<int> $ids */

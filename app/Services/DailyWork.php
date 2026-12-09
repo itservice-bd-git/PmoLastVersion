@@ -226,7 +226,7 @@ class DailyWork
             'departmentNames' => $departmentNames->map(fn ($name) => (string) $name)->all(),
             'feed' => $feed,
             'workEventCount' => $workEventCount,
-            'newWork' => $this->onlyProject ? [] : $this->newWork($shownDepartmentIds),   // the panel has no "มีงานเข้า"
+            'newWork' => $byProject ? [] : $this->newWork($shownDepartmentIds),   // only สรุปงาน has "มีงานเข้า" (not สรุปงานรายโครงการ, nor its panel)
         ];
     }
 

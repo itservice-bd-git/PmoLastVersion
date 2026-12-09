@@ -12,7 +12,7 @@
             <button type="button" @click="goToday()" class="px-3 h-11 sm:h-8 border-x border-slate-300 font-medium text-slate-700 hover:bg-slate-50">วันนี้</button>
             <button type="button" @click="shiftMonth(1)" class="px-2.5 h-11 sm:h-8 text-slate-600 hover:bg-slate-50" aria-label="เดือนถัดไป">&rsaquo;</button>
         </div>
-        <h3 class="text-base font-bold text-slate-900" x-text="mode === 'dashboard' ? 'แดชบอร์ด' : rangeLabel()"></h3>
+        <h3 class="text-base font-semibold text-slate-900" x-text="mode === 'dashboard' ? 'แดชบอร์ด' : rangeLabel()"></h3>
         <span x-show="saving > 0" class="text-xs text-slate-400">กำลังบันทึก...</span>
         <span x-show="!saving && savedAt" class="text-xs text-slate-400" x-text="'✓ บันทึกแล้ว ' + savedAt"></span>
 
@@ -65,7 +65,7 @@
             {{-- what the colours mean: opens on hover (mouse) or tap (iPad / phone) --}}
             <div class="relative" x-data="{ open: false, pinned: false }" @mouseenter="open = true" @mouseleave="if (!pinned) open = false" @click.outside="open = false; pinned = false" @keydown.escape.window="open = false; pinned = false">
                 <button type="button" @click="pinned = !pinned; open = pinned" :aria-expanded="open" aria-label="ความหมายของสี"
-                        class="h-11 sm:h-8 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                        class="btn btn-secondary btn-sm h-11 sm:h-8 gap-1.5">
                     <span class="flex items-center gap-1"><template x-for="s in legendStatuses().slice(0, 6)" :key="'ld' + s.id"><span class="w-2.5 h-2.5 rounded-full" :style="'background-color:' + s.color"></span></template></span>
                     <span>สี</span>
                 </button>
@@ -77,27 +77,27 @@
                                 <span class="truncate" x-text="s.name + (s.pmo ? ' (PMO)' : '')" :title="s.pmo ? 'ยังไม่ได้ตั้งสถานะโครงการ — แสดงสถานะ PMO' : 'ตั้งใน ตั้งค่า › สถานะงาน'"></span></li>
                         </template>
                     </ul>
-                    <p class="mt-1 text-[12px] text-slate-400">(PMO) = ยังไม่ได้ตั้งสถานะโครงการ จึงแสดงสถานะ PMO · แถบจาง + ขีดฆ่า = เสร็จแล้ว · "เลย n วัน" = เกินกำหนด</p>
+                    <p class="mt-1 text-xs text-slate-400">(PMO) = ยังไม่ได้ตั้งสถานะโครงการ จึงแสดงสถานะ PMO · แถบจาง + ขีดฆ่า = เสร็จแล้ว · "เลย n วัน" = เกินกำหนด</p>
 
                     <p class="mb-1.5 mt-3 font-bold text-slate-800">ป้ายสถานะงานของแผนก (ในหน้าต่างโครงการ)</p>
                     <ul class="flex flex-wrap gap-1">
-                        <template x-for="s in statuses" :key="'lgs' + s.id"><li class="rounded-full px-2 py-0.5 text-[12px] font-semibold" :style="'background-color:' + s.color + '26;color:' + s.color" x-text="s.name"></li></template>
+                        <template x-for="s in statuses" :key="'lgs' + s.id"><li class="rounded-full px-2 py-0.5 text-xs font-semibold" :style="'background-color:' + s.color + '26;color:' + s.color" x-text="s.name"></li></template>
                     </ul>
-                    <p class="mt-1 text-[12px] text-slate-400">คิดจากงานของแผนกเอง · มีจุด • ต่อท้าย = Admin / PM ตั้งเอง</p>
+                    <p class="mt-1 text-xs text-slate-400">คิดจากงานของแผนกเอง · มีจุด • ต่อท้าย = Admin / PM ตั้งเอง</p>
 
                     <p class="mb-1.5 mt-3 font-bold text-slate-800">ตัวเลขที่มุมวัน</p>
                     <ul class="space-y-1 text-slate-700">
-                        <li class="flex items-center gap-1.5"><span class="rounded-full bg-blue-50 px-1.5 text-xs font-bold text-blue-700">3</span> งานที่ยังไม่เสร็จในวันนั้น</li>
-                        <li class="flex items-center gap-1.5"><span class="rounded-full bg-red-100 px-1.5 text-xs font-bold text-red-700">3</span> มีงานที่เลยกำหนดอยู่ในวันนั้น</li>
+                        <li class="flex items-center gap-1.5"><span class="badge bg-blue-50 text-blue-700">3</span> งานที่ยังไม่เสร็จในวันนั้น</li>
+                        <li class="flex items-center gap-1.5"><span class="badge bg-red-100 text-red-700">3</span> มีงานที่เลยกำหนดอยู่ในวันนั้น</li>
                     </ul>
                 </div>
             </div>
             <button type="button" x-show="waitingCount()" x-cloak @click="document.getElementById('waiting-box').scrollIntoView({ behavior: 'smooth', block: 'start' })"
-                    class="h-11 sm:h-8 inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100" title="งานที่ยังรอแผนกกดรับ">📥 รอรับ <span class="rounded-full bg-amber-600 px-1.5 text-xs text-white" x-text="waitingCount()"></span></button>
-            <a x-show="perms.export" :href="exportUrl()" class="h-11 sm:h-8 inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50" title="ดาวน์โหลดงานของเดือนที่แสดงเป็น CSV">ดาวน์โหลด CSV</a>
-            <button type="button" @click="drawer = drawer === 'stars' ? null : 'stars'" class="h-11 sm:h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="โครงการที่ติดดาว">★ <span x-text="starredTasks().length"></span></button>
-            <button type="button" x-show="canTrash" @click="drawer = drawer === 'trash' ? null : 'trash'" class="h-11 sm:h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="ถังขยะ — กู้คืนโครงการ">🗑 <span x-text="trash.length"></span></button>
-            <a :href="urls.settings" class="h-11 sm:h-8 inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="ตั้งค่า">⚙</a>
+                    class="btn btn-secondary sm:h-8 gap-1 text-amber-800" title="งานที่ยังรอแผนกกดรับ">📥 รอรับ <span class="badge bg-amber-600 text-white" x-text="waitingCount()"></span></button>
+            <a x-show="perms.export" :href="exportUrl()" class="btn btn-secondary btn-sm h-11 sm:h-8" title="ดาวน์โหลดงานของเดือนที่แสดงเป็น CSV">ดาวน์โหลด CSV</a>
+            <button type="button" @click="drawer = drawer === 'stars' ? null : 'stars'" class="btn btn-secondary btn-sm h-11 sm:h-8" title="โครงการที่ติดดาว">★ <span x-text="starredTasks().length"></span></button>
+            <button type="button" x-show="canTrash" @click="drawer = drawer === 'trash' ? null : 'trash'" class="btn btn-secondary btn-sm h-11 sm:h-8" title="ถังขยะ — กู้คืนโครงการ">🗑 <span x-text="trash.length"></span></button>
+            <a :href="urls.settings" class="btn btn-secondary btn-sm h-11 sm:h-8" title="ตั้งค่า">⚙</a>
             <button type="button" x-show="isPmo" @click="openNewProject()" class="w-9 h-9 inline-flex items-center justify-center rounded-full bg-blue-600 text-white text-xl leading-none shadow hover:bg-blue-700" title="สร้างโครงการใหม่" aria-label="สร้างโครงการใหม่">+</button>
         </div>
     </div>

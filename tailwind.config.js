@@ -41,12 +41,24 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                // Anuphan from public/fonts/anuphan (no internet needed); Thai fallbacks if it ever fails to load
+                // Anuphan (public/fonts/anuphan) for everything, Thai, English and numbers alike (2026-12-02: Roboto taken
+                // out); served from this site, no internet needed
                 sans: ['Anuphan', 'Sarabun', 'Noto Sans Thai', 'Leelawadee UI', ...defaultTheme.fontFamily.sans],
             },
             // readable as on สรุปงาน (reports/today): the smallest step is 13px, not 12px (Thai at 12px is hard to read)
             fontSize: {
                 xs: ['0.8125rem', { lineHeight: '1.25rem' }],
+            },
+            // the Empire template's shapes for the small parts (buttons, badges: rounded-md / rounded / rounded-sm): nearly
+            // square corners; card frames (rounded-lg / xl / 2xl) keep the app's own rounder corners, as before
+            borderRadius: {
+                sm: '0.125rem',
+                DEFAULT: '0.125rem',
+                md: '0.125rem',
+            },
+            // a filled button's soft lift (the template's); shadow-sm (cards) is Tailwind's own, as before
+            boxShadow: {
+                DEFAULT: '0 2px 4px -1px rgba(0, 0, 0, 0.07), 0 4px 5px 0 rgba(0, 0, 0, 0.05), 0 1px 10px 0 rgba(0, 0, 0, 0.03)',
             },
             colors: {
                 blue: electric,

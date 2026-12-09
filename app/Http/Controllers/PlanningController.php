@@ -10,6 +10,7 @@ use App\Models\CabinetTemplate;
 use App\Models\Department;
 use App\Models\JobType;
 use App\Models\Project;
+use App\Models\Team;
 use App\Models\User;
 use App\Services\CommentAttachmentUploader;
 use App\Services\DeliveryFlow;
@@ -146,6 +147,7 @@ class PlanningController extends Controller
                         'checklists' => $s->checklist_templates_count,
                     ]))->values()->all()])->all() : [],
             'jobTypes' => JobType::where('is_active', true)->orderBy('name')->get(['id', 'name'])->all(),
+            'teams' => Team::orderBy('name')->get(['id', 'name'])->all(),   // ทีม of a project (ข้อมูลโครงการ / สร้างโครงการ)
             'pmoStatuses' => Project::$statuses,
             // who can be the person doing a sub task (people of its department, or PMO roles)
             'staff' => User::where('is_active', true)->with('extraDepartments:id')->orderBy('name')->get(['id', 'name', 'department_id', 'role'])

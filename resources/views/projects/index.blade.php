@@ -7,13 +7,17 @@
         // a filter link that keeps the other filters (search / status / priority) as they are
         $link = fn (array $change) => route('projects.index', array_filter(array_merge($filters, $change), fn ($v) => $v !== null && $v !== ''));
         $status = $filters['status'] ?? '';
+        // with a search the first tab already finds every project (open and closed): no separate ทั้งหมด tab then
+        $searching = ($filters['q'] ?? '') !== '';
+        $tabs = ['' => $searching ? 'ทั้งหมด' : 'ที่เปิดอยู่'] + ($searching ? [] : ['all' => 'ทั้งหมด']) + $statuses;
+        $activeTab = $searching && $status === 'all' ? '' : $status;
         $priority = $filters['priority'] ?? '';
         // from the dashboard cards: a chip that says what the list is narrowed to, and takes it off
         $chip = match (true) {
             ($filters['due'] ?? '') === 'late' => ['ล่าช้า (เลยวันส่ง)', ['due' => null]],
             ($filters['due'] ?? '') === 'ontrack' => ['ตามแผน (ยังไม่เลยวันส่ง)', ['due' => null]],
             $status === 'not_started' => ['รอเริ่ม (Draft / Planning)', ['status' => null]],
-            $status === 'closed' => ['ปิดแล้ว (Completed / Cancelled)', ['status' => null]],
+            $status === 'closed' => ['ปิดแล้ว (เสร็จสิ้น / ยกเลิก)', ['status' => null]],
             default => null,
         };
     @endphp
@@ -21,7 +25,7 @@
     <div data-touch class="-mx-2 sm:-mx-3 lg:-mx-4 space-y-4">
 
         {{-- toolbar, in Planning's style: search, a segmented status switch, the ⚑ priority buttons --}}
-        <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div class="card flex flex-wrap items-center gap-2 p-3">
             <form method="GET" class="relative min-w-0 flex-1 basis-64 sm:max-w-xs">
                 @foreach (['status' => $status, 'priority' => $priority, 'due' => $filters['due'] ?? '', 'team' => $filters['team'] ?? ''] as $k => $v)
                     @if ($v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
@@ -32,11 +36,10 @@
                        class="w-full rounded-lg border-slate-300 pl-9 text-sm focus:border-blue-500 focus:ring-blue-500">
             </form>
 
-            <nav aria-label="กรองตามสถานะ" class="flex overflow-x-auto rounded-lg border border-slate-200 p-0.5">
-                @foreach (['' => ($filters['q'] ?? '') !== '' ? 'ทั้งหมด' : 'ที่เปิดอยู่'] + $statuses as $key => $label)
-                    <a href="{{ $link(['status' => $key ?: null]) }}" @if ($status === $key) aria-current="true" @endif
-                       class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold {{ $status === $key ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' }}">
-                        @if ($key)<span class="h-1.5 w-1.5 rounded-full" style="background: {{ $status === $key ? '#fff' : \App\Services\PlanningBoard::statusColor($key) }}"></span>@endif
+            <nav aria-label="กรองตามสถานะ" class="tabs">
+                @foreach ($tabs as $key => $label)
+                    <a href="{{ $link(['status' => $key ?: null]) }}" @if ($activeTab === $key) aria-current="true" @endif class="tab">
+                        @if ($key && $key !== 'all')<span class="h-1.5 w-1.5 rounded-full" style="background: {{ \App\Services\PlanningBoard::statusColor($key) }}"></span>@endif
                         {{ $label }}
                     </a>
                 @endforeach
@@ -69,7 +72,7 @@
                             </optgroup>
                         @endforeach
                     </select>
-                    <noscript><button class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">กรอง</button></noscript>
+                    <noscript><button class="btn btn-secondary btn-sm">กรอง</button></noscript>
                 </form>
             @endif
 
@@ -81,23 +84,24 @@
 
             <div class="ml-auto flex items-center gap-2">
                 @if (auth()->user()->allows('page.export'))
-                    <a href="{{ route('projects.export', $filters) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">ดาวน์โหลด CSV</a>
+                    <a href="{{ route('projects.export', $filters) }}" class="btn btn-secondary btn-sm">ดาวน์โหลด CSV</a>
                 @endif
                 @editplan
-                    <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
+                    <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm gap-1.5">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>โครงการใหม่
                     </a>
                 @endeditplan
             </div>
         </div>
 
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="card overflow-hidden">
             <div class="flex items-baseline justify-between border-b border-slate-100 px-5 py-3">
-                <h3 class="text-sm font-bold text-ae-navy">โครงการ <span class="font-medium text-slate-500">· {{ $projects->total() }}</span></h3>
+                <h3 class="text-sm font-semibold text-ae-navy">โครงการ <span class="font-medium text-slate-500">· {{ $projects->total() }}</span></h3>
                 <span class="text-xs text-slate-400">เรียงตามวันส่งที่ใกล้ที่สุด</span>
             </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+            {{-- a computer: the table; a tablet or phone (below lg): a card per project (below), the same order and pages --}}
+            <div class="hidden overflow-x-auto lg:block lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto">
+                <table class="data-table data-table-sticky min-w-full text-sm">
                     <thead>
                         <tr class="border-b border-slate-100 bg-slate-50 text-left text-xs font-semibold text-slate-500">
                             <th class="sticky left-0 z-[1] bg-slate-50 py-2.5 pl-5 pr-3">โครงการ</th>
@@ -134,8 +138,8 @@
                                 <td class="min-w-[8.5rem] max-w-[11rem] px-3 py-3 text-slate-600"><span class="line-clamp-2" title="{{ $project->customer_name }}">{{ $project->customer_name }}</span></td>
                                 {{-- ทีมขาย: the team of the project's sales person (Settings › แผนก) --}}
                                 <td class="whitespace-nowrap px-3 py-3">
-                                    @if ($team = $project->salesPerson?->team?->name)
-                                        <span class="inline-flex rounded-full bg-[#eef2ff] px-2 py-0.5 text-xs font-medium text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]">{{ $team }}</span>
+                                    @if ($team = $project->team?->name)
+                                        <span class="badge bg-[#eef2ff] text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]">{{ $team }}</span>
                                     @else
                                         <span class="text-slate-400">-</span>
                                     @endif
@@ -145,11 +149,11 @@
                                 <td class="whitespace-nowrap px-3 py-3">
                                     @if ($fat = $project->latestFat)
                                         <div class="tabular-nums text-slate-700 {{ $fat->date_pending_at ? 'hidden' : '' }}">{{ $fat->dateRange() }}@if ($fat->fat_time) <span class="text-slate-500">· {{ $fat->fat_time }} น.</span>@endif</div>
-                                        @if ($fat->date_pending_at)<span class="mt-0.5 inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[12px] font-semibold text-indigo-800">รอกำหนดส่ง</span>@endif
+                                        @if ($fat->date_pending_at)<span class="badge mt-0.5 bg-indigo-100 text-indigo-800">รอกำหนดส่ง</span>@endif
                                         @unless ($fat->date_pending_at)
-                                        <span class="st-pill mt-0.5 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold" style="--c: {{ $fat->stateColor($project) }}">{{ $fat->statusLabel() }}</span>
-                                        @if ($fat->round > 1 || $fat->days() > 1)<span class="text-[12px] tabular-nums text-slate-500">{{ collect([$fat->days() > 1 ? $fat->days().' วัน' : null, $fat->round > 1 ? 'รอบ '.$fat->round : null])->filter()->implode(' · ') }}</span>@endif
-                                        @if ($fat->isAfterDue($project))<div class="mt-0.5 text-[12px] font-semibold text-amber-700">หลังวันกำหนดส่ง</div>@endif
+                                        <span class="badge st-pill mt-0.5" style="--c: {{ $fat->stateColor($project) }}">{{ $fat->statusLabel() }}</span>
+                                        @if ($fat->round > 1 || $fat->days() > 1)<span class="text-xs tabular-nums text-slate-500">{{ collect([$fat->days() > 1 ? $fat->days().' วัน' : null, $fat->round > 1 ? 'รอบ '.$fat->round : null])->filter()->implode(' · ') }}</span>@endif
+                                        @if ($fat->isAfterDue($project))<div class="mt-0.5 text-xs font-semibold text-amber-700">หลังวันกำหนดส่ง</div>@endif
                                         @endunless
                                     @else
                                         <span class="text-slate-400">-</span>
@@ -159,12 +163,18 @@
                                     @unless ($project->isDuePending())<div class="tabular-nums text-slate-700">{{ optional($project->due_date)->thaiDate() ?? '-' }}</div>@endunless
                                     @if ($project->due_date && ! $done && $project->isDuePending())
                                         {{-- รอฝ่ายขายแจ้งกำหนดส่ง (ProjectDates): put off with no new date yet - not late, nothing counted --}}
-                                        <span class="mt-0.5 inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[12px] font-semibold text-indigo-800">{{ $project->duePendingLabel() }}</span>
+                                        <span class="badge mt-0.5 bg-indigo-100 text-indigo-800">{{ $project->duePendingLabel() }}</span>
                                     @elseif ($project->due_date && ! $done)
                                         @php $days = $project->days_remaining; @endphp
-                                        <span data-countdown class="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold {{ $days < 0 ? 'bg-red-100 text-red-700' : ($days <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500') }}">
-                                            {{ $days < 0 ? 'เลยกำหนด '.abs($days).' วัน' : ($days === 0 ? 'ครบกำหนดวันนี้' : 'เหลือ '.$days.' วัน') }}
-                                        </span>
+                                        {{-- past its day but every cabinet made: waiting to be closed, not late work - grey, so red is only for what is
+                                             still being made (2026-12-03) --}}
+                                        @if ($days < 0 && $project->production_progress >= 100)
+                                            <span data-countdown class="badge mt-0.5 bg-slate-100 text-slate-600">ผลิตครบ · รอปิดโครงการ</span>
+                                        @else
+                                            <span data-countdown class="badge mt-0.5 {{ $days < 0 ? 'bg-red-100 text-red-700' : ($days <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500') }}">
+                                                {{ $days < 0 ? 'เลยกำหนด '.abs($days).' วัน' : ($days === 0 ? 'ครบกำหนดวันนี้' : 'เหลือ '.$days.' วัน') }}
+                                            </span>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3"><x-project-status :status="$project->status" /></td>
@@ -177,21 +187,81 @@
                                         <span class="w-9 text-right text-xs font-bold tabular-nums text-slate-700">{{ $project->production_progress }}%</span>
                                     </div>
                                     @if ($project->project_tasks_avg_progress !== null)
-                                        <div class="mt-0.5 text-[12px] text-slate-400">งานบริหาร {{ $project->task_progress }}%</div>
+                                        <div class="mt-0.5 text-xs text-slate-400">งานบริหาร {{ $project->task_progress }}%</div>
                                     @endif
                                 </td>
                                 <td class="px-3 py-3 pr-4 text-right">
-                                    <span class="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
+                                    <span class="badge gap-1 border border-slate-200 tabular-nums text-slate-600">
                                         <svg class="h-3 w-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/></svg>{{ $project->cabinets_count }}
                                     </span>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="10" class="px-5 py-10 text-center text-slate-400">ไม่พบโครงการ</td></tr>
+                            @php $filtered = collect($filters)->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty(); @endphp
+                            <tr><td colspan="10">
+                                <x-empty-state :icon="$filtered ? 'search' : 'project'" title="ไม่พบโครงการ" :text="$filtered ? 'ไม่มีโครงการที่ตรงกับคำค้นหรือตัวกรองที่เลือก' : null">
+                                    @if ($filtered)
+                                        <a href="{{ route('projects.index', ['status' => 'all']) }}" class="btn btn-secondary btn-sm">ดูโครงการทั้งหมด</a>
+                                    @else
+                                        @editplan<a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm">สร้างโครงการ</a>@endeditplan
+                                    @endif
+                                </x-empty-state>
+                            </td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+
+            {{-- below lg the table ran off the screen (สถานะ and การผลิต out of sight, 2026-12-02): one card per project - its number,
+                 name, customer and team, how it stands, how far it is made, when it is due --}}
+            <ul class="grid gap-3 p-3 sm:grid-cols-2 lg:hidden">
+                @forelse ($projects as $project)
+                    @php
+                        $done = in_array($project->status, [\App\Models\Project::STATUS_COMPLETED, \App\Models\Project::STATUS_CANCELLED], true);
+                        $days = $project->due_date && ! $done && ! $project->isDuePending() ? $project->days_remaining : null;
+                        $made = (int) $project->production_progress;
+                    @endphp
+                    <li>
+                        <a href="{{ route('projects.show', $project) }}" class="flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition hover:border-slate-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                            <span class="flex items-start justify-between gap-2">
+                                <span class="flex min-w-0 items-center gap-2 font-bold text-ae-navy">{{ $project->project_no }} <x-priority-flag :priority="$project->priority" /></span>
+                                <x-project-status :status="$project->status" class="shrink-0" />
+                            </span>
+                            <span class="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">{{ $project->project_name }}</span>
+                            <span class="flex min-w-0 items-center gap-2 text-xs text-slate-600">
+                                <span class="min-w-0 truncate">{{ $project->customer_name ?: '-' }}</span>
+                                @if ($team = $project->team?->name)<span class="badge shrink-0 bg-[#eef2ff] text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]">{{ $team }}</span>@endif
+                            </span>
+                            <span class="mt-auto flex items-center gap-2 pt-1">
+                                <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true"><span class="block h-1.5 rounded-full {{ $made >= 100 ? 'bg-emerald-500' : 'bg-blue-500' }}" style="width: {{ $made }}%"></span></span>
+                                <span class="text-xs font-bold tabular-nums text-slate-700">{{ $made }}%</span>
+                                <span class="text-xs tabular-nums text-slate-500">· {{ $project->cabinets_count }} ตู้</span>
+                            </span>
+                            <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                                <span class="tabular-nums text-slate-600">ส่ง {{ $project->isDuePending() ? '' : (optional($project->due_date)->thaiDate() ?? '-') }}
+                                    @if ($project->isDuePending() && ! $done)<span class="badge bg-indigo-100 text-indigo-800">{{ $project->duePendingLabel() }}</span>@endif
+                                </span>
+                                @if ($days !== null && $days < 0 && $made >= 100)
+                                    <span class="badge bg-slate-100 text-slate-600">ผลิตครบ · รอปิดโครงการ</span>
+                                @elseif ($days !== null)
+                                    <span class="badge {{ $days < 0 ? 'bg-red-100 text-red-700' : ($days <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500') }}">{{ $days < 0 ? 'เลยกำหนด '.abs($days).' วัน' : ($days === 0 ? 'ครบกำหนดวันนี้' : 'เหลือ '.$days.' วัน') }}</span>
+                                @endif
+                            </span>
+                        </a>
+                    </li>
+                @empty
+                    @php $filtered = collect($filters)->filter(fn ($v) => $v !== null && $v !== '')->isNotEmpty(); @endphp
+                    <li class="sm:col-span-2">
+                        <x-empty-state :icon="$filtered ? 'search' : 'project'" title="ไม่พบโครงการ" :text="$filtered ? 'ไม่มีโครงการที่ตรงกับคำค้นหรือตัวกรองที่เลือก' : null">
+                            @if ($filtered)
+                                <a href="{{ route('projects.index', ['status' => 'all']) }}" class="btn btn-secondary btn-sm">ดูโครงการทั้งหมด</a>
+                            @else
+                                @editplan<a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm">สร้างโครงการ</a>@endeditplan
+                            @endif
+                        </x-empty-state>
+                    </li>
+                @endforelse
+            </ul>
         </div>
 
         {{-- the closed ones are left out of the default list (as on Planning's dashboard): say so, and open them --}}

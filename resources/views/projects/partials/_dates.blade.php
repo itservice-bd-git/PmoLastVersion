@@ -55,9 +55,9 @@
                                             <span class="text-slate-600">วันเริ่ม <span class="tabular-nums">{{ $c->old_start_date?->thaiDate() ?? '-' }}</span> → <span class="font-semibold tabular-nums">{{ $c->new_start_date?->thaiDate() ?? '-' }}</span></span>
                                         @endif
                                         @if ($c->reason_name)
-                                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ \App\Models\ProjectDateReason::chip($c->reason?->color) }}">{{ $c->reason_name }}</span>
+                                            <span class="badge {{ \App\Models\ProjectDateReason::chip($c->reason?->color) }}">{{ $c->reason_name }}</span>
                                         @elseif (! $c->round && ! $isWait)
-                                            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">แก้ข้อมูลผิด · ไม่นับเป็นการเลื่อน</span>
+                                            <span class="badge bg-slate-100 text-slate-600">แก้ข้อมูลผิด · ไม่นับเป็นการเลื่อน</span>
                                         @endif
                                         @if ($isWait)
                                             <span class="text-slate-600">{{ \App\Models\Project::PENDING_LABEL }}อีกครั้ง · {{ $dueWord }}ตอนนั้น <span class="font-semibold tabular-nums">{{ $c->old_due_date?->thaiDate() ?? '-' }}</span> · ไม่นับเป็นการเลื่อน</span>
@@ -71,9 +71,9 @@
                     </ol>
                 </div>
                 <div class="panel-foot mt-4 flex justify-end gap-2">
-                    <button type="button" @click="$dispatch('close-modal', 'project-date-history')" class="h-11 rounded-lg px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">ปิด</button>
+                    <button type="button" @click="$dispatch('close-modal', 'project-date-history')" class="btn btn-ghost text-slate-700">ปิด</button>
                     @if ($canDates)
-                        <button type="button" @click="$dispatch('close-modal', 'project-date-history'); $dispatch('open-modal', 'project-dates')" class="h-11 rounded-lg bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700">เลื่อน / แก้วัน</button>
+                        <button type="button" @click="$dispatch('close-modal', 'project-date-history'); $dispatch('open-modal', 'project-dates')" class="btn btn-primary h-11">เลื่อน / แก้วัน</button>
                     @endif
                 </div>
             </div>
@@ -173,7 +173,7 @@
                     {{-- the FAT / delivery rounds still to come: each goes along, stays, or waits too (ProjectDates::linkedEvents) --}}
                     <section x-show="f.kind !== 'correct'" class="overflow-hidden rounded-xl border border-slate-200" aria-labelledby="h-linked">
                         <div class="bg-slate-50 px-3 py-2.5">
-                            <h4 id="h-linked" class="text-sm font-bold text-slate-900">นัดที่เกี่ยวข้อง</h4>
+                            <h4 id="h-linked" class="text-sm font-semibold text-slate-900">นัดที่เกี่ยวข้อง</h4>
                             <p class="text-xs text-slate-600" x-text="f.kind === 'pending' ? 'รอฝ่ายขายแจ้งกำหนดส่งด้วยทุกนัด' : 'เลือกว่าแต่ละนัดจะขยับตามหรือไม่ · นัดที่รออยู่ใส่วันใหม่ · ใช้สาเหตุเดียวกัน'"></p>
                         </div>
                         <template x-for="(e, i) in f.events" :key="e.type + e.id">
@@ -214,7 +214,7 @@
                 <p class="text-xs text-slate-600">{{ $isCabinet ? 'วันของงานย่อยในตู้ไม่เปลี่ยนตาม — เลื่อนเองที่ Sub Task หรือ Planning' : 'วันของงานย่อยและตู้ไม่เปลี่ยนตาม — เลื่อนเองที่หน้าตู้หรือ Planning' }}</p>
 
                 <div class="panel-foot flex items-center justify-end gap-2">
-                    <button type="button" @click="$dispatch('close-modal', 'project-dates')" class="h-11 rounded-lg px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">ยกเลิก</button>
+                    <button type="button" @click="$dispatch('close-modal', 'project-dates')" class="btn btn-ghost text-slate-700">ยกเลิก</button>
                     <button type="submit" class="h-11 rounded-lg px-5 text-sm font-bold text-white" :class="f.kind === 'pending' ? 'bg-indigo-700 hover:bg-indigo-800' : 'bg-blue-600 hover:bg-blue-700'"
                             x-text="f.kind === 'postpone' ? 'บันทึกการเลื่อน (ครั้งที่ {{ $dates['rounds'] + 1 }})' : (f.kind === 'pending' ? 'บันทึก · รอฝ่ายขายแจ้งกำหนดส่ง' : 'บันทึกการแก้ไข')">บันทึก</button>
                 </div>

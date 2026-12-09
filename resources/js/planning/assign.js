@@ -114,22 +114,22 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         c.mo = mo.trim(); c.text = text.trim();
         this.send([{ type: 'cabinet_rename', taskId: t.id, cabinetId: c.id, mo: c.mo, text: c.text }]);
     },
-    deleteCabinet(t, c) {
-        if (!confirm('ลบตู้ ' + c.mo + ' ' + c.text + '? (กู้คืนได้ที่ถังขยะ)')) return;
+    async deleteCabinet(t, c) {
+        if (!(await window.pmoConfirm({ title: 'ลบตู้ ' + c.mo + ' ' + c.text + '?', body: 'กู้คืนได้ที่ถังขยะ', ok: 'ลบตู้' }))) return;
         t.subtasks = t.subtasks.filter((x) => x.id !== c.id);
         this.send([{ type: 'cabinet_delete', taskId: t.id, cabinetId: c.id }]);
     },
     setBoard(t, boardId) { this.send([{ type: 'board_set', taskId: t.id, boardId }]); },
     // ---- new / copied / restored / imported projects (PMO roles; the trash: who may manage it) ----
     openNewProject() {
-        this.newProject = { so: '', title: '', customer: '', customerPhone: '', startDate: '', date: '', priority: 'none', managerId: '', jobTypeId: '', contractValue: '', margin: '', boardId: this.boardNo ? 'b' + this.boardNo : '' };
+        this.newProject = { so: '', title: '', customer: '', customerPhone: '', startDate: '', date: '', priority: 'none', managerId: '', jobTypeId: '', teamId: '', contractValue: '', margin: '', boardId: this.boardNo ? 'b' + this.boardNo : '' };
         this.$nextTick(() => this.$refs.newSo && this.$refs.newSo.focus());
     },
     createProject() {
         const f = this.newProject;
         if (!f || !f.so.trim() || !f.title.trim() || !f.customer.trim()) return;
         this.send([{ type: 'project_create', so: f.so.trim(), title: f.title.trim(), customer: f.customer.trim(), customerPhone: f.customerPhone.trim(), startDate: f.startDate || null, date: f.date || null,
-            priority: f.priority, managerId: f.managerId || null, jobTypeId: f.jobTypeId || null, contractValue: f.contractValue, margin: f.margin, boardId: f.boardId }]);
+            priority: f.priority, managerId: f.managerId || null, jobTypeId: f.jobTypeId || null, teamId: f.teamId || null, contractValue: f.contractValue, margin: f.margin, boardId: f.boardId }]);
         this.newProject = null;
     },
     duplicateProject(t) {

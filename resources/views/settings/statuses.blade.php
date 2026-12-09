@@ -21,12 +21,12 @@
                             </label>
                         @endif
                         <form method="POST" action="{{ route('settings.statuses.move', $s) }}" class="flex">@csrf @method('PATCH')
-                            <button name="dir" value="up" class="rounded px-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="ขึ้น" aria-label="เลื่อน {{ $s->name }} ขึ้น">↑</button>
-                            <button name="dir" value="down" class="rounded px-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="ลง" aria-label="เลื่อน {{ $s->name }} ลง">↓</button>
+                            <button name="dir" value="up" class="btn btn-ghost text-slate-500 hover:text-slate-900" title="ขึ้น" aria-label="เลื่อน {{ $s->name }} ขึ้น">↑</button>
+                            <button name="dir" value="down" class="btn btn-ghost text-slate-500 hover:text-slate-900" title="ลง" aria-label="เลื่อน {{ $s->name }} ลง">↓</button>
                         </form>
                         @unless ($s->key)
-                            <form method="POST" action="{{ route('settings.statuses.destroy', $s) }}" onsubmit="return confirm('ลบสถานะนี้? โครงการที่เลือกไว้จะกลับไปใช้สถานะอัตโนมัติ')">@csrf @method('DELETE')
-                                <button class="rounded px-1.5 text-sm font-semibold text-red-700 hover:bg-red-50" aria-label="ลบสถานะ {{ $s->name }}">ลบ</button>
+                            <form method="POST" action="{{ route('settings.statuses.destroy', $s) }}" data-confirm="ลบสถานะนี้? โครงการที่เลือกไว้จะกลับไปใช้สถานะอัตโนมัติ" data-confirm-ok="ลบสถานะ">@csrf @method('DELETE')
+                                <button class="btn btn-ghost text-red-700 hover:bg-red-50" aria-label="ลบสถานะ {{ $s->name }}">ลบ</button>
                             </form>
                         @else
                             <span class="w-8"></span>
@@ -35,7 +35,7 @@
                 @endforeach
             </div>
             <div class="mt-4 flex justify-end">
-                <button form="status-form" type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">บันทึก</button>
+                <button form="status-form" type="submit" class="btn btn-primary">บันทึก</button>
             </div>
         </x-card>
 
@@ -50,9 +50,9 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <input form="event-status-form" type="color" name="events[{{ $group }}][{{ $key }}][color]" value="{{ old("events.$group.$key.color", $s['color']) }}" class="h-9 w-12 rounded border-slate-300" aria-label="สี {{ $s['name'] }}">
                                 <input form="event-status-form" type="text" name="events[{{ $group }}][{{ $key }}][name]" value="{{ old("events.$group.$key.name", $s['name']) }}" maxlength="40" required class="min-w-0 flex-1 rounded-lg border-slate-300 text-sm" aria-label="ชื่อสถานะ (เดิม: {{ $s['defaultName'] }})">
-                                <span class="st-pill rounded-full px-2.5 py-0.5 text-xs font-bold" style="--c: {{ $s['color'] }}">{{ $s['name'] }}</span>
+                                <span class="badge st-pill" style="--c: {{ $s['color'] }}">{{ $s['name'] }}</span>
                                 @if ($s['hint'] || $s['name'] !== $s['defaultName'])
-                                    <p class="w-full pl-14 text-[12px] text-slate-500">{{ collect([$s['hint'], $s['name'] !== $s['defaultName'] ? 'ชื่อเดิม: '.$s['defaultName'] : null])->filter()->implode(' · ') }}</p>
+                                    <p class="w-full pl-14 text-xs text-slate-500">{{ collect([$s['hint'], $s['name'] !== $s['defaultName'] ? 'ชื่อเดิม: '.$s['defaultName'] : null])->filter()->implode(' · ') }}</p>
                                 @endif
                             </div>
                         @endforeach
@@ -60,9 +60,9 @@
                 @endforeach
             </div>
             <div class="mt-4 flex flex-wrap justify-end gap-2">
-                <button form="event-status-form" type="submit" name="reset" value="1" onclick="return confirm('คืนชื่อและสีเริ่มต้นของสถานะ FAT / การจัดส่งทั้งหมด?')" formnovalidate
-                        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">คืนค่าเริ่มต้น</button>
-                <button form="event-status-form" type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">บันทึก</button>
+                <button form="event-status-form" type="submit" name="reset" value="1" data-confirm="คืนชื่อและสีเริ่มต้นของสถานะ FAT / การจัดส่งทั้งหมด?" data-confirm-ok="คืนค่าเริ่มต้น" formnovalidate
+                        class="btn btn-secondary btn-sm text-slate-700">คืนค่าเริ่มต้น</button>
+                <button form="event-status-form" type="submit" class="btn btn-primary">บันทึก</button>
             </div>
         </x-card>
 
@@ -72,7 +72,7 @@
                 <input type="color" name="color" value="#7b68ee" aria-label="สีของสถานะใหม่" class="h-9 w-12 rounded border-slate-300">
                 <input type="text" name="name" required maxlength="40" placeholder="ชื่อสถานะ เช่น รอลูกค้าอนุมัติ" aria-label="ชื่อสถานะใหม่" class="min-w-0 flex-1 rounded-lg border-slate-300 text-sm">
                 <label class="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" name="is_done" value="1" class="rounded border-slate-300 text-blue-600"> ถือเป็นเสร็จ</label>
-                <button class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">+ เพิ่ม</button>
+                <button class="btn btn-primary">+ เพิ่ม</button>
             </form>
         </x-card>
     </x-settings-layout>

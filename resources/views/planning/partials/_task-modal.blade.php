@@ -8,7 +8,7 @@
         <div class="absolute inset-0 bg-slate-900/40" @click="closeModal()"></div>
 
         {{-- size: normal 1000px / wide 1240px / full = (almost) the whole screen; the activity column grows with it --}}
-        <div class="relative flex w-full flex-col rounded-2xl bg-white shadow-2xl border border-slate-200"
+        <div class="card rounded-2xl relative flex w-full flex-col shadow-2xl"
              :class="{ 'max-w-[1000px] max-h-[calc(100vh-1rem)] sm:max-h-[calc(100vh-3rem)]': modalSize === 'normal',
                        'max-w-[1240px] max-h-[calc(100vh-1rem)] sm:max-h-[calc(100vh-2rem)]': modalSize === 'wide',
                        'max-w-none h-[calc(100vh-0.5rem)]': modalSize === 'full' }" @click.stop="stageDept = null; closeChecklist()">
@@ -28,11 +28,11 @@
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                         <span x-text="isFollowing(cur) ? 'ติดตามอยู่' : 'ติดตามโครงการ'"></span>
                     </button>
-                    <button type="button" x-show="isPmo" @click="duplicateProject(cur)" class="rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100" title="คัดลอกโครงการนี้ (พร้อมตู้ งาน checklist)">⧉ คัดลอก</button>
-                    <button type="button" @click="openProjectDash(cur.id)" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100" title="แดชบอร์ดของโครงการนี้">
+                    <button type="button" x-show="isPmo" @click="duplicateProject(cur)" class="btn btn-ghost btn-sm text-slate-600" title="คัดลอกโครงการนี้ (พร้อมตู้ งาน checklist)">⧉ คัดลอก</button>
+                    <button type="button" @click="openProjectDash(cur.id)" class="btn btn-ghost btn-sm gap-1.5 text-slate-600" title="แดชบอร์ดของโครงการนี้">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>แดชบอร์ด
                     </button>
-                    <a :href="cur.pmoUrl" class="rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100" title="เปิดหน้าโครงการใน PMO">หน้าโครงการ ↗</a>
+                    <a :href="cur.pmoUrl" class="btn btn-ghost btn-sm text-slate-600" title="เปิดหน้าโครงการใน PMO">หน้าโครงการ ↗</a>
                     <button type="button" @click="closeModal()" class="text-2xl leading-none text-slate-400 hover:text-slate-600" aria-label="ปิด">&times;</button>
                 </div>
             </div>
@@ -49,27 +49,27 @@
                     </div>
 
                     {{-- same box as the original page: status (wider) | priority, then the dates; light grey, hairline dividers --}}
-                    <div class="grid grid-cols-1 overflow-hidden rounded-[10px] border border-slate-200 bg-slate-50 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                    <div class="grid grid-cols-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                         <div class="flex min-w-0 flex-col gap-1 px-3 py-2">
-                            <span class="text-[12px] font-bold tracking-wide text-slate-400">สถานะโครงการ</span>
+                            <span class="text-xs font-bold tracking-wide text-slate-400">สถานะโครงการ</span>
                             <span class="flex flex-wrap items-center gap-2">
-                                <span class="inline-flex w-fit items-center rounded-[7px] px-3.5 py-[7px] text-[13px] font-semibold text-white" :style="'background-color:' + statusColor(cur)" x-text="statusOf(cur).name"></span>
-                                <span x-show="!cur.manualStatus" class="text-[12px] text-slate-400">(สถานะ PMO)</span>
-                                <select x-show="canEdit" class="h-8 w-44 rounded-[7px] border-slate-300 bg-white px-2 py-0 text-xs" :value="cur.manualStatus ? cur.statusId : ''" @change="setStatus(cur, $event.target.value)" title="สถานะของโครงการ (Admin / PM) — ไม่ได้คิดจากงานของแผนก; งานของแต่ละแผนกมีสถานะของตัวเองใน ส่งต่อแผนก">
+                                <span class="inline-flex w-fit items-center rounded-lg px-3.5 py-[7px] text-xs font-semibold text-white" :style="'background-color:' + statusColor(cur)" x-text="statusOf(cur).name"></span>
+                                <span x-show="!cur.manualStatus" class="text-xs text-slate-400">(สถานะ PMO)</span>
+                                <select x-show="canEdit" class="h-8 w-44 rounded-lg border-slate-300 bg-white px-2 py-0 text-xs" :value="cur.manualStatus ? cur.statusId : ''" @change="setStatus(cur, $event.target.value)" title="สถานะของโครงการ (Admin / PM) — ไม่ได้คิดจากงานของแผนก; งานของแต่ละแผนกมีสถานะของตัวเองใน ส่งต่อแผนก">
                                     <option value="" :selected="!cur.manualStatus">ตามสถานะ PMO</option>
                                     <template x-for="s in statuses" :key="s.id"><option :value="s.id" x-text="s.name" :selected="cur.manualStatus && cur.statusId === s.id"></option></template>
                                 </select>
                             </span>
                         </div>
                         <div class="flex min-w-0 flex-col gap-1 border-t border-slate-200 px-3 py-2 sm:border-l sm:border-t-0">
-                            <span class="text-[12px] font-bold tracking-wide text-slate-400">ความสำคัญ</span>
+                            <span class="text-xs font-bold tracking-wide text-slate-400">ความสำคัญ</span>
                             <select x-model="cur.priority" @change="editProject(cur, { priority: cur.priority })" :disabled="!canEdit" :style="'color:' + priorities[cur.priority].color"
-                                    class="h-8 w-full rounded-[7px] border-slate-300 bg-white px-2 py-1 text-[13px] font-semibold disabled:bg-slate-50">
+                                    class="h-8 w-full rounded-lg border-slate-300 bg-white px-2 py-1 text-xs font-semibold disabled:bg-slate-50">
                                 <template x-for="(p, key) in priorities" :key="key"><option :value="key" :style="'color:' + p.color" x-text="'⚑ ' + p.label" :selected="key === cur.priority"></option></template>
                             </select>
                         </div>
                         <div class="flex min-w-0 flex-col gap-1 border-t border-slate-200 px-3 py-2">
-                            <span class="text-[12px] font-bold tracking-wide text-slate-400">กำหนดเวลา</span>
+                            <span class="text-xs font-bold tracking-wide text-slate-400">กำหนดเวลา</span>
                             <div class="flex flex-wrap items-center gap-2 text-xs">
                                 <span class="font-bold text-slate-600">เริ่ม</span>
                                 <span class="relative"><input type="text" placeholder="dd/mm/yyyy" x-init="dateField($el, () => cur && cur.startDate, (v) => editProject(cur, { startDate: v }), canEdit, 'w-[8.75rem]')"><svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path stroke-linecap="round" d="M3 10h18M8 3v4m8-4v4"/></svg></span>
@@ -124,7 +124,7 @@
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="w-24 shrink-0 text-xs font-semibold text-slate-600">แท็ก</span>
                             <template x-for="id in cur.labels" :key="id">
-                                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" :style="'background-color:' + labelOf(id).color">
+                                <span class="badge gap-1 text-white" :style="'background-color:' + labelOf(id).color">
                                     <span x-text="labelOf(id).name"></span>
                                     <button type="button" x-show="canEdit" @click="toggleLabel(cur, id)" class="leading-none opacity-80 hover:opacity-100" aria-label="เอาแท็กออก">×</button>
                                 </span>
@@ -138,14 +138,14 @@
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="w-24 shrink-0 text-xs font-semibold text-slate-600">ผู้รับผิดชอบ</span>
                             <template x-for="id in cur.assignees" :key="id">
-                                <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700"><span class="h-2 w-2 rounded-full" :style="'background-color:' + deptOf(id).color"></span><span x-text="deptOf(id).name"></span></span>
+                                <span class="badge gap-1.5 border border-slate-200 bg-white text-slate-700"><span class="h-2 w-2 rounded-full" :style="'background-color:' + deptOf(id).color"></span><span x-text="deptOf(id).name"></span></span>
                             </template>
                             <span x-show="cur.assignees.length === 0" class="text-xs text-slate-400">ยังไม่มีแผนก</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="w-24 shrink-0 text-xs font-semibold text-slate-600">ผู้รับผิดชอบรายคน</span>
                             <template x-for="id in cur.owners" :key="id">
-                                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-0.5 pr-2 text-xs font-semibold text-slate-700">
+                                <span class="badge gap-1 bg-slate-100 pl-0.5 pr-2 text-slate-700">
                                     <span class="flex h-5 w-5 items-center justify-center rounded-full text-xs text-white" :style="'background-color:' + avatarColor(personOf(id).name)" x-text="initial(personOf(id).name)"></span>
                                     <span x-text="personOf(id).name"></span>
                                     <button type="button" x-show="canEdit" @click="toggleOwner(cur, id)" class="text-slate-400 hover:text-red-600" aria-label="เอาออก">×</button>
@@ -178,10 +178,10 @@
                     </div>
 
                     {{-- the project's own record (as on the project form) - Admin / PM edit it, everyone else reads it --}}
-                    <details x-ref="infoBox" class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    <details x-ref="infoBox" class="card rounded-lg shadow-none px-3 py-2">
                         <summary class="cursor-pointer text-xs font-semibold text-slate-600">ข้อมูลโครงการ <span class="font-normal text-slate-400" x-text="'· ' + cur.info.customer + (cur.info.poNo ? ' · PO ' + cur.info.poNo : '')"></span></summary>
                         <div class="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-                            <template x-for="f in [['customer', 'ลูกค้า'], ['customerPhone', 'เบอร์ติดต่อ'], ['poNo', 'เลขที่ใบสั่งซื้อ (PO)'], ['salesPerson', 'พนักงานขาย'], ['paymentTerms', 'เงื่อนไขการชำระเงิน']].filter((f) => f[0] !== 'customerPhone' || perms.contact)" :key="f[0]">
+                            <template x-for="f in [['customer', 'ลูกค้า'], ['customerPhone', 'เบอร์ติดต่อ'], ['poNo', 'เลขที่ใบสั่งซื้อ (PO)'], ['paymentTerms', 'เงื่อนไขการชำระเงิน']].filter((f) => f[0] !== 'customerPhone' || perms.contact)" :key="f[0]">
                                 <label class="text-slate-500"><span x-text="f[1]"></span>
                                     <input type="text" :value="cur.info[f[0]]" :disabled="!isPmo" maxlength="255" @change="editInfo(cur, f[0], $event.target.value.trim())" class="mt-0.5 w-full rounded-lg border-slate-300 px-2 py-1 text-xs disabled:bg-slate-50"></label>
                             </template>
@@ -189,12 +189,17 @@
                                 <label class="text-slate-500"><span x-text="f[1]"></span>
                                     <input type="text" inputmode="decimal" :value="fmtMoney(cur.info[f[0]])" :disabled="!isPmo" maxlength="20" placeholder="เช่น 1,250,000"
                                            @change="editMoney(cur, f[0], $event.target)" class="mt-0.5 w-full rounded-lg border-slate-300 px-2 py-1 text-xs disabled:bg-slate-50">
-                                    <span x-show="f[0] === 'margin' && marginPct(cur.info)" class="text-[12px] text-slate-400" x-text="'คิดเป็น ' + marginPct(cur.info) + ' ของมูลค่างาน'"></span></label>
+                                    <span x-show="f[0] === 'margin' && marginPct(cur.info)" class="text-xs text-slate-400" x-text="'คิดเป็น ' + marginPct(cur.info) + ' ของมูลค่างาน'"></span></label>
                             </template>
                             <label class="text-slate-500">ผู้จัดการโครงการ (PM)
                                 <select :disabled="!isPmo" @change="editInfo(cur, 'managerId', $event.target.value)" class="mt-0.5 w-full rounded-lg border-slate-300 py-1 text-xs disabled:bg-slate-50">
                                     <option value="">—</option>
                                     <template x-for="m in staff.filter((p) => p.pmo)" :key="'pm' + m.id"><option :value="m.id" x-text="m.name" :selected="String(m.id) === String(cur.info.managerId)"></option></template>
+                                </select></label>
+                            <label class="text-slate-500">ทีม
+                                <select :disabled="!isPmo" @change="editInfo(cur, 'teamId', $event.target.value)" class="mt-0.5 w-full rounded-lg border-slate-300 py-1 text-xs disabled:bg-slate-50">
+                                    <option value="">—</option>
+                                    <template x-for="t in teams" :key="'tm' + t.id"><option :value="t.id" x-text="t.name" :selected="String(t.id) === String(cur.info.teamId)"></option></template>
                                 </select></label>
                             <label class="text-slate-500">ประเภทงาน
                                 <select :disabled="!isPmo" @change="editInfo(cur, 'jobTypeId', $event.target.value)" class="mt-0.5 w-full rounded-lg border-slate-300 py-1 text-xs disabled:bg-slate-50">
@@ -209,7 +214,7 @@
                     </details>
 
                     {{-- ภาพรวมของโครงการ (the original's project dashboard): checklist progress per department and overall --}}
-                    <details class="rounded-lg border border-slate-200 bg-white px-3 py-2" x-show="cur.deptStages.length">
+                    <details class="card rounded-lg shadow-none px-3 py-2" x-show="cur.deptStages.length">
                         <summary class="cursor-pointer text-xs font-semibold text-slate-600">ภาพรวมโครงการ <span class="font-normal text-slate-400" x-text="'· checklist ' + progress(cur, null).done + '/' + progress(cur, null).total + ' (' + progress(cur, null).pct + '%)'"></span></summary>
                         <div class="mt-2 space-y-1.5">
                             <template x-for="s in cur.deptStages" :key="'ov' + s.deptId">
@@ -218,7 +223,7 @@
                                         <span class="h-2 w-2 shrink-0 rounded-full" :style="'background-color:' + deptOf(s.deptId).color"></span><span class="truncate" x-text="deptOf(s.deptId).name"></span></span>
                                     <div class="h-2 flex-1 overflow-hidden rounded bg-slate-100"><div class="h-full rounded" :class="progress(cur, s.deptId).pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'" :style="'width:' + progress(cur, s.deptId).pct + '%'"></div></div>
                                     <span class="w-24 shrink-0 text-right tabular-nums text-slate-500" x-text="progress(cur, s.deptId).done + '/' + progress(cur, s.deptId).total + ' · ' + stageInfo(s).label"></span>
-                                    <span class="w-20 shrink-0 truncate rounded-full px-2 py-px text-center text-[12px] font-semibold" :style="'background-color:' + stageStatus(s).color + '26;color:' + stageStatus(s).color" x-text="stageStatus(s).name"></span>
+                                    <span class="w-20 shrink-0 truncate rounded-full px-2 py-px text-center text-xs font-semibold" :style="'background-color:' + stageStatus(s).color + '26;color:' + stageStatus(s).color" x-text="stageStatus(s).name"></span>
                                 </div>
                             </template>
                         </div>
@@ -230,17 +235,17 @@
                         <div class="flex flex-wrap items-center gap-x-1 gap-y-1.5">
                             <template x-for="(s, i) in cur.deptStages" :key="s.deptId">
                                 <span class="inline-flex items-center gap-1">
-                                    <span x-show="i > 0" class="px-px text-[15px] leading-none text-slate-400">&rsaquo;</span>
+                                    <span x-show="i > 0" class="px-px text-base leading-none text-slate-400">&rsaquo;</span>
                                     <button type="button" @click.stop="openStage(s.deptId, $event)" :data-stage-chip="s.deptId" :aria-expanded="stageDept === s.deptId"
-                                            class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13px] hover:border-blue-500 hover:bg-blue-50/40"
+                                            class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-xs hover:border-blue-500 hover:bg-blue-50/40"
                                             :class="[s.done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-300 bg-white', stageDept === s.deptId ? 'border-blue-500 ring-1 ring-blue-500' : '']">
                                         <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="'background-color:' + deptOf(s.deptId).color"></span>
                                         <span x-show="deptOf(s.deptId).icon" x-text="deptOf(s.deptId).icon"></span>
                                         <span class="font-semibold" :class="s.done ? 'text-emerald-700' : 'text-slate-800'" x-text="deptOf(s.deptId).name"></span>
                                         <span :class="stageInfo(s).cls" x-text="stageInfo(s).label"></span>
-                                        <span class="rounded-full px-1.5 text-[12px] font-semibold" :style="'background-color:' + stageStatus(s).color + '26;color:' + stageStatus(s).color" :title="'สถานะงานของแผนก' + (s.manualStatus ? ' (ตั้งโดย Admin / PM)' : ' (อัตโนมัติ)')" x-text="stageStatus(s).name + (s.manualStatus ? ' •' : '')"></span>
+                                        <span class="badge" :style="'background-color:' + stageStatus(s).color + '26;color:' + stageStatus(s).color" :title="'สถานะงานของแผนก' + (s.manualStatus ? ' (ตั้งโดย Admin / PM)' : ' (อัตโนมัติ)')" x-text="stageStatus(s).name + (s.manualStatus ? ' •' : '')"></span>
                                         <span x-show="s.done" class="font-bold text-emerald-500">✓</span>
-                                        <span x-show="!s.done && progress(cur, s.deptId).total > 0" class="rounded-full bg-slate-100 px-1.5 text-[12px] text-slate-500 tabular-nums" x-text="progress(cur, s.deptId).pct + '%'"></span>
+                                        <span x-show="!s.done && progress(cur, s.deptId).total > 0" class="badge bg-slate-100 text-slate-500 tabular-nums" x-text="progress(cur, s.deptId).pct + '%'"></span>
                                     </button>
                                 </span>
                             </template>
@@ -248,7 +253,7 @@
                                 <option value="">+ เพิ่มแผนก</option>
                                 <template x-for="d in freeDepts(cur)" :key="d.id"><option :value="d.id" x-text="d.name"></option></template>
                             </select>
-                            <a x-show="isPmo" :href="urls.assign" target="_blank" class="inline-flex items-center rounded-lg border border-dashed border-slate-300 px-[11px] py-[5px] text-[13px] font-bold text-blue-600 hover:border-blue-500 hover:bg-blue-50/40" title="จ่ายงานให้แผนก (เปิดหน้าจ่ายงานของ PMO)">+</a>
+                            <a x-show="isPmo" :href="urls.assign" target="_blank" class="inline-flex items-center rounded-lg border border-dashed border-slate-300 px-[11px] py-[5px] text-xs font-bold text-blue-600 hover:border-blue-500 hover:bg-blue-50/40" title="จ่ายงานให้แผนก (เปิดหน้าจ่ายงานของ PMO)">+</a>
                             <p x-show="cur.deptStages.length === 0" class="text-sm text-slate-400">ยังไม่ได้จ่ายงานให้แผนก</p>
                         </div>
                     </div>
@@ -267,24 +272,24 @@
                                     <div class="flex items-center gap-2">
                                         <button type="button" @click.stop="toggleCab(cur, c)" class="w-4 shrink-0 text-slate-400 transition-transform hover:text-slate-700" :class="cabOpen[c.id] ? 'rotate-90' : ''" :aria-expanded="!!cabOpen[c.id]" title="รายละเอียดตู้และงานทั้งหมด" aria-label="รายละเอียดตู้">▸</button>
                                         <button type="button" @click.stop="openStatusPop($event, cur, c)" class="h-[18px] w-[18px] shrink-0 rounded-full border-2 border-white" :style="'background-color:' + cabColor(c) + ';box-shadow:0 0 0 1.5px ' + cabColor(c)" :title="cabStatus(c).name + ' — คลิกเพื่อเปลี่ยนสถานะตู้'" :aria-label="'สถานะตู้: ' + cabStatus(c).name"></button>
-                                        <div class="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]" :class="cabDone(c) ? 'line-through text-slate-400' : ''">
+                                        <div class="flex min-w-0 flex-1 items-center gap-2 text-left text-xs" :class="cabDone(c) ? 'line-through text-slate-400' : ''">
                                             <span class="min-w-[44px] flex-1 truncate" :class="cabDone(c) ? '' : 'text-slate-500'" x-text="c.mo"></span>
                                             <span class="flex-[4] truncate" :class="cabDone(c) ? '' : 'text-slate-800'" x-text="c.text"></span>
                                         </div>
                                         <template x-if="delCab(cur, c)"><span :class="delCab(cur, c).cls" :style="delCab(cur, c).style" x-text="delCab(cur, c).text"></span></template>
-                                        <button type="button" x-show="cabRemarkCount(cur, c)" @click.stop="openRemarks(cur.id, c.id)" class="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px text-[12px] font-semibold text-amber-800 hover:bg-amber-100"
+                                        <button type="button" x-show="cabRemarkCount(cur, c)" @click.stop="openRemarks(cur.id, c.id)" class="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px text-xs font-semibold text-amber-800 hover:bg-amber-100"
                                                 :title="'หมายเหตุของตู้นี้ ' + cabRemarkCount(cur, c) + ' รายการ'" :aria-label="'หมายเหตุของตู้นี้ ' + cabRemarkCount(cur, c) + ' รายการ'"><svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v12H8l-4 4z"/></svg><span x-text="cabRemarkCount(cur, c)"></span></button>
-                                        <template x-for="s in ckTally(c).slice(0, 3)" :key="'ct' + s.id"><button type="button" @click.stop="openChecklistTag(cur, c, s.id, $event)" class="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-[12px] font-semibold" :style="ckChip(s)" :title="s.name + ' ' + s.n + ' รายการ · เปิด Checklist เฉพาะสถานะนี้'"><span class="h-1.5 w-1.5 rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name + ' ' + s.n"></span></button></template>
-                                        <button type="button" @click.stop="openChecklist(cur.id, c.id, $event)" class="inline-flex shrink-0 items-center gap-1 rounded-xl border bg-white px-2.5 py-[3px] text-[12px] font-semibold hover:bg-slate-100"
+                                        <template x-for="s in ckTally(c).slice(0, 3)" :key="'ct' + s.id"><button type="button" @click.stop="openChecklistTag(cur, c, s.id, $event)" class="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-xs font-semibold" :style="ckChip(s)" :title="s.name + ' ' + s.n + ' รายการ · เปิด Checklist เฉพาะสถานะนี้'"><span class="h-1.5 w-1.5 rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name + ' ' + s.n"></span></button></template>
+                                        <button type="button" @click.stop="openChecklist(cur.id, c.id, $event)" class="btn btn-secondary btn-xs shrink-0 gap-1"
                                                 :class="cabProgress(c, dept || null).total > 0 && cabProgress(c, dept || null).done === cabProgress(c, dept || null).total ? 'border-emerald-500 text-emerald-600' : 'border-slate-300 text-slate-500 hover:border-blue-500 hover:text-blue-600'" title="Checklist ของตู้นี้ (คลิกเพื่อเปิด)">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 12l3 3 5-6"/></svg><span class="tabular-nums" x-text="cabProgress(c, dept || null).done + '/' + cabProgress(c, dept || null).total"></span>
                                         </button>
                                         <template x-for="l in (c.linked || [])" :key="'lk' + l.deptId">
-                                            <button type="button" @click.stop="openChecklist(cur.id, c.id, $event)" class="shrink-0 rounded-xl border border-dashed px-2 py-[3px] text-[12px] font-semibold tabular-nums"
+                                            <button type="button" @click.stop="openChecklist(cur.id, c.id, $event)" class="shrink-0 rounded-xl border border-dashed px-2 py-[3px] text-xs font-semibold tabular-nums"
                                                     :class="l.total && (l.watch ? l.got : l.done) === l.total ? 'border-emerald-400 text-emerald-600' : 'border-slate-300 text-slate-500 hover:border-blue-500 hover:text-blue-600'"
                                                     :title="'Checklist ของ ' + deptOf(l.deptId).name + ' (ดูอย่างเดียว)'" x-text="l.watch ? '📦 ของเข้า ' + l.got + '/' + l.total : 'จาก' + deptOf(l.deptId).name + ' ' + l.done + '/' + l.total"></button>
                                         </template>
-                                        <button type="button" x-show="isPmo && (c.free || []).length" @click.stop="openDispatch(cur, c.id, '')" class="shrink-0 rounded bg-amber-100 px-1.5 text-[12px] font-semibold text-amber-800 hover:bg-amber-200" :title="(c.free || []).length + ' งานย่อยยังไม่ได้จ่ายให้แผนก'" x-text="'จ่ายงาน ' + (c.free || []).length"></button>
+                                        <button type="button" x-show="isPmo && (c.free || []).length" @click.stop="openDispatch(cur, c.id, '')" class="shrink-0 rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-200" :title="(c.free || []).length + ' งานย่อยยังไม่ได้จ่ายให้แผนก'" x-text="'จ่ายงาน ' + (c.free || []).length"></button>
                                         <span x-show="isPmo" class="flex shrink-0 items-center">
                                             <button type="button" @click.stop="renameCabinet(cur, c)" class="px-1 text-slate-400 hover:text-blue-600" title="แก้ชื่อ / เลข MO" aria-label="แก้ชื่อตู้">✎</button>
                                             <button type="button" @click.stop="deleteCabinet(cur, c)" class="px-1 text-slate-400 hover:text-red-600" title="ลบตู้" aria-label="ลบตู้">🗑</button>
@@ -296,15 +301,15 @@
                                                 <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path stroke-linecap="round" d="M3 10h18M8 3v4m8-4v4"/></svg>
                                             </span>
                                         </template>
-                                        <span x-show="!canEdit" class="relative shrink-0 w-[88px] rounded-lg border border-slate-200 px-2 py-1 text-[13px] text-slate-500 tabular-nums" x-text="c.date ? fmtBE(c.date) : 'dd/mm/yyyy'"></span>
+                                        <span x-show="!canEdit" class="relative shrink-0 w-[88px] rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-500 tabular-nums" x-text="c.date ? fmtBE(c.date) : 'dd/mm/yyyy'"></span>
                                     </div>
-                                    <div class="mt-1 ml-[26px] mr-0.5 h-[5px] overflow-hidden rounded-[3px] bg-slate-100" title="ความคืบหน้า checklist">
-                                        <div class="h-full rounded-[3px] transition-all" :class="cabProgress(c, dept || null).pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'" :style="'width:' + cabProgress(c, dept || null).pct + '%'"></div>
+                                    <div class="mt-1 ml-[26px] mr-0.5 h-[5px] overflow-hidden rounded bg-slate-100" title="ความคืบหน้า checklist">
+                                        <div class="h-full rounded transition-all" :class="cabProgress(c, dept || null).pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'" :style="'width:' + cabProgress(c, dept || null).pct + '%'"></div>
                                     </div>
                                     {{-- expanded: the cabinet's record + every sub task (dates, the person doing it, remark) --}}
                                     <template x-if="cabOpen[c.id]">
-                                        <div class="ml-[26px] mt-2 space-y-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs" @click.stop>
-                                            <p x-show="cabOpen[c.id].loading" class="text-slate-400">กำลังโหลด...</p>
+                                        <div class="card rounded-lg shadow-none ml-[26px] mt-2 space-y-2 p-2.5 text-xs" @click.stop>
+                                            <x-skeleton x-show="cabOpen[c.id].loading" :rows="2" />
                                             <p x-show="cabOpen[c.id].error" class="text-red-500">โหลดไม่สำเร็จ</p>
                                             <template x-if="cabOpen[c.id].cabinet">
                                                 <div class="grid gap-2 sm:grid-cols-3">
@@ -319,11 +324,11 @@
                                             </template>
                                             <div x-show="cabOpen[c.id].subtasks.length" class="overflow-x-auto">
                                                 <table class="w-full min-w-[640px] text-left">
-                                                    <thead class="text-[12px] text-slate-400"><tr><th class="py-1 font-medium">งาน</th><th class="font-medium">แผนก / สถานะ</th><th class="font-medium">เริ่ม</th><th class="font-medium">ส่ง</th><th class="font-medium" title="วันทำงาน ไม่นับเสาร์-อาทิตย์ — ไม่ใส่วันเริ่ม = เริ่มวันนี้">วัน</th><th class="font-medium">ผู้ทำ</th><th class="font-medium">หมายเหตุ</th></tr></thead>
+                                                    <thead class="text-xs text-slate-400"><tr><th class="py-1 font-medium">งาน</th><th class="font-medium">แผนก / สถานะ</th><th class="font-medium">เริ่ม</th><th class="font-medium">ส่ง</th><th class="font-medium" title="วันทำงาน ไม่นับเสาร์-อาทิตย์ — ไม่ใส่วันเริ่ม = เริ่มวันนี้">วัน</th><th class="font-medium">ผู้ทำ</th><th class="font-medium">หมายเหตุ</th></tr></thead>
                                                     <tbody class="divide-y divide-slate-50">
                                                         <template x-for="s in cabOpen[c.id].subtasks" :key="s.id">
                                                             <tr :class="s.state === 'COMPLETED' ? 'text-slate-400' : ''">
-                                                                <td class="py-1 pr-2"><span class="text-slate-400" x-text="s.task + ' › '"></span><span class="font-medium" x-text="s.name"></span> <span class="text-[12px] text-slate-400" x-text="s.checklists ? '☑ ' + s.checklistsDone + '/' + s.checklists : ''"></span></td>
+                                                                <td class="py-1 pr-2"><span class="text-slate-400" x-text="s.task + ' › '"></span><span class="font-medium" x-text="s.name"></span> <span class="text-xs text-slate-400" x-text="s.checklists ? '☑ ' + s.checklistsDone + '/' + s.checklists : ''"></span></td>
                                                                 <td class="whitespace-nowrap pr-2"><span x-text="s.deptId ? deptOf(s.deptId).name : '—'"></span> · <span x-text="stateLabel(s.state)"></span></td>
                                                                 <td class="pr-1"><input type="date" :value="s.startDate || ''" :disabled="!s.editable || s.state === 'COMPLETED'" @change="editSubInfo(cur, s, 'startDate', $event.target.value || null)" class="w-[8.2rem] rounded border-slate-300 py-0.5 text-xs disabled:bg-slate-50"></td>
                                                                 <td class="pr-1"><input type="date" :value="s.dueDate || ''" :disabled="!s.editable || s.state === 'COMPLETED'" @change="editSubInfo(cur, s, 'dueDate', $event.target.value || null)" class="w-[8.2rem] rounded border-slate-300 py-0.5 text-xs disabled:bg-slate-50" :class="!s.dueDate && s.deptId && s.state !== 'COMPLETED' ? 'border-amber-400' : ''"></td>
@@ -338,7 +343,7 @@
                                                     </tbody>
                                                 </table>
                                             </div>
-                                            <a x-show="cabOpen[c.id].cabinet" :href="cabOpen[c.id].cabinet ? cabOpen[c.id].cabinet.url : '#'" class="inline-block text-[12px] text-blue-600 hover:underline">เปิดหน้าตู้ใน PMO →</a>
+                                            <a x-show="cabOpen[c.id].cabinet" :href="cabOpen[c.id].cabinet ? cabOpen[c.id].cabinet.url : '#'" class="inline-block text-xs text-blue-600 hover:underline">เปิดหน้าตู้ใน PMO →</a>
                                         </div>
                                     </template>
                                 </div>
@@ -348,9 +353,9 @@
                     </div>
 
                     <details class="border-t border-slate-200 pt-2.5" x-data="{ o: !!cur.description }" :open="o" @toggle="o = $el.open">
-                        <summary class="flex cursor-pointer list-none items-center gap-1.5 py-0.5 text-[13px] font-semibold text-slate-500 [&::-webkit-details-marker]:hidden">
+                        <summary class="flex cursor-pointer list-none items-center gap-1.5 py-0.5 text-xs font-semibold text-slate-500 [&::-webkit-details-marker]:hidden">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>
-                            <span>รายละเอียด</span><span class="text-[12px]" x-text="o ? '▾' : '▸'"></span>
+                            <span>รายละเอียด</span><span class="text-xs" x-text="o ? '▾' : '▸'"></span>
                         </summary>
                         <div class="mt-2.5">
                             <label class="mb-1 block text-xs font-semibold text-slate-600">รายละเอียด</label>
@@ -362,11 +367,11 @@
                 {{-- ============ right: Activity ============ --}}
                 <aside class="flex min-h-[18rem] md:min-h-0 shrink-0 flex-col border-t md:border-t-0 md:border-l border-slate-200 bg-slate-50"
                        :class="modalSize === 'normal' ? 'md:w-80' : (modalSize === 'wide' ? 'md:w-96' : 'md:w-[28rem]')">
-                    <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-[13px] font-bold">
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-xs font-bold">
                         <div class="flex items-center gap-1" role="tablist">
-                            <button type="button" role="tab" @click="feedTab = 'activity'" :aria-selected="feedTab === 'activity'" class="rounded-full px-2.5 py-1 text-[13px] font-bold" :class="feedTab === 'activity' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'">Activity</button>
-                            <button type="button" role="tab" @click="feedTab = 'remarks'" :aria-selected="feedTab === 'remarks'" class="rounded-full px-2.5 py-1 text-[13px] font-bold" :class="feedTab === 'remarks' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'" x-text="'หมายเหตุ' + (remarkCount(cur) ? ' ' + remarkCount(cur) : '')"></button>
-                            <button type="button" role="tab" x-show="cur.logUrl" @click="openLog()" :aria-selected="feedTab === 'log'" class="rounded-full px-2.5 py-1 text-[13px] font-bold" :class="feedTab === 'log' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'" title="บันทึกการเปลี่ยนแปลงทั้งหมดของโครงการ">การดำเนินการ</button>
+                            <button type="button" role="tab" @click="feedTab = 'activity'" :aria-selected="feedTab === 'activity'" class="rounded-full px-2.5 py-1 text-xs font-bold" :class="feedTab === 'activity' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'">Activity</button>
+                            <button type="button" role="tab" @click="feedTab = 'remarks'" :aria-selected="feedTab === 'remarks'" class="rounded-full px-2.5 py-1 text-xs font-bold" :class="feedTab === 'remarks' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'" x-text="'หมายเหตุ' + (remarkCount(cur) ? ' ' + remarkCount(cur) : '')"></button>
+                            <button type="button" role="tab" x-show="cur.logUrl" @click="openLog()" :aria-selected="feedTab === 'log'" class="rounded-full px-2.5 py-1 text-xs font-bold" :class="feedTab === 'log' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-200'" title="บันทึกการเปลี่ยนแปลงทั้งหมดของโครงการ">การดำเนินการ</button>
                         </div>
                     </div>
                     <div x-show="feedTab === 'activity'" x-ref="feedBox" x-init="$nextTick(() => $el.scrollTop = $el.scrollHeight)" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 py-3">
@@ -377,26 +382,26 @@
                                     <img x-show="c.avatar" :src="c.avatar" alt="" class="h-[26px] w-[26px] shrink-0 rounded-full object-cover">
                                     <span x-show="!c.avatar" class="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" :style="'background-color:' + avatarColor(c.author)" x-text="initial(c.author)"></span>
                                     <div class="min-w-0 flex-1">
-                                        <div class="mb-0.5 flex items-baseline gap-1.5"><span class="text-[13px] font-semibold text-slate-900" x-text="c.author"></span><span class="text-[12px] text-slate-400" x-text="fmtDateTime(c.at)"></span></div>
-                                        <p x-show="c.replyTo && commentById(c.replyTo)" class="mb-1 truncate border-l-2 border-slate-300 pl-2 text-[12px] text-slate-500" x-text="'↩ ' + (commentById(c.replyTo) || {}).author + ': ' + (commentById(c.replyTo) || {}).text"></p>
+                                        <div class="mb-0.5 flex items-baseline gap-1.5"><span class="text-xs font-semibold text-slate-900" x-text="c.author"></span><span class="text-xs text-slate-400" x-text="fmtDateTime(c.at)"></span></div>
+                                        <p x-show="c.replyTo && commentById(c.replyTo)" class="mb-1 truncate border-l-2 border-slate-300 pl-2 text-xs text-slate-500" x-text="'↩ ' + (commentById(c.replyTo) || {}).author + ': ' + (commentById(c.replyTo) || {}).text"></p>
                                         <div class="flex flex-wrap gap-1.5 empty:hidden" x-show="(c.files || []).length">
                                             <template x-for="f in (c.files || [])" :key="f.name + f.url">
-                                                <a :href="f.url || '#'" target="_blank" rel="noopener" @click="openFile(f, $event)" class="inline-flex max-w-full items-center gap-1 overflow-hidden rounded-lg border border-slate-200 bg-white text-[12px] text-slate-600 hover:border-blue-400">
+                                                <a :href="f.url || '#'" target="_blank" rel="noopener" @click="openFile(f, $event)" class="inline-flex max-w-full items-center gap-1 overflow-hidden rounded-lg border border-slate-200 bg-white text-xs text-slate-600 hover:border-blue-400">
                                                     <img x-show="f.image && f.url" :src="f.url" class="h-14 w-14 object-cover" alt="">
                                                     <span class="truncate px-2 py-1" x-text="'📎 ' + f.name + (f.size ? ' · ' + f.size : '')"></span>
                                                 </a>
                                             </template>
                                         </div>
-                                        <p class="whitespace-pre-wrap break-words text-[13px] leading-normal text-slate-900"><template x-for="(part, i) in commentParts(c.text)" :key="i"><span :class="part.m ? 'rounded bg-indigo-50 px-[3px] font-semibold text-blue-700' : ''" x-text="part.t"></span></template></p>
+                                        <p class="whitespace-pre-wrap break-words text-xs leading-normal text-slate-900"><template x-for="(part, i) in commentParts(c.text)" :key="i"><span :class="part.m ? 'rounded bg-indigo-50 px-[3px] font-semibold text-blue-700' : ''" x-text="part.t"></span></template></p>
                                         {{-- an alert to a department / a tag: who it reached and who has acknowledged (NotificationService::ackNote) --}}
-                                        <div x-show="c.alert || c.receipt" class="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[12.5px] text-amber-800">
+                                        <div x-show="c.alert || c.receipt" class="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
                                             <span class="font-semibold" x-text="c.alert ? '🔔 แจ้งเตือนถึง ' + deptOf(c.alert.deptId).name : '🏷 แท็ก'"></span>
                                             <span x-show="c.receipt" :class="c.receipt && !c.receipt.pending.length ? 'font-semibold text-emerald-700' : ''"
                                                   x-text="c.receipt ? ' · รับทราบแล้ว ' + c.receipt.acked + '/' + c.receipt.total + ' คน' + (c.receipt.pending.length ? ' · ยังไม่รับทราบ: ' + c.receipt.pending.join(', ') : ' ✓ ครบ') : ''"></span>
                                             <span x-show="!c.receipt" x-text="c.alert && c.alert.acks.length ? ' · รับทราบแล้ว: ' + c.alert.acks.map((a) => a.name).join(', ') : ' · ยังไม่มีใครรับทราบ'"></span>
-                                            <button type="button" x-show="!readOnly && ((c.alert && c.alert.forMe && !c.alert.acked) || (c.receipt && c.receipt.askMe))" @click="ackAlert(c)" class="ml-1 rounded bg-amber-500 px-2 py-0.5 font-semibold text-white hover:bg-amber-600">รับทราบ</button>
+                                            <button type="button" x-show="!readOnly && ((c.alert && c.alert.forMe && !c.alert.acked) || (c.receipt && c.receipt.askMe))" @click="ackAlert(c)" class="btn btn-warning btn-xs ml-1">รับทราบ</button>
                                         </div>
-                                        <div class="mt-0.5 flex gap-3 text-[12px] text-slate-400">
+                                        <div class="mt-0.5 flex gap-3 text-xs text-slate-400">
                                             <button type="button" x-show="!readOnly" @click="startReply(c)" class="hover:text-blue-600">ตอบกลับ</button>
                                             <button type="button" x-show="c.mine" @click="editComment(c)" class="hover:text-blue-600">แก้ไข</button>
                                             <button type="button" x-show="c.mine || isPmo" @click="deleteComment(c)" class="hover:text-red-600">ลบ</button>
@@ -416,10 +421,10 @@
 <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-3.5 py-3">
 <p x-show="!remarkGroups(cur).length" class="py-6 text-center text-xs text-slate-400" x-text="remarkCount(cur) ? 'ไม่มีหมายเหตุตามที่เลือก' : 'ยังไม่มีหมายเหตุในโครงการนี้'"></p>
 <template x-for="g in remarkGroups(cur)" :key="g.cabId"><div class="flex flex-col gap-1.5">
-<p class="truncate text-[12px] font-bold text-slate-600" x-text="g.label"></p>
-<template x-for="r in g.rows" :key="r.key"><div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[12px] text-slate-500">
+<p class="truncate text-xs font-bold text-slate-600" x-text="g.label"></p>
+<template x-for="r in g.rows" :key="r.key"><div class="card rounded-lg shadow-none px-2.5 py-2 text-xs text-slate-500">
 <p class="flex min-w-0 items-center gap-1.5"><span class="shrink-0 rounded bg-slate-100 px-1.5 font-semibold text-slate-700" x-text="r.level"></span><span x-show="r.deptId" class="h-2 w-2 shrink-0 rounded-full" :style="'background-color:' + deptOf(r.deptId).color" :title="deptOf(r.deptId).name"></span><span class="truncate" x-text="r.path" :title="r.path"></span></p>
-<p class="my-1 whitespace-pre-line break-words text-[13px] text-slate-900" x-text="r.text"></p>
+<p class="my-1 whitespace-pre-line break-words text-xs text-slate-900" x-text="r.text"></p>
 <p class="flex gap-2"><span class="min-w-0 flex-1 truncate text-slate-400" x-text="r.by"></span><button type="button" @click.stop="goRemark(cur, r, $event)" class="font-semibold text-blue-600 hover:underline" x-text="r.level === 'ตู้' ? 'ดูข้อมูลตู้ ›' : 'ไปที่รายการ ›'"></button></p>
 </div></template>
 </div></template>
@@ -427,13 +432,13 @@
                     </div>
                     {{-- Change log = the project page's Activity Log tree (Cabinet > Task > Sub Task > Checklist > activity), read-only, PMO roles only --}}
                     <div x-show="feedTab === 'log'" x-cloak class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                        <div class="flex items-center gap-2 border-b border-slate-200 px-3.5 py-1.5 text-[12px] text-slate-400">
+                        <div class="flex items-center gap-2 border-b border-slate-200 px-3.5 py-1.5 text-xs text-slate-400">
                             <span class="flex-1" x-text="logTree.total ? logTree.total + ' กิจกรรม · ล่าสุดก่อน' : ''"></span>
                             <button type="button" @click="logSetAll(true)" class="text-blue-600 hover:underline">ขยายทั้งหมด</button><span>|</span>
                             <button type="button" @click="logSetAll(false)" class="text-blue-600 hover:underline">ยุบทั้งหมด</button>
                         </div>
                         <div class="min-h-0 flex-1 overflow-y-auto bg-white" style="--ind: 16px">
-                            <p x-show="logTree.loading" class="px-4 py-6 text-center text-xs text-slate-400">กำลังโหลด...</p>
+                            <x-skeleton x-show="logTree.loading" class="px-4 py-6" :rows="4" />
                             <p x-show="logTree.error" x-text="logTree.error" class="px-4 py-6 text-center text-xs text-red-500"></p>
                             <p x-show="!logTree.loading && !logTree.error && logTree.nodes.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">ยังไม่มีประวัติการเปลี่ยนแปลง</p>
                             <template x-for="r in logRows()" :key="r.id">
@@ -442,9 +447,9 @@
                                     <template x-if="r.node">
                                         <button type="button" @click="logToggle(r.node.key)" class="relative flex min-h-[34px] w-full items-center gap-1.5 pr-3 text-left hover:bg-slate-50" :class="r.node.type === 'cabinet' ? 'bg-slate-50/60' : ''" :style="'padding-left: calc(var(--ind) * ' + r.depth + ' + 14px)'">
                                             <svg class="h-3 w-3 shrink-0 text-slate-400 transition-transform" :class="logTree.open[r.node.key] ? 'rotate-90' : ''" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4l6 6-6 6V4z"/></svg>
-                                            <span class="shrink-0 text-[12px] text-slate-400" x-text="r.node.word || logWords[r.node.type] || ''"></span>
-                                            <span class="min-w-0 flex-1 truncate text-[13px]" :class="r.node.type === 'cabinet' ? 'font-semibold text-slate-800' : 'text-slate-700'" x-text="r.node.label"></span>
-                                            <span class="shrink-0 rounded-full bg-slate-100 px-1.5 text-[12px] font-medium tabular-nums text-slate-600" x-text="r.node.count"></span>
+                                            <span class="shrink-0 text-xs text-slate-400" x-text="r.node.word || logWords[r.node.type] || ''"></span>
+                                            <span class="min-w-0 flex-1 truncate text-xs" :class="r.node.type === 'cabinet' ? 'font-semibold text-slate-800' : 'text-slate-700'" x-text="r.node.label"></span>
+                                            <span class="badge shrink-0 bg-slate-100 tabular-nums text-slate-600" x-text="r.node.count"></span>
                                         </button>
                                     </template>
                                     <template x-if="r.act">
@@ -453,11 +458,11 @@
                                                 <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="logDot(r.act.icon)"></span>
                                                 <span class="min-w-0 flex-1 text-slate-800" x-text="r.act.title"></span>
                                             </div>
-                                            <div class="ml-3 mt-0.5 text-[12px] text-slate-400"><span x-text="r.act.actor"></span> · <span x-text="r.act.at"></span></div>
+                                            <div class="ml-3 mt-0.5 text-xs text-slate-400"><span x-text="r.act.actor"></span> · <span x-text="r.act.at"></span></div>
                                             <template x-for="c in r.act.changes" :key="c.label">
-                                                <p class="ml-3 break-words text-[12px] text-slate-500"><span class="text-slate-400" x-text="c.label + ': '"></span><span x-text="c.old"></span> <span class="text-slate-400">→</span> <span class="font-medium text-slate-800" x-text="c.new"></span></p>
+                                                <p class="ml-3 break-words text-xs text-slate-500"><span class="text-slate-400" x-text="c.label + ': '"></span><span x-text="c.old"></span> <span class="text-slate-400">→</span> <span class="font-medium text-slate-800" x-text="c.new"></span></p>
                                             </template>
-                                            <p x-show="r.act.detail" class="ml-3 break-words text-[12px] text-slate-500" x-text="r.act.detail"></p>
+                                            <p x-show="r.act.detail" class="ml-3 break-words text-xs text-slate-500" x-text="r.act.detail"></p>
                                         </div>
                                     </template>
                                 </div>
@@ -467,27 +472,27 @@
                     <div x-show="feedTab === 'activity' && perms.comments && !readOnly" class="border-t border-slate-200 bg-white px-3 py-2.5">
                         <div class="relative">
                             {{-- @ picker: type "@" and a name; ↑↓ + Enter/Tab picks, Esc closes. The tagged people get a notice (bell + popup). --}}
-                            <div x-show="mentionOpen && mentionList().length" x-cloak class="absolute bottom-full left-0 z-10 mb-1 max-h-48 w-full overflow-y-auto rounded-[10px] border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="แท็กคน">
+                            <div x-show="mentionOpen && mentionList().length" x-cloak class="absolute bottom-full left-0 z-10 mb-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="แท็กคน">
                                 <template x-for="(p, i) in mentionList()" :key="p.id">
                                     <button type="button" @mousedown.prevent="pickMention(p)" @mouseenter="mentionIdx = i" role="option" :aria-selected="i === mentionIdx"
-                                            class="flex w-full items-center gap-2 rounded-[7px] px-2 py-1.5 text-left text-[13px]" :class="i === mentionIdx ? 'bg-indigo-50' : ''">
-                                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white" :style="'background-color:' + avatarColor(p.name)" x-text="initial(p.name)"></span>
-                                        <span class="min-w-0 flex-1 truncate font-semibold" x-text="p.name"></span><span class="shrink-0 text-[12px] text-slate-400" x-text="p.dept || ''"></span>
+                                            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs" :class="i === mentionIdx ? 'bg-indigo-50' : ''">
+                                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" :style="'background-color:' + avatarColor(p.name)" x-text="initial(p.name)"></span>
+                                        <span class="min-w-0 flex-1 truncate font-semibold" x-text="p.name"></span><span class="shrink-0 text-xs text-slate-400" x-text="p.dept || ''"></span>
                                     </button>
                                 </template>
                             </div>
                             <textarea x-ref="commentBox" x-model="comment" rows="2" maxlength="2000" placeholder="เขียนอัพเดต / ความคิดเห็น...  (@ แท็กคน · Enter ส่ง)"
                                       @input="onCommentInput($event)" @click="onCommentInput($event)" @keydown="onCommentKey($event)" @blur="setTimeout(() => mentionOpen = false, 150)"
-                                      class="min-h-[40px] w-full resize-none rounded-lg border-slate-300 px-2.5 py-2 text-[13px]"></textarea>
+                                      class="min-h-[40px] w-full resize-none rounded-lg border-slate-300 px-2.5 py-2 text-xs"></textarea>
                         </div>
-                        <div x-show="replyTo" class="mt-2 flex items-center gap-2 rounded-lg bg-slate-100 px-2 py-1 text-[12px] text-slate-600">
+                        <div x-show="replyTo" class="mt-2 flex items-center gap-2 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600">
                             <span class="min-w-0 flex-1 truncate" x-text="replyTo ? '↩ ตอบกลับ ' + replyTo.author + ': ' + replyTo.text : ''"></span>
                             <button type="button" @click="replyTo = null" class="text-slate-400 hover:text-red-600" aria-label="ยกเลิกการตอบกลับ">×</button>
                         </div>
                         {{-- photos / files picked for the next comment (up to 5; same types and size limit as the project page) --}}
                         <div x-show="files.length" class="mt-2 flex flex-wrap gap-1.5">
                             <template x-for="(f, i) in files" :key="i">
-                                <span class="inline-flex max-w-[12rem] items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[12px] text-slate-600">
+                                <span class="inline-flex max-w-[12rem] items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                                     <span class="truncate" x-text="'📎 ' + f.name"></span>
                                     <button type="button" @click="files.splice(i, 1)" class="text-slate-400 hover:text-red-600" aria-label="เอาไฟล์ออก">×</button>
                                 </span>
@@ -501,7 +506,7 @@
                                 <template x-for="d in departments" :key="d.id"><option :value="d.id" x-text="'แจ้งเตือน → ' + d.name"></option></template>
                             </select>
                             <div class="flex-1"></div>
-                            <button type="button" @click="postComment()" :disabled="posting || (!comment.trim() && !files.length)" class="h-8 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">ส่ง</button>
+                            <button type="button" @click="postComment()" :disabled="posting || (!comment.trim() && !files.length)" class="btn btn-primary btn-sm h-8">ส่ง</button>
                         </div>
                     </div>
                 </aside>
@@ -511,7 +516,7 @@
                 <button type="button" x-show="isPmo" @click="deleteProject()" class="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">ลบโครงการ</button>
                 <div class="flex-1"></div>
                 <span class="text-xs text-slate-400" x-text="saving ? 'กำลังบันทึก...' : (savedAt ? '✓ บันทึกอัตโนมัติ ' + savedAt : '✓ บันทึกอัตโนมัติ')"></span>
-                <button type="button" @click="closeModal()" class="rounded-lg border border-slate-300 px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">ปิด</button>
+                <button type="button" @click="closeModal()" class="btn btn-secondary btn-sm text-slate-700">ปิด</button>
             </div>
         </div>
 
@@ -519,11 +524,11 @@
         <template x-if="stageDept && stageOf(cur, stageDept)">
             <div class="fixed z-50 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl space-y-2.5" :style="'top:' + stagePos.top + 'px;left:' + stagePos.left + 'px'" @click.stop>
                 <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><span class="w-2.5 h-2.5 rounded-full" :style="'background-color:' + deptOf(stageDept).color"></span><span x-text="deptOf(stageDept).name"></span>
-                    <span x-show="stageOf(cur, stageDept).done" class="rounded-full bg-emerald-100 px-2 text-[12px] font-semibold text-emerald-700">เสร็จแล้ว</span></p>
+                    <span x-show="stageOf(cur, stageDept).done" class="badge bg-emerald-100 text-emerald-700">เสร็จแล้ว</span></p>
                 <div class="flex items-center gap-2 text-xs">
                     <span class="w-16 shrink-0 font-semibold text-slate-600">สถานะงาน</span>
-                    <span class="rounded-full px-2 py-0.5 text-[12px] font-semibold text-white" :style="'background-color:' + stageStatus(stageOf(cur, stageDept)).color" x-text="stageStatus(stageOf(cur, stageDept)).name"></span>
-                    <span x-show="!stageOf(cur, stageDept).manualStatus" class="text-[12px] text-slate-400">อัตโนมัติ</span>
+                    <span class="badge text-white" :style="'background-color:' + stageStatus(stageOf(cur, stageDept)).color" x-text="stageStatus(stageOf(cur, stageDept)).name"></span>
+                    <span x-show="!stageOf(cur, stageDept).manualStatus" class="text-xs text-slate-400">อัตโนมัติ</span>
                 </div>
                 <select x-show="canEdit" class="h-8 w-full rounded-lg border-slate-300 py-0 text-xs" @change="setStageStatus(cur, stageDept, $event.target.value)" title="ตั้งสถานะงานของแผนกนี้เอง (Admin / PM) หรือให้ระบบคิดจากงานของแผนก">
                     <option value="" :selected="!stageOf(cur, stageDept).manualStatus">อัตโนมัติ (จากงานของแผนก)</option>
@@ -562,13 +567,13 @@
                     <div class="space-y-2">
                         <p class="text-xs text-slate-600">งานของแผนก: รอรับ <b x-text="p.waiting"></b> · รับแล้ว <b x-text="p.accepted"></b> · กำลังทำ <b x-text="p.working"></b> · เสร็จ <b x-text="p.done"></b></p>
                         <div class="flex flex-wrap gap-2" x-show="p.canAccept || p.canStart || p.canComplete">
-                            <button type="button" x-show="p.canAccept" @click="step(cur, stageDept, 'accept')" class="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700" x-text="p.waiting > 1 ? 'รับทั้งหมด ' + p.waiting + ' งาน' : 'รับงาน'">รับงาน</button>
+                            <button type="button" x-show="p.canAccept" @click="step(cur, stageDept, 'accept')" class="btn btn-primary btn-sm" x-text="p.waiting > 1 ? 'รับทั้งหมด ' + p.waiting + ' งาน' : 'รับงาน'">รับงาน</button>
                             <button type="button" x-show="p.canAccept && p.waiting > 1" @click="openPick(cur, stageDept)" class="rounded-lg border border-blue-200 bg-[#EAF4FF] px-3 py-1 text-xs font-semibold text-[#0F4C81] hover:bg-blue-100">เลือกรับ…</button>
-                            <button type="button" x-show="p.canAccept" @click="step(cur, stageDept, 'reject')" class="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">ไม่รับงาน</button>
-                            <button type="button" x-show="p.canStart" @click="step(cur, stageDept, 'start')" class="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700">เริ่มงาน</button>
-                            <button type="button" x-show="p.canComplete" @click="step(cur, stageDept, 'complete')" class="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700">เสร็จงาน</button>
+                            <button type="button" x-show="p.canAccept" @click="step(cur, stageDept, 'reject')" class="btn btn-danger-outline btn-sm">ไม่รับงาน</button>
+                            <button type="button" x-show="p.canStart" @click="step(cur, stageDept, 'start')" class="btn btn-primary btn-sm">เริ่มงาน</button>
+                            <button type="button" x-show="p.canComplete" @click="step(cur, stageDept, 'complete')" class="btn btn-success btn-sm">เสร็จงาน</button>
                         </div>
-                        <p x-show="!(p.canAccept || p.canStart || p.canComplete)" class="text-[12px] text-slate-400">รับ / เริ่ม / ปิดงาน ทำได้เฉพาะสมาชิกของแผนกนี้</p>
+                        <p x-show="!(p.canAccept || p.canStart || p.canComplete)" class="text-xs text-slate-400">รับ / เริ่ม / ปิดงาน ทำได้เฉพาะสมาชิกของแผนกนี้</p>
                     </div>
                 </template>
                 <button type="button" x-show="isPmo && stageOf(cur, stageDept).pmo.accepted + stageOf(cur, stageDept).pmo.working + stageOf(cur, stageDept).pmo.done === 0" @click="removeStage(cur, stageDept)" class="text-xs font-medium text-red-600 hover:underline">เอาแผนกนี้ออกจากโครงการ</button>

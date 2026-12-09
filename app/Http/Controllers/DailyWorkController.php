@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Services\DailyWork;
 use App\Services\DepartmentDashboard;
 use App\Services\ProjectTree;
+use App\Support\StampedCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -89,7 +90,13 @@ class DailyWorkController extends Controller
             [$firstDay, $lastDay] = [today()->startOfMonth(), today()];
         }
 
-        return $dailyWork->build(DepartmentDashboard::scopeFor($request->user()), $firstDay, $lastDay, by: $by, onlyProject: $onlyProject);
+        $scope = DepartmentDashboard::scopeFor($request->user());
+        // the same numbers again while nothing they come from changed (StampedCache): the page's poll every 15 s then builds nothing
+        $data = StampedCache::remember('dailywork', $request->user(), [$scope, $firstDay->toDateString(), $lastDay->toDateString(), $by, $onlyProject],
+            fn () => $dailyWork->build($scope, $firstDay, $lastDay, by: $by, onlyProject: $onlyProject));
+        $data['updatedAt'] = now()->format('H:i:s');   // when it was looked at, kept or not
+
+        return $data;
     }
 
     /**

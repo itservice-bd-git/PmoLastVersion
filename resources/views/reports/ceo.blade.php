@@ -86,7 +86,7 @@
         }
     </style>
 </head>
-<body class="font-sans text-[13px] leading-relaxed text-slate-800 antialiased">
+<body class="font-sans text-xs leading-relaxed text-slate-800 antialiased">
 
     {{-- the toolbar (not printed): แยกเป็น, then "ตัวเลือกรายงาน" (SO / departments / period / which parts) in one GET form --}}
     <form method="GET" action="{{ route('reports.ceo') }}" class="no-print sticky top-0 z-10 mb-4 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -109,13 +109,13 @@
                     </summary>
                     {{-- left: SO and their cabinets in one list (tick an SO = the whole project, or open it and tick some
                          cabinets; both add up); right: departments, the period, the parts to print. Small type: it is a tool. --}}
-                    <div class="absolute right-0 top-full mt-1.5 w-[min(52rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-3.5 text-[13px] shadow-2xl">
+                    <div class="absolute right-0 top-full mt-1.5 w-[min(52rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-2xl">
                         <div class="grid gap-3.5 sm:grid-cols-[1.15fr_1fr]">
                             <fieldset class="flex min-w-0 flex-col">
-                                <legend class="mb-1 text-[13px] font-bold text-ae-navy">โครงการ / ตู้ <span class="font-normal text-slate-500">· ติ๊ก SO = ทั้งโครงการ · กด ▸ เพื่อเลือกบางตู้ · ไม่ติ๊ก = ทั้งหมด</span></legend>
+                                <legend class="mb-1 text-xs font-bold text-ae-navy">โครงการ / ตู้ <span class="font-normal text-slate-500">· ติ๊ก SO = ทั้งโครงการ · กด ▸ เพื่อเลือกบางตู้ · ไม่ติ๊ก = ทั้งหมด</span></legend>
                                 <div data-cab-picker class="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200">
                                     <input type="search" data-cab-search placeholder="ค้นหา SO / MO / ชื่อตู้ / ลูกค้า" aria-label="ค้นหาโครงการหรือตู้"
-                                           class="w-full rounded-t-lg border-0 border-b border-slate-200 px-2.5 py-1.5 text-[13px] focus:ring-0">
+                                           class="w-full rounded-t-lg border-0 border-b border-slate-200 px-2.5 py-1.5 text-xs focus:ring-0">
                                     <div class="h-[22rem] overflow-y-auto p-1">
                                         @forelse ($cabinetOptions as $g)
                                             @php
@@ -148,7 +148,7 @@
 
                             <div class="flex min-w-0 flex-col gap-3">
                                 <fieldset class="min-w-0">
-                                    <legend class="mb-1 text-[13px] font-bold text-ae-navy">แผนก <span class="font-normal text-slate-500">· ไม่ติ๊ก = ทุกแผนก</span></legend>
+                                    <legend class="mb-1 text-xs font-bold text-ae-navy">แผนก <span class="font-normal text-slate-500">· ไม่ติ๊ก = ทุกแผนก</span></legend>
                                     <div class="grid max-h-36 grid-cols-2 gap-x-1 overflow-y-auto rounded-lg border border-slate-200 p-1">
                                         @foreach ($departmentOptions as $d)
                                             <label class="flex cursor-pointer items-start gap-1.5 rounded px-1.5 py-0.5 leading-snug hover:bg-slate-50">
@@ -158,7 +158,7 @@
                                     </div>
                                 </fieldset>
                                 <fieldset class="min-w-0">
-                                    <legend class="mb-1 text-[13px] font-bold text-ae-navy">ช่วงกำหนดส่งของตู้</legend>
+                                    <legend class="mb-1 text-xs font-bold text-ae-navy">ช่วงกำหนดส่งของตู้</legend>
                                     <div class="flex flex-wrap gap-1">
                                         @foreach ($periodLabels as $id => $label)
                                             <label class="cursor-pointer rounded-full border border-slate-300 px-2.5 py-0.5 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
@@ -167,14 +167,14 @@
                                         @endforeach
                                     </div>
                                     <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-slate-600">
-                                        <input type="date" name="from" value="{{ $filter->period === 'custom' ? $filter->from?->format('Y-m-d') : '' }}" class="rounded-md border-slate-300 px-2 py-0.5 text-[13px]" aria-label="ตั้งแต่วันที่">
+                                        <input type="date" name="from" value="{{ $filter->period === 'custom' ? $filter->from?->format('Y-m-d') : '' }}" class="rounded-md border-slate-300 px-2 py-0.5 text-xs" aria-label="ตั้งแต่วันที่">
                                         ถึง
-                                        <input type="date" name="to" value="{{ $filter->period === 'custom' ? $filter->to?->format('Y-m-d') : '' }}" class="rounded-md border-slate-300 px-2 py-0.5 text-[13px]" aria-label="ถึงวันที่">
+                                        <input type="date" name="to" value="{{ $filter->period === 'custom' ? $filter->to?->format('Y-m-d') : '' }}" class="rounded-md border-slate-300 px-2 py-0.5 text-xs" aria-label="ถึงวันที่">
                                     </div>
                                     <p class="mt-0.5 text-xs text-slate-500">ใส่วันที่แล้วเลือก "กำหนดเอง"</p>
                                 </fieldset>
                                 <fieldset class="min-w-0">
-                                    <legend class="mb-1 text-[13px] font-bold text-ae-navy">หัวข้อที่จะพิมพ์</legend>
+                                    <legend class="mb-1 text-xs font-bold text-ae-navy">หัวข้อที่จะพิมพ์</legend>
                                     <div class="grid grid-cols-2 gap-x-1">
                                         @foreach ($allSections as $id => $label)
                                             <label class="flex cursor-pointer items-start gap-1.5 rounded px-1 py-0.5 leading-snug hover:bg-slate-50">
@@ -222,7 +222,7 @@
                 <section class="avoid">
                     <h2 class="mb-1.5 text-[14px] font-bold text-ae-navy">{{ ++$section }}. บทสรุปผู้บริหาร</h2>
                     <div class="grid grid-cols-[1.45fr_1fr] gap-3">
-                        <ul class="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] leading-snug text-slate-800">
+                        <ul class="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-snug text-slate-800">
                             @foreach ($summary['lines'] as $line)
                                 <li class="flex gap-2"><span class="mt-[5px] h-2 w-2 shrink-0 rounded-full {{ $lineTone[$line['tone']] }}"></span><span>{{ $line['text'] }}</span></li>
                             @endforeach
@@ -268,7 +268,7 @@
                         @foreach ($cards as [$label, $num, $unit, $sub, $color, $accent])
                             <div class="rounded-md border border-t-[3px] border-slate-200 {{ $accent }} px-2.5 py-2">
                                 <div class="text-[12px] text-slate-500">{{ $label }}</div>
-                                <div class="text-[22px] font-bold leading-tight tabular-nums {{ $color }}">{{ $num }} <span class="text-[13px] font-medium text-slate-500">{{ $unit }}</span></div>
+                                <div class="text-2xl font-bold leading-tight tabular-nums {{ $color }}">{{ $num }} <span class="text-xs font-medium text-slate-500">{{ $unit }}</span></div>
                                 <div class="text-[12px] text-slate-500">{{ $sub }}</div>
                             </div>
                         @endforeach
@@ -290,7 +290,7 @@
                         @foreach ($prod as [$label, $num, $unitLabel, $sub, $color, $accent])
                             <div class="rounded-md border border-t-[3px] border-slate-200 {{ $accent }} px-2.5 py-2">
                                 <div class="text-[12px] text-slate-500">{{ $label }}</div>
-                                <div class="text-[22px] font-bold leading-tight tabular-nums {{ $num === 0 ? 'text-slate-400' : $color }}">{{ $num }} <span class="text-[13px] font-medium text-slate-500">{{ $unitLabel }}</span></div>
+                                <div class="text-2xl font-bold leading-tight tabular-nums {{ $num === 0 ? 'text-slate-400' : $color }}">{{ $num }} <span class="text-xs font-medium text-slate-500">{{ $unitLabel }}</span></div>
                                 <div class="text-[12px] text-slate-500">{{ $sub }}</div>
                             </div>
                         @endforeach

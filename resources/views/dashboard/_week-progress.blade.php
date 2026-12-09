@@ -6,7 +6,7 @@
     $t = $w['totals'];
     $rows = collect($w['rows']);
     // the board card's colour, so a project reads the same here as on สัปดาห์นี้
-    $tagColor = ['red' => '#D93A31', 'orange' => '#C2410C', 'gray' => '#64748B', 'green' => '#1F9D74', 'shipped' => '#BE185D', 'fat' => '#1479D7', 'pending' => '#475569'];
+    $tagColor = ['red' => '#D93A31', 'orange' => '#B45309', 'gray' => '#64748B', 'green' => '#1F9D74', 'shipped' => '#BE185D', 'there' => '#047857', 'fat' => '#1479D7', 'pending' => '#475569'];
     $weekLink = fn (int $o) => route('dashboard', ['view' => 'exec', 'week' => $o]);
     $title = $w['offset'] === 0 ? 'ความคืบหน้าสัปดาห์นี้' : ($w['offset'] === -1 ? 'ความคืบหน้าสัปดาห์ที่แล้ว' : 'ความคืบหน้าย้อนหลัง '.abs($w['offset']).' สัปดาห์');
     $stats = [
@@ -40,7 +40,7 @@
             <span class="px-2 text-sm font-semibold tabular-nums text-slate-800">{{ $w['label'] }}</span>
             @if ($w['offset'] < 0)
                 <a href="{{ $weekLink($w['offset'] + 1) }}" @click.prevent="go($el.href)" class="inline-flex min-h-10 min-w-10 items-center justify-center text-slate-700 hover:bg-slate-100" aria-label="สัปดาห์ถัดไป">›</a>
-                <a href="{{ $weekLink(0) }}" @click.prevent="go($el.href)" class="inline-flex min-h-10 items-center rounded-r-lg px-3 text-sm font-semibold text-[#1479D7] hover:bg-slate-100">สัปดาห์นี้</a>
+                <a href="{{ $weekLink(0) }}" @click.prevent="go($el.href)" class="btn btn-ghost text-[#1479D7]">สัปดาห์นี้</a>
             @else
                 <span class="inline-flex min-h-10 min-w-10 items-center justify-center text-slate-300" aria-hidden="true">›</span>
             @endif
@@ -50,7 +50,7 @@
     {{-- the week in one sentence, then the four numbers behind it --}}
     @if ($w['sentence'])
         <div class="mb-4 rounded-lg border-l-4 {{ $t['moved'] ? 'border-[#1F9D74] bg-emerald-50' : 'border-[#C2410C] bg-[#FFF1E6]' }} px-4 py-3">
-            <p class="text-[17px] font-semibold text-[#1C1D21]">{{ $w['sentence'] }}</p>
+            <p class="text-lg font-semibold text-[#1C1D21]">{{ $w['sentence'] }}</p>
             @if ($t['ticks'])
                 <p class="mt-0.5 text-sm text-slate-700">บันทึกงานเสร็จใน Checklist {{ number_format($t['ticks']) }} รายการ · งานย่อยเสร็จ {{ number_format($t['subtasks']) }} งาน</p>
             @endif
@@ -68,7 +68,7 @@
     </dl>
 
     @if ($rows->isEmpty())
-        <p class="rounded-lg bg-slate-50 px-4 py-6 text-center text-[15px] text-slate-600">ไม่มีโครงการบนบอร์ดสัปดาห์นี้</p>
+        <p class="rounded-lg bg-slate-50 px-4 py-6 text-center text-base text-slate-600">ไม่มีโครงการบนบอร์ดสัปดาห์นี้</p>
     @else
         <p class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
             <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm bg-slate-400"></span>ผลิตแล้วก่อนสัปดาห์นี้</span>
@@ -91,7 +91,7 @@
                         </span>
                         <span class="text-right sm:hidden">@include('dashboard._week-progress-part', ['part' => 'added', 'r' => $r])</span>
                         <span class="col-span-2 min-w-0 sm:col-span-1">
-                            <span class="block text-[15px] font-medium text-slate-800">{{ $r['name'] }}</span>
+                            <span class="block text-base font-medium text-slate-800">{{ $r['name'] }}</span>
                             <span class="block text-sm text-slate-600">{{ collect([$r['jobType'], $r['pm'] ? 'PM '.$r['pm'] : null, $r['when']])->filter()->implode(' · ') }}</span>
                         </span>
                         <span class="col-span-2 sm:col-span-1">@include('dashboard._week-progress-part', ['part' => 'bar', 'r' => $r])</span>
@@ -109,7 +109,7 @@
                             @foreach ($r['cabinetList'] as $c)
                                 <li class="min-w-0 rounded-lg bg-slate-50 px-3 py-2.5">
                                     <span class="flex items-baseline justify-between gap-2">
-                                        <span class="min-w-0 truncate text-[15px] font-semibold text-slate-800">{{ $c['mo'] }} <span class="font-normal text-slate-600">{{ $c['name'] }}</span></span>
+                                        <span class="min-w-0 truncate text-base font-semibold text-slate-800">{{ $c['mo'] }} <span class="font-normal text-slate-600">{{ $c['name'] }}</span></span>
                                         <span class="shrink-0 text-sm tabular-nums text-slate-700">{{ $c['start'] }}% → <strong class="text-slate-900">{{ $c['now'] }}%</strong>
                                             @if ($c['now'] > $c['start'])<span class="font-semibold text-[#17805E]">+{{ $c['now'] - $c['start'] }}%</span>@endif</span>
                                     </span>

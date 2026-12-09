@@ -7,16 +7,16 @@
                 <span class="w-3 shrink-0 text-xs text-slate-400" x-text="open ? '▾' : '▸'"></span>
                 <span class="truncate font-semibold text-slate-800" data-task-name="{{ $taskTemplate->id }}">{{ $taskTemplate->name }}</span>
             </button>
-            <span class="shrink-0 rounded-full bg-white px-2 py-0.5 text-[12px] text-slate-500 ring-1 ring-slate-200">{{ $taskTemplate->subtaskTemplates->count() }} Sub Task</span>
+            <span class="badge shrink-0 bg-white text-slate-500 ring-1 ring-slate-200">{{ $taskTemplate->subtaskTemplates->count() }} Sub Task</span>
         </div>
         <div class="flex items-center gap-1 shrink-0 text-xs">
             @edittemplates
-            <button type="button" @click="editTask = !editTask" class="rounded-md px-2 py-1 font-medium text-slate-600 hover:bg-white">แก้ไข</button>
-            <button type="button" @click="addSubtask = !addSubtask; open = true" class="rounded-md px-2 py-1 font-medium text-blue-600 hover:bg-white">+ Sub Task</button>
-            <form method="POST" action="{{ route('task-templates.duplicate', $taskTemplate) }}">@csrf<button class="rounded-md px-2 py-1 font-medium text-slate-500 hover:bg-white hover:text-blue-600" title="ทำสำเนา Task นี้ พร้อม Sub Task และ Checklist">ทำสำเนา</button></form>
+            <button type="button" @click="editTask = !editTask" class="btn btn-ghost btn-xs text-slate-600">แก้ไข</button>
+            <button type="button" @click="addSubtask = !addSubtask; open = true" class="btn btn-ghost btn-xs text-blue-600">+ Sub Task</button>
+            <form method="POST" action="{{ route('task-templates.duplicate', $taskTemplate) }}">@csrf<button class="btn btn-ghost btn-xs text-slate-500 hover:text-blue-600" title="ทำสำเนา Task นี้ พร้อม Sub Task และ Checklist">ทำสำเนา</button></form>
             <form class="task-template-delete-form" method="POST" action="{{ route('task-templates.destroy', $taskTemplate) }}" data-confirm="ลบ Task นี้พร้อม Sub Task/Checklist ทั้งหมด?">
                 @csrf @method('DELETE')
-                <button class="rounded-md px-2 py-1 font-medium text-red-600 hover:bg-red-50">ลบ</button>
+                <button class="btn btn-ghost btn-xs text-red-600 hover:bg-red-50">ลบ</button>
             </form>
             @endedittemplates
         </div>
@@ -34,7 +34,7 @@
                 <x-input-label value="คำอธิบาย" class="text-xs" />
                 <textarea name="description" rows="2" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">{{ $taskTemplate->description }}</textarea>
             </div>
-            <button class="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">บันทึก</button>
+            <button class="btn btn-primary btn-sm">บันทึก</button>
         </form>
     </div>
 
@@ -55,7 +55,7 @@
                         @endforeach
                     </select>
                 </div>
-                <button class="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">เพิ่ม</button>
+                <button class="btn btn-primary btn-sm">เพิ่ม</button>
             </div>
         </form>
     </div>

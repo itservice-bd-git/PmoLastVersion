@@ -13,7 +13,7 @@
     [$classes, $label] = $map[$status] ?? ['bg-slate-100 text-slate-600', ucfirst(str_replace('_', ' ', $status ?? '-'))];
 @endphp
 
-<span {{ $attributes->merge(['class' => "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap $classes"]) }}
+<span {{ $attributes->merge(['class' => "badge badge-status $classes"]) }}
       @if($id) id="status-badge-{{ $id }}" @endif>
     {{ $label }}
 </span>

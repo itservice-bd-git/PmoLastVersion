@@ -44,8 +44,10 @@ export default function registerCabinetPage() {
             marked: false,
             init() {
                 const el = this.$el;
+                // open it and the Task around it (a Task all done starts folded)
+                const open = () => { for (let d = el; d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; };
                 if (id === cfg.newSubtask) {   // just added: stay on it (not the top of the page), ready to type its first item
-                    el.open = true;
+                    open();
                     setTimeout(() => {
                         el.scrollIntoView({ block: 'center' });
                         const draft = el.querySelector('input[x-ref="draft"]');
@@ -53,9 +55,9 @@ export default function registerCabinetPage() {
                     }, 300);
                     return;
                 }
-                if (location.hash === '#subtask-' + id) { el.open = true; return; }
+                if (location.hash === '#subtask-' + id) { open(); return; }
                 if (location.hash !== '#goto-subtask-' + id) return;
-                el.open = true;
+                open();
                 this.marked = true;
                 history.replaceState(history.state, '', '#subtask-' + id);
                 const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -138,8 +140,10 @@ export default function registerCabinetPage() {
         const label = document.getElementById('progress-value-' + id);
         if (fill) {
             fill.style.width = value + '%';
-            // the "progress-2" bar keeps its own orange; an older bar still gets its colour by the value
-            if (!fill.classList.contains('progress-2-fill')) {
+            // the "progress-2" bar: blue while going on, green once all done (app.css .is-done); an older bar by the value
+            if (fill.classList.contains('progress-2-fill')) {
+                fill.classList.toggle('is-done', value >= 100);
+            } else {
                 fill.classList.remove('bg-emerald-500', 'bg-blue-500', 'bg-amber-500', 'bg-slate-300');
                 fill.classList.add(value >= 100 ? 'bg-emerald-500' : value >= 60 ? 'bg-blue-500' : value >= 30 ? 'bg-amber-500' : 'bg-slate-300');
             }
@@ -193,7 +197,7 @@ export default function registerCabinetPage() {
     function updateWorkStatus(s) {
         const badge = document.getElementById('work-status-' + s.id);
         if (!badge || !s.work_status_label) return;
-        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ' + s.work_status_class;
+        badge.className = 'badge badge-status ' + s.work_status_class;
         badge.textContent = s.work_status_label;
     }
 
@@ -201,7 +205,7 @@ export default function registerCabinetPage() {
         const badge = document.getElementById('status-badge-' + id);
         if (!badge) return;
         const [classes, label] = STATUS_MAP[status] || ['bg-slate-100 text-slate-600', status];
-        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ' + classes;
+        badge.className = 'badge badge-status ' + classes;
         badge.textContent = label;
     }
 }

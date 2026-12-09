@@ -49,21 +49,21 @@
 
     <div class="grid grid-cols-12 gap-4">
         {{-- the work in hand and when its money is due --}}
-        <section aria-labelledby="ceo-bk" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)] xl:col-span-8">
+        <section aria-labelledby="ceo-bk" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm xl:col-span-8">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h3 id="ceo-bk" class="text-lg font-semibold">มูลค่างานในมือ</h3>
-                    <p class="text-[13px] text-[#5F6B7D]">โครงการที่กำลังทำ {{ $ceo['backlog']['projects'] }} โครงการ @if ($money)(ระบุมูลค่า {{ $ceo['backlog']['valued'] }})@endif</p>
+                    <p class="text-xs text-[#5F6B7D]">โครงการที่กำลังทำ {{ $ceo['backlog']['projects'] }} โครงการ @if ($money)(ระบุมูลค่า {{ $ceo['backlog']['valued'] }})@endif</p>
                     @if ($money)
-                        <p class="mt-2 flex items-baseline gap-2"><span class="text-[56px] font-medium leading-none tracking-tight tabular-nums">฿{{ number_format($ceo['backlog']['value'] / 1e6, 2) }}</span><span class="text-[22px] font-medium text-[#A85205]">ล้าน</span></p>
+                        <p class="mt-2 flex items-baseline gap-2"><span class="text-[56px] font-medium leading-none tracking-tight tabular-nums">฿{{ number_format($ceo['backlog']['value'] / 1e6, 2) }}</span><span class="text-xl font-medium text-[#A85205]">ล้าน</span></p>
                     @else
-                        <p class="mt-2 text-[56px] font-medium leading-none tabular-nums">{{ $ceo['backlog']['projects'] }} <span class="text-[22px] text-[#5F6B7D]">โครงการ</span></p>
+                        <p class="mt-2 text-[56px] font-medium leading-none tabular-nums">{{ $ceo['backlog']['projects'] }} <span class="text-xl text-[#5F6B7D]">โครงการ</span></p>
                     @endif
                 </div>
                 @if ($money)
                     <p class="flex gap-4 text-xs text-[#5F6B7D]">
-                        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-[3px] bg-[#2E4C8C]"></span>ปิดโครงการแล้ว</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-[3px] bg-[#DFE6F3] ring-1 ring-inset ring-[#9DB0DA]"></span>ยังต้องส่งมอบ</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#2E4C8C]"></span>ปิดโครงการแล้ว</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#DFE6F3] ring-1 ring-inset ring-[#9DB0DA]"></span>ยังต้องส่งมอบ</span>
                     </p>
                 @endif
             </div>
@@ -98,7 +98,7 @@
 
         {{-- key numbers --}}
         <div class="col-span-12 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:col-span-4 xl:grid-cols-2">
-            <div class="col-span-2 flex items-center gap-5 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)] sm:col-span-3 xl:col-span-2">
+            <div class="col-span-2 flex items-center gap-5 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm sm:col-span-3 xl:col-span-2">
                 <svg viewBox="0 0 150 150" class="h-[130px] w-[130px] shrink-0" role="img" aria-label="ส่งมอบตรงเวลา {{ $on['onTime'] }} จาก {{ $on['rounds'] }} รอบ">
                     <circle cx="75" cy="75" r="62" fill="none" stroke="#EEF0F4" stroke-width="12"></circle>
                     @if ($on['rounds'])<circle cx="75" cy="75" r="62" fill="none" stroke="#12996B" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ max(0, $C * $on['onTime'] / $on['rounds'] - 6) }} {{ $C }}" transform="rotate(-90 75 75)"></circle>@endif
@@ -107,8 +107,8 @@
                 </svg>
                 <div>
                     <p class="text-sm text-[#5F6B7D]">ส่งมอบตรงเวลา</p>
-                    <p class="mt-1 text-[15px] font-medium">{{ $on['onTime'] }} จาก {{ $on['rounds'] }} รอบส่ง เดือน {{ $on['month'] }}</p>
-                    <p class="mt-1 text-[13px] text-[#626B7D]">{{ $on['rounds'] ? 'ส่งช้ากว่านัด '.($on['rounds'] - $on['onTime']).' รอบ' : 'เดือนนี้ยังไม่มีรอบที่ส่งถึง' }}</p>
+                    <p class="mt-1 text-base font-medium">{{ $on['onTime'] }} จาก {{ $on['rounds'] }} รอบส่ง เดือน {{ $on['month'] }}</p>
+                    <p class="mt-1 text-xs text-[#626B7D]">{{ $on['rounds'] ? 'ส่งช้ากว่านัด '.($on['rounds'] - $on['onTime']).' รอบ' : 'เดือนนี้ยังไม่มีรอบที่ส่งถึง' }}</p>
                 </div>
             </div>
             @foreach ([
@@ -117,10 +117,10 @@
                 ['ส่งมอบตู้ '.$ceo['cabinets']['month'], $ceo['cabinets']['done'].' / '.$ceo['cabinets']['planned'], '', 'เลยกำหนดแล้ว '.$ceo['cabinets']['overdue'].' ตู้'],
                 ['รอเซลแจ้งวันส่ง', $ceo['pending'], '', 'ถูกเลื่อน ยังไม่มีวันใหม่'],
             ] as [$label, $n, $color, $sub])
-                <div class="flex flex-col justify-center gap-1 rounded-2xl border border-[#E6E8EE] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,.05)]">
+                <div class="flex flex-col justify-center gap-1 rounded-2xl border border-[#E6E8EE] bg-white px-5 py-4 shadow-sm">
                     <span class="text-sm text-[#5F6B7D]">{{ $label }}</span>
                     <span class="text-[32px] font-medium leading-tight tabular-nums {{ $color }}">{{ $n }}</span>
-                    <span class="text-[13px] text-[#626B7D]">{{ $sub }}</span>
+                    <span class="text-xs text-[#626B7D]">{{ $sub }}</span>
                 </div>
             @endforeach
         </div>
@@ -134,21 +134,21 @@
                 </div>
                 <div class="text-right">
                     <p class="text-sm text-[#5F6B7D]">ผลิตยังไม่ถึง {{ $f['lowLimit'] }}%</p>
-                    <p><span class="text-[28px] font-medium tabular-nums text-[#C93C3C]">{{ $f['low'] }}</span> <span class="text-[13px] text-[#626B7D]">โครงการ @if ($money)· {{ '฿'.number_format($f['lowValue'] / 1e6, 2) }} ล้าน @endif</span></p>
+                    <p><span class="text-3xl font-medium tabular-nums text-[#C93C3C]">{{ $f['low'] }}</span> <span class="text-xs text-[#626B7D]">โครงการ @if ($money)· {{ '฿'.number_format($f['lowValue'] / 1e6, 2) }} ล้าน @endif</span></p>
                 </div>
             </div>
             @if ($f['top'])
-                <div class="mt-3 hidden grid-cols-[minmax(0,1fr)_112px_104px] gap-3.5 text-[13px] text-[#5F6B7D] sm:grid"><span>{{ $money ? '5 โครงการมูลค่าสูงสุด' : 'โครงการที่ต้องส่ง' }}</span><span>กำหนดส่ง · ผลิต</span><span class="text-right">{{ $money ? 'มูลค่า' : '' }}</span></div>
+                <div class="mt-3 hidden grid-cols-[minmax(0,1fr)_112px_104px] gap-3.5 text-xs text-[#5F6B7D] sm:grid"><span>{{ $money ? '5 โครงการมูลค่าสูงสุด' : 'โครงการที่ต้องส่ง' }}</span><span>กำหนดส่ง · ผลิต</span><span class="text-right">{{ $money ? 'มูลค่า' : '' }}</span></div>
                 <ul>
                     @foreach ($f['top'] as $p)
                         @php $lowP = $p['progress'] < $f['lowLimit']; @endphp
                         <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 border-t border-[#F3E3E2] py-2.5 sm:grid-cols-[minmax(0,1fr)_112px_104px]">
-                            <a href="{{ $p['url'] }}" class="min-w-0 hover:underline"><span class="block text-[15px] font-semibold">{{ $p['no'] }}</span><span class="block truncate text-[13px] text-[#5F6B7D]">{{ $p['name'] }} · {{ $p['customer'] }}</span></a>
+                            <a href="{{ $p['url'] }}" class="min-w-0 hover:underline"><span class="block text-base font-semibold">{{ $p['no'] }}</span><span class="block truncate text-xs text-[#5F6B7D]">{{ $p['name'] }} · {{ $p['customer'] }}</span></a>
                             <span class="col-span-2 sm:col-span-1 sm:row-auto">
                                 <span class="flex justify-between text-xs text-[#5F6B7D]"><span>ส่ง {{ $p['due'] }}</span><span class="font-medium tabular-nums {{ $lowP ? 'text-[#B42F2F]' : 'text-[#141A26]' }}">{{ $p['progress'] }}%</span></span>
                                 <span class="mt-1.5 block h-1.5 rounded-full bg-[#EEF0F4]"><span class="block h-full min-w-[3px] rounded-full {{ $lowP ? 'bg-[#C93C3C]' : 'bg-[#2E4C8C]' }}" style="width: {{ $p['progress'] }}%"></span></span>
                             </span>
-                            <span class="col-start-2 row-start-1 text-right text-[15px] tabular-nums sm:col-start-auto sm:row-start-auto">{{ $money ? $baht($p['value']) : '' }}</span>
+                            <span class="col-start-2 row-start-1 text-right text-base tabular-nums sm:col-start-auto sm:row-start-auto">{{ $money ? $baht($p['value']) : '' }}</span>
                         </li>
                     @endforeach
                 </ul>
@@ -160,11 +160,11 @@
                     <ul class="grid gap-3" style="grid-template-columns: repeat({{ max(1, $bands->count()) }}, minmax(0, 1fr))">
                         @foreach ($bands as $b)
                             <li><span class="flex items-center gap-1.5 text-sm text-[#5F6B7D]"><span class="h-2 w-2 rounded-full {{ $dot[$b['tone']] }}"></span>{{ $b['label'] }}</span>
-                                <span class="text-xl font-medium tabular-nums">{{ $money ? '฿'.number_format($b['value'] / 1e6, 2).' ล.' : $b['projects'] }}</span> <span class="text-[13px] text-[#626B7D]">{{ $b['projects'] }} โครงการ</span></li>
+                                <span class="text-xl font-medium tabular-nums">{{ $money ? '฿'.number_format($b['value'] / 1e6, 2).' ล.' : $b['projects'] }}</span> <span class="text-xs text-[#626B7D]">{{ $b['projects'] }} โครงการ</span></li>
                         @endforeach
                     </ul>
                     @if ($f['firstWeek']['projects'])
-                        <p class="mt-3.5 text-[13px]">สัปดาห์แรกของ {{ $f['month'] }} (1–7) ต้องส่ง {{ $f['firstWeek']['projects'] }} โครงการ @if ($money)<span class="font-medium">{{ '฿'.number_format($f['firstWeek']['value'] / 1e6, 2) }} ล้าน</span>@endif ผลิตเฉลี่ย <span class="font-medium text-[#B42F2F]">{{ $f['firstWeek']['progress'] }}%</span></p>
+                        <p class="mt-3.5 text-xs">สัปดาห์แรกของ {{ $f['month'] }} (1–7) ต้องส่ง {{ $f['firstWeek']['projects'] }} โครงการ @if ($money)<span class="font-medium">{{ '฿'.number_format($f['firstWeek']['value'] / 1e6, 2) }} ล้าน</span>@endif ผลิตเฉลี่ย <span class="font-medium text-[#B42F2F]">{{ $f['firstWeek']['progress'] }}%</span></p>
                     @endif
                 </div>
             @else
@@ -173,7 +173,7 @@
         </section>
 
         {{-- what the work in hand is made of, and for whom --}}
-        <section aria-labelledby="ceo-mix" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)] lg:col-span-5">
+        <section aria-labelledby="ceo-mix" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm lg:col-span-5">
             <h3 id="ceo-mix" class="text-lg font-semibold">{{ $money ? 'มูลค่างานในมือ' : 'งานในมือ' }}ตามประเภทงาน</h3>
             @php $typeTotal = max(1, collect($ceo['types'])->sum(fn ($t) => $t['value'] ?? $t['projects'])); @endphp
             <div class="mb-1.5 mt-4 flex h-3.5 gap-1" role="img" aria-label="{{ collect($ceo['types'])->map(fn ($t) => $t['name'].' '.$t['projects'].' โครงการ')->implode(', ') }}">
@@ -182,8 +182,8 @@
             <ul>
                 @foreach ($ceo['types'] as $i => $t)
                     <li class="flex items-baseline justify-between border-t border-[#EEF0F4] py-2">
-                        <span class="flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-[3px] {{ $typeShade[min($i, 3)] }}"></span>{{ $t['name'] }} <span class="text-[13px] text-[#626B7D]">{{ $t['projects'] }} โครงการ</span></span>
-                        @if ($money)<span><span class="font-medium tabular-nums">{{ $mil($t['value']) }}</span> <span class="text-[13px] text-[#626B7D]">{{ round(($t['value'] ?? 0) / $typeTotal * 100) }}%</span></span>@endif
+                        <span class="flex items-center gap-2"><span class="h-2.5 w-2.5 rounded {{ $typeShade[min($i, 3)] }}"></span>{{ $t['name'] }} <span class="text-xs text-[#626B7D]">{{ $t['projects'] }} โครงการ</span></span>
+                        @if ($money)<span><span class="font-medium tabular-nums">{{ $mil($t['value']) }}</span> <span class="text-xs text-[#626B7D]">{{ round(($t['value'] ?? 0) / $typeTotal * 100) }}%</span></span>@endif
                     </li>
                 @endforeach
             </ul>
@@ -191,7 +191,7 @@
             <ul class="mt-1.5">
                 @foreach ($ceo['customers'] as $c)
                     <li class="border-t border-[#EEF0F4] py-2">
-                        <span class="flex items-baseline justify-between gap-2"><span class="min-w-0 truncate">{{ $c['name'] }} <span class="text-[13px] text-[#626B7D]">{{ $c['projects'] }} โครงการ</span></span>@if ($money)<span class="shrink-0 tabular-nums">{{ $baht($c['value']) }}</span>@endif</span>
+                        <span class="flex items-baseline justify-between gap-2"><span class="min-w-0 truncate">{{ $c['name'] }} <span class="text-xs text-[#626B7D]">{{ $c['projects'] }} โครงการ</span></span>@if ($money)<span class="shrink-0 tabular-nums">{{ $baht($c['value']) }}</span>@endif</span>
                         <span class="mt-1.5 block h-1.5 rounded-full bg-[#EEF0F4]"><span class="block h-full rounded-full bg-[#2E4C8C]" style="width: {{ round(($c['value'] ?? $c['projects']) / $topCustomer * 100) }}%"></span></span>
                     </li>
                 @endforeach
@@ -210,21 +210,21 @@
             };
             [$tText, $tTone] = $trend($dp['done'], $dp['prev']);
         @endphp
-        <section aria-labelledby="ceo-dept" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)]">
+        <section aria-labelledby="ceo-dept" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 id="ceo-dept" class="text-lg font-semibold">ผลงานแต่ละแผนก</h3>
-                <span class="text-[13px] text-[#5F6B7D]">งานย่อย (Sub Task) 30 วันล่าสุด เทียบ 30 วันก่อนหน้า · งานค้างนับเฉพาะโครงการที่ยังไม่ปิด</span>
+                <span class="text-xs text-[#5F6B7D]">งานย่อย (Sub Task) 30 วันล่าสุด เทียบ 30 วันก่อนหน้า · งานค้างนับเฉพาะโครงการที่ยังไม่ปิด</span>
             </div>
             <dl class="mt-4 grid grid-cols-2 gap-4 rounded-xl bg-[#F6F7F9] px-4 py-3.5 md:grid-cols-4">
-                <div><dt class="text-sm text-[#5F6B7D]">งานที่เสร็จ 30 วัน</dt><dd class="flex items-baseline gap-2"><span class="text-[28px] font-medium tabular-nums">{{ number_format($dp['done']) }}</span><span class="text-[13px] font-medium {{ $tTone }}">{{ $tText }}</span></dd><dd class="text-[13px] text-[#626B7D]">30 วันก่อนหน้า {{ number_format($dp['prev']) }}</dd></div>
-                <div><dt class="text-sm text-[#5F6B7D]">เสร็จตรงเวลา</dt><dd class="text-[28px] font-medium tabular-nums {{ $dp['rate'] !== null && $dp['rate'] < $dp['watch'] ? 'text-[#C93C3C]' : '' }}">{{ $dp['rate'] !== null ? $dp['rate'].'%' : '–' }}</dd><dd class="text-[13px] text-[#626B7D]">ของงานที่มีกำหนดเสร็จ</dd></div>
-                <div><dt class="text-sm text-[#5F6B7D]">งานค้างอยู่</dt><dd class="text-[28px] font-medium tabular-nums">{{ number_format($dp['open']) }}</dd><dd class="text-[13px] text-[#626B7D]">ยังไม่เสร็จ</dd></div>
-                <div><dt class="text-sm text-[#5F6B7D]">เลยกำหนด</dt><dd class="text-[28px] font-medium tabular-nums text-[#C93C3C]">{{ number_format($dp['late']) }}</dd><dd class="text-[13px] text-[#626B7D]">ใน {{ $ceo['bottlenecks']['cabinets'] }} ตู้</dd></div>
+                <div><dt class="text-sm text-[#5F6B7D]">งานที่เสร็จ 30 วัน</dt><dd class="flex items-baseline gap-2"><span class="text-3xl font-medium tabular-nums">{{ number_format($dp['done']) }}</span><span class="text-xs font-medium {{ $tTone }}">{{ $tText }}</span></dd><dd class="text-xs text-[#626B7D]">30 วันก่อนหน้า {{ number_format($dp['prev']) }}</dd></div>
+                <div><dt class="text-sm text-[#5F6B7D]">เสร็จตรงเวลา</dt><dd class="text-3xl font-medium tabular-nums {{ $dp['rate'] !== null && $dp['rate'] < $dp['watch'] ? 'text-[#C93C3C]' : '' }}">{{ $dp['rate'] !== null ? $dp['rate'].'%' : '–' }}</dd><dd class="text-xs text-[#626B7D]">ของงานที่มีกำหนดเสร็จ</dd></div>
+                <div><dt class="text-sm text-[#5F6B7D]">งานค้างอยู่</dt><dd class="text-3xl font-medium tabular-nums">{{ number_format($dp['open']) }}</dd><dd class="text-xs text-[#626B7D]">ยังไม่เสร็จ</dd></div>
+                <div><dt class="text-sm text-[#5F6B7D]">เลยกำหนด</dt><dd class="text-3xl font-medium tabular-nums text-[#C93C3C]">{{ number_format($dp['late']) }}</dd><dd class="text-xs text-[#626B7D]">ใน {{ $ceo['bottlenecks']['cabinets'] }} ตู้</dd></div>
             </dl>
             @if ($dp['rows'])
                 <div class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[900px] text-sm">
-                        <thead><tr class="border-b border-[#E6E8EE] text-left text-[13px] text-[#5F6B7D]">
+                    <table class="data-table w-full min-w-[900px] text-sm">
+                        <thead><tr class="border-b border-[#E6E8EE] text-left text-xs text-[#5F6B7D]">
                             <th class="px-3 pb-2.5 pt-2 font-semibold">แผนก</th>
                             <th class="w-[150px] px-3 pb-2.5 pt-2 text-right font-semibold">งานเสร็จ 30 วัน</th>
                             <th class="w-[200px] px-3 pb-2.5 pt-2 font-semibold">เสร็จตรงเวลา</th>
@@ -239,7 +239,7 @@
                                     <td class="px-3 py-3"><a href="{{ $d['url'] }}" class="font-medium hover:underline">{{ $d['name'] }}</a></td>
                                     <td class="px-3 py-3 text-right"><span class="tabular-nums">{{ $d['done'] }}</span> <span class="text-xs font-medium {{ $dtTone }}">{{ $dt }}</span><span class="block text-xs text-[#626B7D]">ก่อนหน้า {{ $d['prev'] }}</span></td>
                                     <td class="px-3 py-3">
-                                        <span class="flex justify-between text-[13px]"><span class="font-medium tabular-nums {{ $d['rate'] !== null && $d['rate'] < $dp['watch'] ? 'text-[#B42F2F]' : '' }}">{{ $d['rate'] !== null ? $d['rate'].'%' : '–' }}</span><span class="text-[#626B7D]">{{ $d['onTime'] }}/{{ $d['dated'] }}</span></span>
+                                        <span class="flex justify-between text-xs"><span class="font-medium tabular-nums {{ $d['rate'] !== null && $d['rate'] < $dp['watch'] ? 'text-[#B42F2F]' : '' }}">{{ $d['rate'] !== null ? $d['rate'].'%' : '–' }}</span><span class="text-[#626B7D]">{{ $d['onTime'] }}/{{ $d['dated'] }}</span></span>
                                         <span class="mt-1.5 block h-1.5 rounded-full bg-[#EEF0F4]"><span class="block h-full rounded-full {{ $rateBar($d['rate']) }}" style="width: {{ $d['rate'] ?? 0 }}%"></span></span>
                                     </td>
                                     <td class="px-3 py-3 text-right tabular-nums">{{ $d['open'] }}</td>
@@ -251,16 +251,16 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-3 text-[13px] text-[#626B7D]">คอขวด = เลยกำหนดตั้งแต่ 20 งาน · ต้องติดตาม = มีงานเลยกำหนด หรือเสร็จตรงเวลาต่ำกว่า {{ $dp['watch'] }}% · กดชื่อแผนกเพื่อดูงานของแผนกนั้น</p>
+                <p class="mt-3 text-xs text-[#626B7D]">คอขวด = เลยกำหนดตั้งแต่ 20 งาน · ต้องติดตาม = มีงานเลยกำหนด หรือเสร็จตรงเวลาต่ำกว่า {{ $dp['watch'] }}% · กดชื่อแผนกเพื่อดูงานของแผนกนั้น</p>
             @else
                 <p class="mt-4 rounded-xl bg-[#F6F7F9] px-4 py-6 text-center text-sm text-[#5F6B7D]">ยังไม่มีงานของแผนกในช่วงนี้</p>
             @endif
         </section>
 
         {{-- every visible project in one of four states --}}
-        <section aria-labelledby="ceo-health" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)] md:col-span-6">
+        <section aria-labelledby="ceo-health" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm md:col-span-6">
             <h3 id="ceo-health" class="text-lg font-semibold">สุขภาพโครงการ</h3>
-            <p class="text-[13px] text-[#5F6B7D]">ทั้งหมด {{ $h['total'] }} โครงการ</p>
+            <p class="text-xs text-[#5F6B7D]">ทั้งหมด {{ $h['total'] }} โครงการ</p>
             @php $states = [['ตามแผน', $h['inProgress'], 'bg-[#2E4C8C]', ''], ['ล่าช้า', $h['delayed'], 'bg-[#C93C3C]', 'text-[#C93C3C]'], ['รอเริ่ม', $h['notStarted'] + $h['onHold'], 'bg-[#B5BCC8]', ''], ['เสร็จสิ้น', $h['completed'], 'bg-[#12996B]', 'text-[#0E7A55]']]; @endphp
             <div class="my-4 flex h-3 gap-1" role="img" aria-label="{{ collect($states)->map(fn ($s) => $s[0].' '.$s[1])->implode(', ') }}">
                 @foreach ($states as [$l, $n, $bg])@if ($n)<span class="rounded-md {{ $bg }}" style="flex: {{ $n }}"></span>@endif @endforeach
@@ -268,7 +268,7 @@
             <ul class="grid grid-cols-2 gap-x-3 gap-y-4">
                 @foreach ($states as [$l, $n, $bg, $tc])
                     <li><span class="flex items-center gap-2 text-sm text-[#5F6B7D]"><span class="h-2 w-2 rounded-full {{ $bg }}"></span>{{ $l }}</span>
-                        <span class="text-[30px] font-normal tabular-nums {{ $tc }}">{{ $n }}</span> <span class="text-[13px] text-[#626B7D]">{{ round($n / $statusTotal * 100) }}%</span></li>
+                        <span class="text-3xl font-normal tabular-nums {{ $tc }}">{{ $n }}</span> <span class="text-xs text-[#626B7D]">{{ round($n / $statusTotal * 100) }}%</span></li>
                 @endforeach
             </ul>
             <p class="mt-4 flex items-baseline justify-between border-t border-[#EEF0F4] pt-3.5"><span class="text-sm text-[#5F6B7D]">ผลิตเฉลี่ยงานที่กำลังทำ</span><span class="text-2xl tabular-nums">{{ $h['progress'] }}%</span></p>
@@ -276,30 +276,30 @@
 
         {{-- late only on paper: gone out of the factory, not closed in the system --}}
         @php $cl = $ceo['closable']; @endphp
-        <section aria-labelledby="ceo-cl" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)] md:col-span-6">
+        <section aria-labelledby="ceo-cl" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm md:col-span-6">
             <h3 id="ceo-cl" class="text-lg font-semibold">ปิดงานได้ทันที</h3>
-            <p class="text-[13px] text-[#5F6B7D]">เลยกำหนดแต่ส่งของออกจากโรงงานแล้ว ยังไม่ปิดโครงการในระบบ</p>
+            <p class="text-xs text-[#5F6B7D]">เลยกำหนดแต่ส่งของออกจากโรงงานแล้ว ยังไม่ปิดโครงการในระบบ</p>
             @if ($cl['projects'])
-                <p class="mb-2.5 mt-4 flex items-baseline gap-2.5"><span class="text-[32px] font-medium tabular-nums text-[#0E7A55]">{{ $cl['projects'] }}</span><span class="text-[13px] text-[#626B7D]">โครงการ{{ $money ? ' · มูลค่า' : '' }}</span>@if ($money)<span class="text-2xl tabular-nums">{{ $baht($cl['value']) }}</span>@endif</p>
+                <p class="mb-2.5 mt-4 flex items-baseline gap-2.5"><span class="text-[32px] font-medium tabular-nums text-[#0E7A55]">{{ $cl['projects'] }}</span><span class="text-xs text-[#626B7D]">โครงการ{{ $money ? ' · มูลค่า' : '' }}</span>@if ($money)<span class="text-2xl tabular-nums">{{ $baht($cl['value']) }}</span>@endif</p>
                 <ul>
                     @foreach ($cl['rows'] as $r)
-                        <li class="flex justify-between gap-3 border-t border-[#EEF0F4] py-2"><a href="{{ $r['url'] }}" class="min-w-0 hover:underline"><span class="block font-semibold">{{ $r['no'] }}</span><span class="block truncate text-[13px] text-[#5F6B7D]">{{ $r['name'] }} · {{ $r['customer'] }}</span></a>@if ($money)<span class="shrink-0 tabular-nums">{{ $baht($r['value']) }}</span>@endif</li>
+                        <li class="flex justify-between gap-3 border-t border-[#EEF0F4] py-2"><a href="{{ $r['url'] }}" class="min-w-0 hover:underline"><span class="block font-semibold">{{ $r['no'] }}</span><span class="block truncate text-xs text-[#5F6B7D]">{{ $r['name'] }} · {{ $r['customer'] }}</span></a>@if ($money)<span class="shrink-0 tabular-nums">{{ $baht($r['value']) }}</span>@endif</li>
                     @endforeach
                 </ul>
-                <p class="mt-3 text-[13px]">ปิด {{ $cl['projects'] }} โครงการนี้ โครงการล่าช้าจะเหลือ {{ $cl['leftProjects'] }}{{ $money ? ' ('.$baht($cl['leftValue']).')' : '' }}</p>
+                <p class="mt-3 text-xs">ปิด {{ $cl['projects'] }} โครงการนี้ โครงการล่าช้าจะเหลือ {{ $cl['leftProjects'] }}{{ $money ? ' ('.$baht($cl['leftValue']).')' : '' }}</p>
             @else
                 <p class="mt-4 rounded-xl bg-[#F6F7F9] px-4 py-6 text-center text-sm text-[#5F6B7D]">ไม่มีโครงการที่ส่งแล้วแต่ค้างปิด</p>
             @endif
         </section>
 
         {{-- the late projects, worth most first --}}
-        <section aria-labelledby="ceo-late" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.05)]">
+        <section aria-labelledby="ceo-late" class="col-span-12 rounded-2xl border border-[#E6E8EE] bg-white p-5 shadow-sm">
             <div class="mb-3.5 flex flex-wrap items-baseline justify-between gap-2"><h3 id="ceo-late" class="text-lg font-semibold">โครงการที่เลยกำหนดส่ง</h3>
-                <span class="text-[13px] text-[#5F6B7D]">{{ $late['projects'] }} โครงการ{{ $money ? ' · มูลค่ารวม '.$baht($late['value']) : '' }}</span></div>
+                <span class="text-xs text-[#5F6B7D]">{{ $late['projects'] }} โครงการ{{ $money ? ' · มูลค่ารวม '.$baht($late['value']) : '' }}</span></div>
             @if ($late['rows'])
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[860px] text-sm">
-                        <thead><tr class="border-b border-[#E6E8EE] text-left text-[13px] text-[#5F6B7D]">
+                    <table class="data-table w-full min-w-[860px] text-sm">
+                        <thead><tr class="border-b border-[#E6E8EE] text-left text-xs text-[#5F6B7D]">
                             <th class="w-[120px] px-3 pb-2.5 font-semibold">SO</th><th class="px-3 pb-2.5 font-semibold">โครงการ / ลูกค้า</th>
                             @if ($money)<th class="w-[120px] px-3 pb-2.5 text-right font-semibold">มูลค่า</th>@endif
                             <th class="w-[160px] px-3 pb-2.5 font-semibold">ผลิต</th><th class="px-3 pb-2.5 font-semibold">สถานะงาน</th><th class="w-[110px] px-3 pb-2.5 font-semibold">เลยกำหนด</th></tr></thead>
@@ -307,7 +307,7 @@
                             @foreach ($late['rows'] as $r)
                                 <tr class="border-b border-[#F0F2F5] last:border-0">
                                     <td class="px-3 py-3"><a href="{{ $r['url'] }}" class="font-semibold hover:underline">{{ $r['no'] }}</a></td>
-                                    <td class="px-3 py-3"><span class="block">{{ $r['name'] }}</span><span class="block text-[13px] text-[#5F6B7D]">{{ $r['customer'] }}</span></td>
+                                    <td class="px-3 py-3"><span class="block">{{ $r['name'] }}</span><span class="block text-xs text-[#5F6B7D]">{{ $r['customer'] }}</span></td>
                                     @if ($money)<td class="px-3 py-3 text-right tabular-nums">{{ $baht($r['value']) }}</td>@endif
                                     <td class="px-3 py-3"><span class="tabular-nums">{{ $r['progress'] }}%</span>
                                         <span class="mt-1.5 block h-1.5 rounded-full bg-[#EEF0F4]"><span class="block h-full rounded-full {{ $r['progress'] >= 100 ? 'bg-[#12996B]' : 'bg-[#2E4C8C]' }}" style="width: {{ min(100, $r['progress']) }}%"></span></span></td>

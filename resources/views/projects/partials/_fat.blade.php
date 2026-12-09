@@ -45,12 +45,12 @@
       <div class="flex-1 overflow-y-auto p-5 pr-14 sm:p-6 sm:pr-16">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span class="st-tag inline-flex h-6 items-center rounded px-2 text-xs font-extrabold tracking-wide" style="--c: {{ $colour($fat) }}">FAT</span>
-        <h3 class="text-base font-bold text-ae-navy">วัน FAT</h3>
+        <h3 class="text-base font-semibold text-ae-navy">วัน FAT</h3>
         @if ($fat)
             <span class="text-base font-bold tabular-nums {{ $fat->date_pending_at ? 'text-indigo-700' : 'text-slate-900' }}">{{ $fat->date_pending_at ? 'รอกำหนดส่ง' : $fat->when() }}</span>
-            <span class="st-pill rounded-full px-2.5 py-0.5 text-xs font-bold" style="--c: {{ $colour($fat) }}">{{ $fat->round > 1 ? 'รอบที่ '.$fat->round.' · ' : '' }}{{ $fat->statusLabel() }}</span>
-            @if ($fat->date_pending_at)<span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800">{{ \App\Models\Project::PENDING_LABEL }}</span>@endif
-            @if ($latestMoves)<span class="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">เลื่อน {{ $latestMoves }} ครั้ง</span>@endif
+            <span class="badge st-pill" style="--c: {{ $colour($fat) }}">{{ $fat->round > 1 ? 'รอบที่ '.$fat->round.' · ' : '' }}{{ $fat->statusLabel() }}</span>
+            @if ($fat->date_pending_at)<span class="badge bg-indigo-100 text-indigo-800">{{ \App\Models\Project::PENDING_LABEL }}</span>@endif
+            @if ($latestMoves)<span class="badge bg-orange-100 text-orange-800">เลื่อน {{ $latestMoves }} ครั้ง</span>@endif
             @if ($fat->status === 'scheduled')
                 <span class="text-sm {{ $daysLeft < 0 ? 'font-semibold text-red-700' : 'text-slate-600' }}">{{ $days > 0 ? 'อีก '.$days.' วัน' : ($daysLeft >= 0 ? ($fat->days() > 1 ? 'กำลัง FAT วันที่ '.(1 - $days).' จาก '.$fat->days() : 'วันนี้') : 'ผ่านมา '.abs($daysLeft).' วัน · ยังไม่ได้บันทึกผล') }}</span>
             @endif
@@ -60,10 +60,10 @@
         @if ($canFat)
             <span class="ml-auto flex flex-wrap gap-2">
                 @if ($fat && $fat->status !== 'failed')
-                    <button type="button" @click="open(@js($form($fat)))" class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">แก้วัน FAT</button>
+                    <button type="button" @click="open(@js($form($fat)))" class="btn btn-secondary h-9 min-h-0">แก้วัน FAT</button>
                 @endif
                 @if (! $fat || $fat->status === 'failed')
-                    <button type="button" @click="open(@js($form(null)))" class="inline-flex h-9 items-center rounded-lg {{ $fat ? 'bg-slate-800 text-white hover:bg-slate-700' : 'border border-dashed border-slate-400 bg-white text-slate-700 hover:bg-slate-50' }} px-3 text-sm font-semibold">{{ $fat ? 'นัด FAT รอบใหม่' : '+ ลงวัน FAT' }}</button>
+                    <button type="button" @click="open(@js($form(null)))" class="btn {{ $fat ? 'btn-primary' : 'btn-secondary border-dashed' }}">{{ $fat ? 'นัด FAT รอบใหม่' : '+ ลงวัน FAT' }}</button>
                 @endif
             </span>
         @endif
@@ -80,7 +80,7 @@
         @endif
         @if ($allMoves->isNotEmpty())
             <div class="mt-4 border-t border-slate-100 pt-3">
-                <h4 class="text-sm font-bold text-slate-800">ประวัติการเลื่อนวัน FAT</h4>
+                <h4 class="text-sm font-semibold text-slate-800">ประวัติการเลื่อนวัน FAT</h4>
                 @include('projects.partials._date-moves', ['moves' => $allMoves, 'withRound' => $fats->count() > 1])
             </div>
         @endif
@@ -90,7 +90,7 @@
                 @foreach ($history as $h)
                     <p class="mt-1 flex flex-wrap items-baseline gap-x-2 text-slate-600">
                         <span class="tabular-nums {{ $h->status === 'failed' ? 'line-through' : '' }}">รอบที่ {{ $h->round }} · {{ $h->when() }}</span>
-                        <span class="st-pill rounded-full px-2 text-xs font-bold" style="--c: {{ $colour($h) }}">{{ $h->statusLabel() }}</span>
+                        <span class="badge st-pill" style="--c: {{ $colour($h) }}">{{ $h->statusLabel() }}</span>
                         @if ($h->note)<span class="text-slate-500">{{ $h->note }}</span>@endif
                     </p>
                 @endforeach

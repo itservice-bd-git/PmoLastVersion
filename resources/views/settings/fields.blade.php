@@ -6,7 +6,7 @@
     <x-settings-layout space="space-y-4">
 
         @if (! $current)
-            <x-card><p class="text-sm text-slate-500">ยังไม่มีแผนก — เพิ่มได้ที่แท็บ "แผนก"</p></x-card>
+            <x-card><x-empty-state compact icon="users" title="ยังไม่มีแผนก" text="เพิ่มแผนกได้ที่หน้า ตั้งค่า › แผนก" /></x-card>
         @else
             <x-card title="ฟิลด์เพิ่มเติม (ต่อแผนก)" subtitle="แผนกกรอกในหน้า Planning › เลือกแผนกในโครงการ › ข้อมูลเพิ่มเติม (เช่น รถขนส่ง, ลิงก์แผนที่)">
                 <div class="flex flex-wrap items-center gap-2 text-sm">
@@ -24,7 +24,7 @@
                         <form method="POST" action="{{ route('settings.fields.chip', $field) }}" class="mr-3 inline">@csrf @method('PATCH')
                             <label class="inline-flex cursor-pointer items-center gap-1 text-xs text-slate-600"><input type="checkbox" onchange="this.form.submit()" @checked($field->show_on_chip) class="rounded border-slate-300 text-blue-600"> แสดงบนปฏิทิน</label>
                         </form>
-                        <form method="POST" action="{{ route('settings.fields.destroy', $field) }}" data-confirm="ลบฟิลด์ “{{ $field->name }}”? ตัวเลือกและค่าที่เลือกไว้ในโครงการทั้งหมดจะหาย" onsubmit="return confirm(this.dataset.confirm)">
+                        <form method="POST" action="{{ route('settings.fields.destroy', $field) }}" data-confirm="ลบฟิลด์ “{{ $field->name }}”? ตัวเลือกและค่าที่เลือกไว้ในโครงการทั้งหมดจะหาย" data-confirm-ok="ลบฟิลด์">
                             @csrf @method('DELETE')
                             <button class="text-xs font-medium text-red-600 hover:underline">ลบฟิลด์</button>
                         </form>
@@ -34,11 +34,11 @@
                         <div class="space-y-1">
                             @forelse ($field->options->groupBy(fn ($o) => $o->group_name ?? '') as $group => $options)
                                 <div>
-                                    @if ($group !== '') <p class="text-[12px] font-semibold uppercase tracking-wide text-slate-400 mt-2">{{ $group }}</p> @endif
+                                    @if ($group !== '') <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mt-2">{{ $group }}</p> @endif
                                     @foreach ($options as $option)
                                         <div class="flex items-center justify-between rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
                                             <span class="text-slate-800">{{ $option->label }}</span>
-                                            <form method="POST" action="{{ route('settings.field-options.destroy', $option) }}" onsubmit="return confirm('ลบตัวเลือกนี้? โครงการที่เลือกไว้จะถูกล้างค่า')">
+                                            <form method="POST" action="{{ route('settings.field-options.destroy', $option) }}" data-confirm="ลบตัวเลือกนี้? โครงการที่เลือกไว้จะถูกล้างค่า" data-confirm-ok="ลบตัวเลือก">
                                                 @csrf @method('DELETE')
                                                 <button class="text-xs text-red-600 hover:underline">ลบ</button>
                                             </form>
@@ -54,14 +54,14 @@
                             @csrf
                             <input type="text" name="group_name" aria-label="กลุ่มของตัวเลือก" placeholder="กลุ่ม (เว้นว่างได้)" maxlength="100" class="rounded-lg border-slate-300 text-sm">
                             <textarea name="labels" aria-label="ตัวเลือก หนึ่งบรรทัดต่อหนึ่งตัวเลือก" rows="2" required placeholder="ตัวเลือก — หนึ่งบรรทัดต่อหนึ่งตัวเลือก" class="rounded-lg border-slate-300 text-sm"></textarea>
-                            <button class="self-start rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">+ เพิ่ม</button>
+                            <button class="btn btn-primary self-start">+ เพิ่ม</button>
                         </form>
                     @else
                         <p class="text-sm text-slate-500">แผนกพิมพ์{{ $field->type === 'link' ? 'ลิงก์ (http/https)' : 'ข้อความ' }}เองในแต่ละโครงการ</p>
                     @endif
                 </x-card>
             @empty
-                <x-card><p class="text-sm text-slate-400">แผนกนี้ยังไม่มีฟิลด์เพิ่มเติม</p></x-card>
+                <x-card><x-empty-state compact icon="inbox" title="แผนกนี้ยังไม่มีฟิลด์เพิ่มเติม" /></x-card>
             @endforelse
 
             <x-card title="เพิ่มฟิลด์ให้แผนก {{ $current->name }}">
@@ -72,7 +72,7 @@
                     <select name="type" aria-label="ชนิดของฟิลด์" class="rounded-lg border-slate-300 text-sm">
                         @foreach ($types as $key => $label) <option value="{{ $key }}">{{ $label }}</option> @endforeach
                     </select>
-                    <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ เพิ่มฟิลด์</button>
+                    <button class="btn btn-primary">+ เพิ่มฟิลด์</button>
                 </form>
             </x-card>
         @endif

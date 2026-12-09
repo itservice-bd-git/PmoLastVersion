@@ -27,7 +27,7 @@ export default function registerAssignment() {
         // the cabinet page's status-menu button shows the work's one status
         const status = document.getElementById('work-status-' + data.assignment.id);
         if (status && data.assignment.work_status_label) {
-            status.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ' + data.assignment.work_status_class;
+            status.className = 'badge badge-status ' + data.assignment.work_status_class;
             status.textContent = data.assignment.work_status_label;
         }
 
@@ -124,7 +124,7 @@ export default function registerAssignment() {
         if (!button) return;
         e.preventDefault();
 
-        if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
+        // data-confirm (e.g. รับงาน) was asked before this click came through (confirm-sheet.js)
         let body;
         if (button.dataset.reason) {   // "ไม่รับงาน": a reason is required (components/reject-dialog)
             const reason = await window.askRejectReason({ title: 'ไม่รับงาน', detail: button.dataset.reason });

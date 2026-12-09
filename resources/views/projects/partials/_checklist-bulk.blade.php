@@ -44,7 +44,7 @@
 
             <label x-show="action === 'add'" class="block"><span class="text-xs font-semibold text-slate-600">รายการที่จะเพิ่ม (บรรทัดละ 1 รายการ · วางจาก Excel ได้)</span>
                 <textarea x-model="names" rows="4" class="mt-1 block w-full rounded-lg border-slate-300 text-sm" placeholder="ตรวจแรงบิดน็อต&#10;Hi-pot test"></textarea>
-                <span class="text-[12px] text-slate-400">ตู้ที่มีรายการนี้แล้วจะข้าม · Sub Task ที่เสร็จแล้วจะข้าม (ไม่เปิดงานกลับ)</span></label>
+                <span class="text-xs text-slate-400">ตู้ที่มีรายการนี้แล้วจะข้าม · Sub Task ที่เสร็จแล้วจะข้าม (ไม่เปิดงานกลับ)</span></label>
 
             <div x-show="action === 'rename'" class="grid gap-2 sm:grid-cols-2">
                 <label><span class="text-xs font-semibold text-slate-600" x-text="contains ? 'ข้อความที่จะหา (ในชื่อ)' : 'ชื่อเดิม'"></span>
@@ -77,9 +77,9 @@
         </template>
 
         <div class="panel-foot mt-5 flex justify-end gap-2">
-            <button type="button" @click="$dispatch('close-modal', 'checklist-bulk')" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">ยกเลิก</button>
+            <button type="button" @click="$dispatch('close-modal', 'checklist-bulk')" class="btn btn-ghost btn-sm text-slate-600">ยกเลิก</button>
             <button type="button" x-show="!preview" @click="go(true)" :disabled="!subtask || busy" class="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50">ดูตัวอย่าง</button>
-            <button type="button" x-show="preview" @click="go(false)" :disabled="busy || !preview || !preview.changes" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" x-text="'ยืนยัน ' + (preview ? preview.changes : '') + ' รายการ'"></button>
+            <button type="button" x-show="preview" @click="go(false)" :disabled="busy || !preview || !preview.changes" class="btn btn-primary" x-text="'ยืนยัน ' + (preview ? preview.changes : '') + ' รายการ'"></button>
         </div>
     </div>
 </x-modal>

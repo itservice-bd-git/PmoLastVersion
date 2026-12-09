@@ -12,9 +12,9 @@
                     <span class="font-bold tabular-nums text-slate-900">{{ $c->toText() }}</span>
                     @if ($days)<span class="font-bold {{ $days > 0 ? 'text-orange-700' : 'text-emerald-700' }}">{{ ($days > 0 ? '+' : '').$days }} วัน</span>@endif
                     @if ($c->reason_name)
-                        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ \App\Models\ProjectDateReason::chip($c->reason?->color) }}">{{ $c->reason_name }}</span>
+                        <span class="badge {{ \App\Models\ProjectDateReason::chip($c->reason?->color) }}">{{ $c->reason_name }}</span>
                     @elseif (! $c->n)
-                        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">ลงวันผิด · ไม่นับเป็นการเลื่อน</span>
+                        <span class="badge bg-slate-100 text-slate-600">ลงวันผิด · ไม่นับเป็นการเลื่อน</span>
                     @endif
                 </p>
                 @if ($c->note)<p class="whitespace-pre-line break-words text-slate-700">{{ $c->note }}</p>@endif

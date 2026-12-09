@@ -30,16 +30,16 @@
                 <a href="{{ $week(0) }}" class="flex h-full items-center border-x border-slate-200 px-3 font-semibold hover:bg-slate-50" @if ($offset === 0) aria-current="page" @endif>สัปดาห์นี้</a>
                 <a href="{{ $week($offset + 1) }}" class="flex h-full items-center px-3 hover:bg-slate-50" aria-label="สัปดาห์หน้า">›</a>
             </nav>
-            <h2 class="text-[17px] font-semibold text-slate-900">{{ $label }}</h2>
+            <h2 class="text-lg font-semibold text-slate-900">{{ $label }}</h2>
             @if ($todayText)
-                <p class="inline-flex items-center gap-1.5 text-[13px] text-slate-600"><span class="h-2 w-2 rounded-full bg-[#0B1F3A]" aria-hidden="true"></span>วันนี้ <b class="font-semibold text-slate-900">{{ $todayText }}</b></p>
+                <p class="inline-flex items-center gap-1.5 text-xs text-slate-600"><span class="h-2 w-2 rounded-full bg-[#0B1F3A]" aria-hidden="true"></span>วันนี้ <b class="font-semibold text-slate-900">{{ $todayText }}</b></p>
             @endif
             <div class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label="กรองตามสถานะรอบส่ง">
                 <span class="text-xs text-slate-500">สถานะรอบส่ง</span>
                 @foreach ($states as $s)
                     <button type="button" @click="filter = filter === '{{ $s['key'] }}' ? '' : '{{ $s['key'] }}'" :aria-pressed="(filter === '{{ $s['key'] }}').toString()"
                             :class="filter === '{{ $s['key'] }}' ? 'underline decoration-2 underline-offset-4' : ''"
-                            class="inline-flex min-h-8 items-center gap-1.5 text-[13px] text-slate-600 hover:text-slate-900">
+                            class="inline-flex min-h-8 items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900">
                         <span class="h-2 w-2 rounded-full" style="background: {{ $s['color'] }}" aria-hidden="true"></span>{{ $s['label'] }}
                         <span class="font-semibold text-slate-900">{{ $s['n'] }}</span>
                     </button>
@@ -56,9 +56,9 @@
                 @foreach ($days as $d)
                     <section class="flex w-60 shrink-0 flex-col border-l border-slate-200 first:border-l-0 xl:w-auto xl:min-h-0 {{ $d['today'] ? 'bg-[#f3f6fa] shadow-[inset_0_0_0_1px_#0B1F3A]' : ($d['past'] ? 'bg-slate-50' : '') }}"
                              aria-label="{{ $d['short'] }} {{ $d['n'] }}{{ $d['today'] ? ' (วันนี้)' : ($d['past'] ? ' (ผ่านไปแล้ว)' : '') }}" @if ($d['today']) aria-current="date" @endif>
-                        <h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-[13px] font-semibold {{ $d['today'] ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white' : ($d['past'] ? 'border-slate-200 text-slate-400' : 'border-slate-200 text-slate-600') }}">
+                        <h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-xs font-semibold {{ $d['today'] ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white' : ($d['past'] ? 'border-slate-200 text-slate-400' : 'border-slate-200 text-slate-600') }}">
                             <span class="whitespace-nowrap">{{ $d['short'] }} <span class="{{ $d['today'] ? 'text-white' : ($d['past'] ? 'text-slate-400' : 'text-slate-900') }}">{{ $d['n'] }}</span></span>
-                            @if ($d['today'])<span class="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold leading-none text-white ring-1 ring-inset ring-white/30">วันนี้</span>@endif
+                            @if ($d['today'])<span class="rounded-full bg-white/15 px-2 py-0.5 text-xs font-semibold leading-none text-white ring-1 ring-inset ring-white/30">วันนี้</span>@endif
                             @if (count($d['items']) + count($d['delivered']))<span class="ml-auto whitespace-nowrap text-xs font-normal {{ $d['today'] ? 'text-slate-300' : 'text-slate-500' }}">{{ count($d['items']) ? 'ค้าง '.count($d['items']).' รอบ' : 'ส่งครบแล้ว' }}</span>@endif
                         </h3>
                         <ul class="flex flex-col gap-2 p-1.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
@@ -87,7 +87,7 @@
                                 </li>
                             @endforeach
                             @if (! count($d['items']))
-                                <li x-show="filter !== 'delivered'" class="py-6 text-center text-[13px] text-slate-500">{{ count($d['delivered']) ? 'ไม่มีงานค้าง' : 'ไม่มีรอบส่ง' }}</li>
+                                <li x-show="filter !== 'delivered'" class="py-6 text-center text-xs text-slate-500">{{ count($d['delivered']) ? 'ไม่มีงานค้าง' : 'ไม่มีรอบส่ง' }}</li>
                             @endif
                             {{-- delivered: only when "ส่งถึงแล้ว" is picked above (the week opens on the work still to do), one line each --}}
                             @if (count($d['delivered']))
@@ -117,15 +117,15 @@
                 <template x-if="sel">
                     <div class="flex flex-col xl:min-h-0 xl:flex-1">
                         <div class="border-b border-slate-200 px-4 pb-4 pt-3">
-                            <button type="button" @click="sel = null" class="-ml-1 rounded-md px-1 py-1 text-[13px] font-semibold text-[#1268bd] hover:bg-slate-50" aria-label="ปิดรายละเอียด">✕ ปิด</button>
+                            <button type="button" @click="sel = null" class="btn btn-ghost btn-xs -ml-1 text-[#1268bd]" aria-label="ปิดรายละเอียด">✕ ปิด</button>
                             <p class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span class="rounded-md px-2 py-1 text-xs font-semibold" :style="'color: ' + sel.color + '; background: ' + sel.color + '14'" x-text="sel.state"></span>
                                 <span class="text-xs text-slate-500" x-text="'ส่งมอบรอบ ' + sel.round + ' · ' + sel.when"></span>
                             </p>
-                            <h3 class="mt-2 text-[17px] font-semibold leading-snug text-slate-900" x-text="sel.name"></h3>
-                            <p class="mt-2 rounded-lg px-3 py-2 text-[13px] font-semibold" :class="sel.done ? 'bg-emerald-50 text-[#047857]' : (sel.status === 'rejected' ? 'bg-red-50 text-[#b91c1c]' : 'bg-teal-50 text-[#0f766e]')"
+                            <h3 class="mt-2 text-lg font-semibold leading-snug text-slate-900" x-text="sel.name"></h3>
+                            <p class="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" :class="sel.done ? 'bg-emerald-50 text-[#047857]' : (sel.status === 'rejected' ? 'bg-red-50 text-[#b91c1c]' : 'bg-teal-50 text-[#0f766e]')"
                                x-text="sel.done ? '✓ ส่งถึงแล้ว · ครบทุกขั้น' : 'ต่อไป: ' + sel.next + ' · ทำแล้ว ' + sel.stepsDone + '/4 ขั้น'"></p>
-                            <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px] leading-snug">
+                            <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs leading-snug">
                                 <dt class="text-slate-500">เลข SO</dt><dd class="font-medium text-slate-900" x-text="sel.project"></dd>
                                 <dt class="text-slate-500">สถานที่ส่ง</dt>
                                 <dd class="min-w-0">
@@ -141,10 +141,10 @@
                         </div>
                         <div class="flex flex-col gap-5 p-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
                             <div>
-                                <h4 class="mb-2 text-[13px] font-semibold text-slate-700">ขั้นตอน</h4>
+                                <h4 class="mb-2 text-xs font-semibold text-slate-700">ขั้นตอน</h4>
                                 <ol class="flex flex-col gap-2">
                                     @foreach ($steps as $k => $label)
-                                        <li class="flex items-center gap-2.5 text-[13px]" :class="sel.step.n > {{ $k }} || sel.step.n === {{ $k }} ? 'text-slate-900' : 'text-slate-400'">
+                                        <li class="flex items-center gap-2.5 text-xs" :class="sel.step.n > {{ $k }} || sel.step.n === {{ $k }} ? 'text-slate-900' : 'text-slate-400'">
                                             <span class="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-white"
                                                   :class="sel.step.n > {{ $k }} ? 'bg-[#0f766e]' : (sel.step.n === {{ $k }} && sel.status !== 'rejected' ? 'bg-[#5eead4]' : 'bg-slate-200')">
                                                 <svg x-show="sel.step.n > {{ $k }}" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
@@ -153,7 +153,7 @@
                                     @endforeach
                                 </ol>
                             </div>
-                            <ul x-show="sel.cabinets.length" class="divide-y divide-slate-100 text-[13px]">
+                            <ul x-show="sel.cabinets.length" class="divide-y divide-slate-100 text-xs">
                                 <template x-for="c in sel.cabinets" :key="c.id">
                                     <li class="flex items-baseline justify-between gap-2 py-1.5"><span class="min-w-0 truncate"><b class="font-medium text-slate-900" x-text="c.name"></b> <span class="text-slate-500" x-text="c.model"></span></span><span class="shrink-0 text-xs" :class="c.packed ? 'text-[#047857]' : 'text-slate-500'" x-text="c.packed ? 'ห่อแล้ว' : 'ยังไม่ห่อ'"></span></li>
                                 </template>
@@ -163,7 +163,7 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
                             <a :href="sel.manage" class="col-span-2 flex h-10 items-center justify-center rounded-lg bg-[#0f766e] text-sm font-semibold text-white hover:bg-[#115e59]">จัดการรอบนี้</a>
-                            <a x-show="sel.driverUrl" :href="sel.driverUrl" target="_blank" rel="noopener" class="col-span-2 flex h-9 items-center justify-center rounded-lg border border-slate-300 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">ลิงก์คนขับ</a>
+                            <a x-show="sel.driverUrl" :href="sel.driverUrl" target="_blank" rel="noopener" class="col-span-2 flex h-9 items-center justify-center rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">ลิงก์คนขับ</a>
                         </div>
                     </div>
                 </template>

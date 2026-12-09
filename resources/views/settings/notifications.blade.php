@@ -23,9 +23,9 @@
             <div x-data="pushDevice(@js(['key' => config('services.webpush.public_key'), 'sw' => asset('sw.js'), 'subscribe' => route('push.subscribe'), 'test' => route('push.test')]))" class="space-y-2 text-sm">
                 <p x-text="message" :class="ok ? 'text-emerald-700' : 'text-slate-600'"></p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" x-show="supported && !on" @click="enable()" :disabled="busy" class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">เปิดการแจ้งเตือนบนเครื่องนี้</button>
-                    <button type="button" x-show="on" @click="disable()" :disabled="busy" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">ปิดบนเครื่องนี้</button>
-                    <button type="button" x-show="on" @click="test()" :disabled="busy" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">ส่งทดสอบ</button>
+                    <button type="button" x-show="supported && !on" @click="enable()" :disabled="busy" class="btn btn-primary btn-sm">เปิดการแจ้งเตือนบนเครื่องนี้</button>
+                    <button type="button" x-show="on" @click="disable()" :disabled="busy" class="btn btn-secondary btn-sm text-slate-700">ปิดบนเครื่องนี้</button>
+                    <button type="button" x-show="on" @click="test()" :disabled="busy" class="btn btn-secondary btn-sm text-slate-700">ส่งทดสอบ</button>
                 </div>
             </div>
         </x-card>
@@ -60,7 +60,7 @@
                 </fieldset>
 
                 <div class="flex justify-end pt-2">
-                    <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">บันทึก</button>
+                    <button type="submit" class="btn btn-primary">บันทึก</button>
                 </div>
             </form>
         </x-card>

@@ -19,13 +19,13 @@
                             <form method="POST" action="{{ route('settings.automation.rules.toggle', $rule) }}">@csrf @method('PATCH')
                                 <button class="text-xs font-medium text-blue-600 hover:underline">{{ $rule->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}</button>
                             </form>
-                            <form method="POST" action="{{ route('settings.automation.rules.destroy', $rule) }}" onsubmit="return confirm('ลบกฎนี้?')">@csrf @method('DELETE')
+                            <form method="POST" action="{{ route('settings.automation.rules.destroy', $rule) }}" data-confirm="ลบกฎนี้?" data-confirm-ok="ลบกฎ">@csrf @method('DELETE')
                                 <button class="text-xs font-medium text-red-600 hover:underline">ลบ</button>
                             </form>
                         </div>
                     </div>
                 @empty
-                    <p class="px-5 py-4 text-sm text-slate-400">ยังไม่มีกฎ</p>
+                    <x-empty-state compact icon="rule" title="ยังไม่มีกฎ" />
                 @endforelse
             </div>
 
@@ -56,7 +56,7 @@
                     </select>
                 </div>
                 <div class="flex items-end justify-end">
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">+ เพิ่มกฎ</button>
+                    <button type="submit" class="btn btn-primary">+ เพิ่มกฎ</button>
                 </div>
             </form>
         </x-card>
@@ -73,13 +73,13 @@
                             <form method="POST" action="{{ route('settings.automation.limits.toggle', $limit) }}">@csrf @method('PATCH')
                                 <button class="text-xs font-medium text-blue-600 hover:underline">{{ $limit->is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}</button>
                             </form>
-                            <form method="POST" action="{{ route('settings.automation.limits.destroy', $limit) }}" onsubmit="return confirm('ลบกฎนี้?')">@csrf @method('DELETE')
+                            <form method="POST" action="{{ route('settings.automation.limits.destroy', $limit) }}" data-confirm="ลบกฎนี้?" data-confirm-ok="ลบกฎ">@csrf @method('DELETE')
                                 <button class="text-xs font-medium text-red-600 hover:underline">ลบ</button>
                             </form>
                         </div>
                     </div>
                 @empty
-                    <p class="px-5 py-4 text-sm text-slate-400">ยังไม่มีกฎ</p>
+                    <x-empty-state compact icon="rule" title="ยังไม่มีกฎ" />
                 @endforelse
             </div>
 
@@ -99,7 +99,7 @@
                     </select>
                 </div>
                 <div class="flex justify-end">
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">+ เพิ่มกฎ</button>
+                    <button type="submit" class="btn btn-primary">+ เพิ่มกฎ</button>
                 </div>
             </form>
         </x-card>

@@ -8,7 +8,7 @@
 <template x-if="newProject">
     <div class="fixed inset-0 z-[55] flex items-start justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="สร้างโครงการใหม่">
         <div class="absolute inset-0 bg-slate-900/40" @click="newProject = null"></div>
-        <form @submit.prevent="createProject()" class="relative w-full max-w-lg space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <form @submit.prevent="createProject()" class="card rounded-2xl relative w-full max-w-lg space-y-3 p-5 shadow-2xl">
             <div class="flex items-center justify-between"><h3 class="text-base font-semibold text-slate-900">สร้างโครงการใหม่</h3>
                 <button type="button" @click="newProject = null" class="text-2xl leading-none text-slate-400 hover:text-slate-600" aria-label="ปิด">&times;</button></div>
             <div class="grid gap-3 sm:grid-cols-[9rem_1fr]">
@@ -28,16 +28,18 @@
                     <select x-model="newProject.managerId" class="mt-1 w-full rounded-lg border-slate-300 text-sm"><option value="">—</option><template x-for="m in managers" :key="m.id"><option :value="m.id" x-text="m.name"></option></template></select></label>
                 <label class="text-xs font-semibold text-slate-600">ประเภทงาน
                     <select x-model="newProject.jobTypeId" class="mt-1 w-full rounded-lg border-slate-300 text-sm"><option value="">—</option><template x-for="j in jobTypes" :key="'nj' + j.id"><option :value="j.id" x-text="j.name"></option></template></select></label>
+                <label class="text-xs font-semibold text-slate-600">ทีม
+                    <select x-model="newProject.teamId" class="mt-1 w-full rounded-lg border-slate-300 text-sm"><option value="">—</option><template x-for="t in teams" :key="'nt' + t.id"><option :value="t.id" x-text="t.name"></option></template></select></label>
                 <label x-show="perms.finance" class="text-xs font-semibold text-slate-600">มูลค่างาน (บาท)<input inputmode="decimal" x-model="newProject.contractValue" maxlength="20" placeholder="1,250,000" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></label>
                 <label x-show="perms.finance" class="text-xs font-semibold text-slate-600">Margin (บาท)<input inputmode="decimal" x-model="newProject.margin" maxlength="20" placeholder="225,000" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                    <span x-show="marginPct(newProject)" class="text-[12px] font-normal text-slate-400" x-text="'คิดเป็น ' + marginPct(newProject)"></span></label>
+                    <span x-show="marginPct(newProject)" class="text-xs font-normal text-slate-400" x-text="'คิดเป็น ' + marginPct(newProject)"></span></label>
                 <label x-show="boards.length > 1" class="text-xs font-semibold text-slate-600">บอร์ด
                     <select x-model="newProject.boardId" class="mt-1 w-full rounded-lg border-slate-300 text-sm"><template x-for="b in boards" :key="b.id"><option :value="b.id === 'main' ? '' : b.id" x-text="b.name"></option></template></select></label>
             </div>
-            <p class="text-[12px] text-slate-400">สร้างแล้วเพิ่มตู้และแผนกได้ในหน้าต่างโครงการ (ข้อมูลอื่น เช่น PO / เงื่อนไขชำระเงิน แก้ได้ที่หน้าโครงการ)</p>
+            <p class="text-xs text-slate-400">สร้างแล้วเพิ่มตู้และแผนกได้ในหน้าต่างโครงการ (ข้อมูลอื่น เช่น PO / เงื่อนไขชำระเงิน แก้ได้ที่หน้าโครงการ)</p>
             <div class="flex justify-end gap-2">
-                <button type="button" @click="newProject = null" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">ยกเลิก</button>
-                <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">สร้าง</button>
+                <button type="button" @click="newProject = null" class="btn btn-secondary btn-sm text-slate-700">ยกเลิก</button>
+                <button class="btn btn-primary">สร้าง</button>
             </div>
         </form>
     </div>
@@ -68,8 +70,8 @@
                         <template x-for="p in trash" :key="p.id">
                             <div class="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
                                 <span class="shrink-0 font-semibold" x-text="p.so"></span><span class="min-w-0 flex-1 truncate text-slate-600" x-text="p.title"></span>
-                                <span class="shrink-0 text-[12px] text-slate-400" x-text="fmtDateTime(p.at)"></span>
-                                <button type="button" @click="restoreProject(p)" class="shrink-0 rounded-lg border border-slate-300 px-2 py-0.5 text-xs font-semibold text-blue-600 hover:bg-blue-50">กู้คืน</button>
+                                <span class="shrink-0 text-xs text-slate-400" x-text="fmtDateTime(p.at)"></span>
+                                <button type="button" @click="restoreProject(p)" class="btn btn-secondary btn-xs shrink-0 text-blue-600">กู้คืน</button>
                             </div>
                         </template>
                         <p x-show="!trash.length" class="py-6 text-center text-xs text-slate-400">ถังขยะว่าง</p>
@@ -99,7 +101,7 @@
 <template x-if="statusPop">
     <div class="fixed inset-0 z-[65]" @click="statusPop = null">
         <div class="absolute w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" :style="'top:' + statusPop.top + 'px;left:' + statusPop.left + 'px'" @click.stop role="listbox" aria-label="เลือกสถานะ">
-            <p class="px-2 pb-1 pt-0.5 text-[12px] font-bold text-slate-400" x-text="statusPop.cabId ? 'สถานะตู้' : 'สถานะโครงการ'"></p>
+            <p class="px-2 pb-1 pt-0.5 text-xs font-bold text-slate-400" x-text="statusPop.cabId ? 'สถานะตู้' : 'สถานะโครงการ'"></p>
             <button type="button" @click="pickStatus('')" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50" x-text="statusPop.cabId ? '⟳ อัตโนมัติ (จากงานในตู้)' : '⟳ ตามสถานะ PMO'"></button>
             <template x-for="s in statuses" :key="s.id">
                 <button type="button" @click="pickStatus(s.id)" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-50">
@@ -138,7 +140,7 @@
                 <p class="line-clamp-2 min-w-0 flex-1 text-sm font-bold leading-snug text-slate-900">
                     <span x-text="ship.t.so"></span> <span class="font-semibold text-slate-600" x-text="ship.t.title"></span><span x-show="ship.round" class="whitespace-nowrap text-teal-800" x-text="' · รอบ ' + ship.round"></span>
                 </p>
-                <a :href="shipFullUrl()" target="_blank" rel="noopener" class="inline-flex h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 hover:underline">
+                <a :href="shipFullUrl()" target="_blank" rel="noopener" class="btn btn-ghost shrink-0 text-teal-700 hover:underline">
                     <span class="hidden sm:inline">เปิดหน้างานจัดส่ง</span><span class="sm:hidden">เต็มหน้า</span>&nbsp;↗
                 </a>
                 <button type="button" x-ref="shipClose" @click="closeShip()" x-init="$nextTick(() => $el.focus())" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600" aria-label="ปิดหน้าต่างรอบส่ง">
@@ -150,11 +152,11 @@
             <div class="relative min-h-0 flex-1">
                 {{-- while it loads: the shape of a round's card --}}
                 <div x-show="!ship.loaded && !ship.failed" class="absolute inset-0 space-y-3 p-4" role="status" aria-label="กำลังโหลดรอบส่ง">
-                    <div class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 motion-safe:animate-pulse">
-                        <div class="h-4 w-2/3 rounded bg-slate-200"></div>
-                        <div class="h-3 w-1/3 rounded bg-slate-200"></div>
-                        <div class="grid max-w-md grid-cols-4 gap-1.5"><div class="h-1.5 rounded-full bg-slate-200"></div><div class="h-1.5 rounded-full bg-slate-200"></div><div class="h-1.5 rounded-full bg-slate-200"></div><div class="h-1.5 rounded-full bg-slate-200"></div></div>
-                        <div class="flex gap-2"><div class="h-11 w-28 rounded-lg bg-slate-200"></div><div class="h-11 w-24 rounded-lg bg-slate-200"></div></div>
+                    <div class="card shadow-none space-y-3 p-4" aria-hidden="true">
+                        <div class="skeleton h-4 w-2/3"></div>
+                        <div class="skeleton h-3 w-1/3"></div>
+                        <div class="grid max-w-md grid-cols-4 gap-1.5"><div class="skeleton h-1.5 rounded-full"></div><div class="skeleton h-1.5 rounded-full"></div><div class="skeleton h-1.5 rounded-full"></div><div class="skeleton h-1.5 rounded-full"></div></div>
+                        <div class="flex gap-2"><div class="skeleton h-11 w-28 rounded-lg"></div><div class="skeleton h-11 w-24 rounded-lg"></div></div>
                     </div>
                     <p class="text-center text-sm text-slate-500">กำลังโหลดรอบส่ง…</p>
                 </div>
@@ -162,8 +164,8 @@
                     <p class="text-base font-semibold text-slate-900">โหลดรอบส่งไม่สำเร็จ</p>
                     <p class="text-sm text-slate-600">อินเทอร์เน็ตอาจช้าหรือหลุด ลองใหม่อีกครั้ง หรือเปิดหน้างานจัดส่งแทน</p>
                     <div class="flex flex-wrap justify-center gap-2">
-                        <button type="button" @click="retryShip()" class="inline-flex h-11 items-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800">ลองใหม่</button>
-                        <a :href="shipFullUrl()" target="_blank" rel="noopener" class="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">เปิดหน้างานจัดส่ง ↗</a>
+                        <button type="button" @click="retryShip()" class="btn btn-success">ลองใหม่</button>
+                        <a :href="shipFullUrl()" target="_blank" rel="noopener" class="btn btn-secondary h-11">เปิดหน้างานจัดส่ง ↗</a>
                     </div>
                 </div>
                 <iframe x-ref="shipFrame" allow="web-share; clipboard-write" :src="ship.url" @load="shipLoaded($el)" class="h-full w-full border-0 transition-opacity" :class="ship.loaded ? 'opacity-100' : 'opacity-0'" :title="'รอบส่งของ ' + ship.t.so + ' ' + ship.t.title"></iframe>
@@ -180,7 +182,7 @@
 <template x-if="cabDialog">
     <div class="fixed inset-0 z-[55] flex items-start justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="เพิ่มตู้">
         <div class="absolute inset-0 bg-slate-900/40" @click="cabDialog = null"></div>
-        <form @submit.prevent="addCabinet()" class="relative flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <form @submit.prevent="addCabinet()" class="card rounded-2xl relative flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                 <h3 class="text-base font-semibold text-slate-900">เพิ่มตู้</h3>
                 <button type="button" @click="cabDialog = null" class="text-2xl leading-none text-slate-400 hover:text-slate-600" aria-label="ปิด">&times;</button>
@@ -209,7 +211,7 @@
                                 <span>เริ่ม</span><input type="date" x-model="deptRange(cabDialog, dp).start" data-span-start class="h-8 rounded-lg border-slate-300 py-0 text-xs">
                                 <span>ส่ง</span><input type="date" x-model="deptRange(cabDialog, dp).due" data-span-due class="h-8 rounded-lg border-slate-300 py-0 text-xs">
                                 <input type="number" min="1" max="999" inputmode="numeric" data-span-days :value="workDaysBetween(deptRange(cabDialog, dp).start, deptRange(cabDialog, dp).due)" aria-label="จำนวนวันทำงาน" title="จำนวนวันทำงาน (ไม่นับเสาร์-อาทิตย์) — ไม่ใส่วันเริ่ม = เริ่มวันนี้" class="h-8 w-14 rounded-lg border-slate-300 py-0 text-xs"><span>วัน</span>
-                                <span x-show="stageOf(cur, dp) && stageOf(cur, dp).end" class="text-[12px] text-slate-400">(ช่วงเดิมของแผนกนี้)</span>
+                                <span x-show="stageOf(cur, dp) && stageOf(cur, dp).end" class="text-xs text-slate-400">(ช่วงเดิมของแผนกนี้)</span>
                             </div>
                         </template>
                         <p x-show="!chosenDepts(cabDialog).length" class="text-slate-400">เลือกแผนกให้งานด้านล่างก่อน</p>
@@ -229,8 +231,8 @@
                             <template x-for="s in templateOf(cabDialog.templateId).subtasks" :key="s.id">
                                 <div class="flex items-center gap-2 px-3 py-1.5 text-xs">
                                     <span class="min-w-0 flex-1"><span class="block truncate"><span class="text-slate-400" x-text="s.task + ' › '"></span><span class="font-medium text-slate-800" x-text="s.name"></span></span>
-                                    <span x-show="s.rejected" class="block truncate text-[12px] font-medium text-red-600" x-text="'⛔ ' + s.rejected" :title="s.rejected"></span></span>
-                                    <span class="shrink-0 text-[12px] text-slate-400" x-text="'☑ ' + s.checklists"></span>
+                                    <span x-show="s.rejected" class="block truncate text-xs font-medium text-red-600" x-text="'⛔ ' + s.rejected" :title="s.rejected"></span></span>
+                                    <span class="shrink-0 text-xs text-slate-400" x-text="'☑ ' + s.checklists"></span>
                                     <select x-model="cabDialog.assign[s.id]" class="h-7 w-40 shrink-0 rounded-lg border-slate-300 py-0 text-xs">
                                         <option value="">— ยังไม่จ่าย —</option>
                                         <template x-for="d in departments" :key="s.id + d.id"><option :value="d.id" x-text="d.name" :selected="cabDialog.assign[s.id] === d.id"></option></template>
@@ -243,8 +245,8 @@
             </div>
             <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
                 <span class="mr-auto text-xs text-slate-400" x-text="Object.values(cabDialog.assign).filter((v) => v).length + ' งานย่อยจะถูกจ่ายให้แผนก (แจ้งเตือนแผนกทันที)'"></span>
-                <button type="button" @click="cabDialog = null" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">ยกเลิก</button>
-                <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">เพิ่มตู้</button>
+                <button type="button" @click="cabDialog = null" class="btn btn-secondary btn-sm text-slate-700">ยกเลิก</button>
+                <button class="btn btn-primary">เพิ่มตู้</button>
             </div>
         </form>
     </div>
@@ -254,13 +256,13 @@
 <template x-if="pick">
     <div class="fixed inset-0 z-[56] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="pick-title" @keydown.escape.window="pick = null">
         <div class="absolute inset-0 bg-ae-navy/70" @click="pick = null"></div>
-        <div class="relative flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="card rounded-2xl relative flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
             <div class="flex items-start gap-3 px-6 pb-4 pt-5">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF4FF] text-[#0F4C81]">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 11 3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
                 </span>
                 <div class="min-w-0 flex-1">
-                    <h2 id="pick-title" class="text-base font-bold text-ae-navy" x-text="'รับงาน · ' + deptOf(pick.deptId).name"></h2>
+                    <h2 id="pick-title" class="text-base font-semibold text-ae-navy" x-text="'รับงาน · ' + deptOf(pick.deptId).name"></h2>
                     <p class="mt-0.5 truncate text-sm text-slate-500"
                        x-text="[pick.t.so, pick.t.title].filter(Boolean).join(' · ') + ' · รอรับ ' + pickTotal() + ' งาน ใน ' + pickCabinets(pick.t, pick.deptId).length + ' ตู้'"></p>
                 </div>
@@ -271,7 +273,7 @@
 
             <div class="space-y-2 border-y border-slate-100 bg-slate-50 px-6 py-2.5 text-sm">
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold" role="group" aria-label="แสดงแบบ">
+                    <div class="card rounded-lg shadow-none inline-flex p-0.5 text-xs font-semibold" role="group" aria-label="แสดงแบบ">
                         <button type="button" @click="pick.view = 'cabinet'" :aria-pressed="pick.view === 'cabinet'" class="rounded-md px-2.5 py-1" :class="pick.view === 'cabinet' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'">ตามตู้</button>
                         <button type="button" @click="pick.view = 'work'" :aria-pressed="pick.view === 'work'" class="rounded-md px-2.5 py-1" :class="pick.view === 'work' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'">ตามงาน</button>
                     </div>
@@ -335,7 +337,7 @@
                                     <span class="text-sm font-bold text-slate-900" x-text="c.mo"></span>
                                     <span class="min-w-0 truncate text-sm text-slate-500" x-text="c.name"></span>
                                 </button>
-                                <span x-show="c.rows.some((r) => r.soon)" class="shrink-0 rounded-md bg-amber-100 px-1.5 text-[12px] font-semibold text-amber-800">ใกล้ส่ง</span>
+                                <span x-show="c.rows.some((r) => r.soon)" class="shrink-0 rounded-md bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">ใกล้ส่ง</span>
                                 <span class="shrink-0 text-xs text-slate-500" x-text="c.rows.filter((r) => pick.on[r.id]).length + '/' + c.rows.length + ' งาน'"></span>
                             </div>
                             <div x-show="pickCabOpen(c)" class="pb-1.5">
@@ -359,8 +361,8 @@
 
             <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
                 <p class="mr-auto max-w-xs text-xs text-slate-500">งานที่ไม่ได้เลือกจะยังรอรับอยู่ กลับมารับภายหลังได้</p>
-                <button type="button" @click="pickSend('reject')" :disabled="!pickIds().length" class="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40">ไม่รับที่เลือก…</button>
-                <button type="button" @click="pickSend('accept')" :disabled="!pickIds().length" class="rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-semibold text-white hover:bg-ae-navy disabled:cursor-not-allowed disabled:opacity-40" x-text="'รับงาน ' + pickIds().length + ' งาน'"></button>
+                <button type="button" @click="pickSend('reject')" :disabled="!pickIds().length" class="btn btn-danger-outline">ไม่รับที่เลือก…</button>
+                <button type="button" @click="pickSend('accept')" :disabled="!pickIds().length" class="btn btn-primary" x-text="'รับงาน ' + pickIds().length + ' งาน'"></button>
             </div>
         </div>
     </div>
@@ -370,7 +372,7 @@
 <template x-if="dispatch">
     <div class="fixed inset-0 z-[55] flex items-start justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="จ่ายงาน">
         <div class="absolute inset-0 bg-slate-900/40" @click="dispatch = null"></div>
-        <div class="relative flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div class="card rounded-2xl relative flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                 <h3 x-show="!dispatch.preset" class="text-base font-semibold text-slate-900">จ่ายงานที่ยังไม่มีแผนก</h3>
                 <div x-show="dispatch.preset" class="flex items-center gap-2">
@@ -390,7 +392,7 @@
                                 <span>เริ่ม</span><input type="date" x-model="deptRange(dispatch, dp).start" data-span-start class="h-8 rounded-lg border-slate-300 py-0 text-xs">
                                 <span>ส่ง</span><input type="date" x-model="deptRange(dispatch, dp).due" data-span-due class="h-8 rounded-lg border-slate-300 py-0 text-xs">
                                 <input type="number" min="1" max="999" inputmode="numeric" data-span-days :value="workDaysBetween(deptRange(dispatch, dp).start, deptRange(dispatch, dp).due)" aria-label="จำนวนวันทำงาน" title="จำนวนวันทำงาน (ไม่นับเสาร์-อาทิตย์) — ไม่ใส่วันเริ่ม = เริ่มวันนี้" class="h-8 w-14 rounded-lg border-slate-300 py-0 text-xs"><span>วัน</span>
-                                <span x-show="stageOf(cur, dp) && stageOf(cur, dp).end" class="text-[12px] text-slate-400">(ช่วงเดิมของแผนกนี้)</span>
+                                <span x-show="stageOf(cur, dp) && stageOf(cur, dp).end" class="text-xs text-slate-400">(ช่วงเดิมของแผนกนี้)</span>
                             </div>
                         </template>
                         <p x-show="!chosenDepts(dispatch).length" class="text-slate-400">เลือกแผนกให้งานด้านล่างก่อน</p>
@@ -408,8 +410,8 @@
                                 <label class="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50" :class="dispatch.picked[g.key] ? 'bg-blue-50/60' : ''">
                                     <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-blue-600" :checked="!!dispatch.picked[g.key]" @change="dispatch.picked = { ...dispatch.picked, [g.key]: $event.target.checked }">
                                     <span class="min-w-0 flex-1"><span class="block truncate"><span class="text-xs text-slate-400" x-text="g.task + ' › '"></span><span class="font-medium text-slate-800" x-text="g.name"></span></span>
-                                        <span x-show="g.rejected" class="block truncate text-[12px] font-medium text-red-600" x-text="'⛔ ' + g.rejected" :title="g.rejected"></span></span>
-                                    <span x-show="g.usual" class="shrink-0 rounded-full px-2 text-[12px]" :class="g.usual === dispatch.preset ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'" x-text="'ปกติ: ' + (g.usual ? deptOf(g.usual).name : '')" title="แผนกที่งานนี้มักได้รับในตู้อื่น"></span>
+                                        <span x-show="g.rejected" class="block truncate text-xs font-medium text-red-600" x-text="'⛔ ' + g.rejected" :title="g.rejected"></span></span>
+                                    <span x-show="g.usual" class="badge shrink-0" :class="g.usual === dispatch.preset ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'" x-text="'ปกติ: ' + (g.usual ? deptOf(g.usual).name : '')" title="แผนกที่งานนี้มักได้รับในตู้อื่น"></span>
                                     <span class="shrink-0 text-xs text-slate-500" x-text="g.ids.length + ' ตู้ · ☑ ' + g.checklists"></span>
                                 </label>
                             </template>
@@ -430,8 +432,8 @@
                         <template x-for="s in c.free" :key="s.id">
                             <div class="flex items-center gap-2 px-3 py-1.5 text-xs">
                                 <span class="min-w-0 flex-1"><span class="block truncate"><span class="text-slate-400" x-text="s.task + ' › '"></span><span class="font-medium text-slate-800" x-text="s.name"></span></span>
-                                    <span x-show="s.rejected" class="block truncate text-[12px] font-medium text-red-600" x-text="'⛔ ' + s.rejected" :title="s.rejected"></span></span>
-                                <span class="shrink-0 text-[12px] text-slate-400" x-text="'☑ ' + s.checklists"></span>
+                                    <span x-show="s.rejected" class="block truncate text-xs font-medium text-red-600" x-text="'⛔ ' + s.rejected" :title="s.rejected"></span></span>
+                                <span class="shrink-0 text-xs text-slate-400" x-text="'☑ ' + s.checklists"></span>
                                 <select x-model="dispatch.assign[s.id]" class="h-7 w-40 shrink-0 rounded-lg border-slate-300 py-0 text-xs">
                                     <option value="">— ยังไม่จ่าย —</option>
                                     <template x-for="d in departments" :key="s.id + d.id"><option :value="d.id" x-text="d.name" :selected="dispatch.assign[s.id] === d.id"></option></template>
@@ -448,8 +450,8 @@
             </div>
             <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
                 <span class="mr-auto text-xs text-slate-400" x-text="(dispatch.preset && !dispatch.perCabinet ? pickedCount() + ' งานย่อยจะถูกจ่ายให้ ' + deptOf(dispatch.preset).name : Object.values(dispatch.assign).filter((v) => v).length + ' งานย่อยจะถูกจ่าย') + ' (แจ้งเตือนแผนกทันที)'"></span>
-                <button type="button" @click="dispatch = null" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">ยกเลิก</button>
-                <button type="button" @click="sendDispatch()" :disabled="dispatch.preset && !dispatch.perCabinet ? !pickedCount() : !Object.values(dispatch.assign).some((v) => v)" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">จ่ายงาน</button>
+                <button type="button" @click="dispatch = null" class="btn btn-secondary btn-sm text-slate-700">ยกเลิก</button>
+                <button type="button" @click="sendDispatch()" :disabled="dispatch.preset && !dispatch.perCabinet ? !pickedCount() : !Object.values(dispatch.assign).some((v) => v)" class="btn btn-primary">จ่ายงาน</button>
             </div>
         </div>
     </div>
@@ -464,7 +466,7 @@
                  class="fixed inset-x-0 bottom-0 z-[81] flex max-h-[85dvh] flex-col rounded-t-2xl bg-white shadow-xl ring-1 ring-slate-200 sm:bottom-auto sm:inset-x-auto sm:max-h-[70vh] sm:w-[340px] sm:rounded-xl"
                  :style="window.innerWidth >= 640 ? 'left:' + dn.x + 'px;top:' + Math.max(8, Math.min(dn.y, window.innerHeight - 440)) + 'px' : ''">
             <header class="flex items-center gap-2 border-b border-slate-100 py-1 pl-4 pr-2">
-                <h3 class="min-w-0 flex-1 text-[15px] font-bold text-slate-900" x-text="'หมายเหตุ ' + fmtBE(dn.date)"></h3>
+                <h3 class="min-w-0 flex-1 text-base font-semibold text-slate-900" x-text="'หมายเหตุ ' + fmtBE(dn.date)"></h3>
                 <button type="button" @click="closeDayNotes()" aria-label="ปิด" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
@@ -477,8 +479,8 @@
                                 <textarea x-model="dn.editText" rows="3" maxlength="500" class="w-full rounded-lg border-slate-300 text-sm" aria-label="แก้หมายเหตุ"
                                           @keydown.enter.ctrl.prevent="saveDayNote(n)" @keydown.enter.meta.prevent="saveDayNote(n)"></textarea>
                                 <div class="mt-1 flex justify-end gap-2">
-                                    <button type="button" @click="dn.edit = null" class="h-10 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">ยกเลิก</button>
-                                    <button type="button" @click="saveDayNote(n)" :disabled="dn.busy || !dn.editText.trim()" class="h-10 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">บันทึก</button>
+                                    <button type="button" @click="dn.edit = null" class="btn btn-ghost text-slate-600">ยกเลิก</button>
+                                    <button type="button" @click="saveDayNote(n)" :disabled="dn.busy || !dn.editText.trim()" class="btn btn-success">บันทึก</button>
                                 </div>
                             </div>
                         </template>
@@ -487,9 +489,9 @@
                             <div class="flex items-start gap-1">
                                 <p class="min-w-0 flex-1 whitespace-pre-line break-words py-[11px] text-sm leading-[22px] text-slate-900" x-text="n.body"></p>
                                 <template x-if="n.mine">
-                                    <span class="-mr-2 flex shrink-0 text-[13px]">
-                                        <button type="button" @click="editDayNote(n)" class="h-11 rounded-md px-2.5 font-semibold text-slate-600 hover:bg-slate-100">แก้</button>
-                                        <button type="button" @click="deleteDayNote(n)" class="h-11 rounded-md px-2.5 font-semibold text-red-700 hover:bg-red-50">ลบ</button>
+                                    <span class="-mr-2 flex shrink-0 text-xs">
+                                        <button type="button" @click="editDayNote(n)" class="btn btn-ghost text-slate-600">แก้</button>
+                                        <button type="button" @click="deleteDayNote(n)" class="btn btn-ghost text-red-700 hover:bg-red-50">ลบ</button>
                                     </span>
                                 </template>
                             </div>
@@ -507,7 +509,7 @@
                 <div class="flex items-end gap-2">
                     <textarea id="dn-text" x-model="dn.text" rows="2" maxlength="500" placeholder="พิมพ์หมายเหตุ…" aria-label="หมายเหตุใหม่"
                               class="min-h-[2.75rem] flex-1 rounded-lg border-slate-300 text-sm" @keydown.enter.ctrl.prevent="addDayNote()" @keydown.enter.meta.prevent="addDayNote()"></textarea>
-                    <button type="submit" :disabled="dn.busy || !dn.text.trim()" class="h-11 shrink-0 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50" x-text="dn.busy ? 'กำลังบันทึก…' : 'เพิ่ม'"></button>
+                    <button type="submit" :disabled="dn.busy || !dn.text.trim()" class="btn btn-success shrink-0" x-text="dn.busy ? 'กำลังบันทึก…' : 'เพิ่ม'"></button>
                 </div>
                 <p x-show="dn.error" class="mt-2 text-sm text-red-700" x-text="dn.error" role="alert"></p>
             </form>

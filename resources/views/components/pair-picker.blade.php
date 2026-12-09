@@ -39,17 +39,17 @@
                 class="rounded-full border border-dashed border-slate-300 px-2 py-0.5 font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700"
                 x-text="chosen.length ? '⇄ แก้คู่เทียบ' : '＋ เทียบกับ…'"></button>
         <div x-show="open" x-cloak :style="pos" class="fixed z-50 flex flex-col rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
-            <p class="px-1 pb-1.5 text-[12px] font-semibold text-slate-500">{{ $hint }}</p>
+            <p class="px-1 pb-1.5 text-xs font-semibold text-slate-500">{{ $hint }}</p>
             <div class="min-h-0 flex-1 overflow-y-auto">
                 <template x-for="o in options" :key="o.id">
                     <div class="rounded-md hover:bg-slate-50">
                         <label class="flex cursor-pointer items-start gap-2 px-1.5 py-1.5">
                             <input type="checkbox" :value="o.id" x-model.number="sel" class="mt-0.5 rounded border-slate-300 text-blue-600">
-                            <span class="min-w-0 leading-snug"><span class="block text-[13px] text-slate-800" x-text="o.name"></span>
-                                <span class="text-[12px] text-slate-500" x-text="o.task + (o.dept ? ' · ' + o.dept : '')"></span></span>
+                            <span class="min-w-0 leading-snug"><span class="block text-xs text-slate-800" x-text="o.name"></span>
+                                <span class="text-xs text-slate-500" x-text="o.task + (o.dept ? ' · ' + o.dept : '')"></span></span>
                         </label>
                         {{-- how: take its items (tick them, they tick the source) or only follow them --}}
-                        <div x-show="sel.includes(o.id)" class="flex flex-wrap gap-1 pb-1.5 pl-7 pr-1.5 text-[12px]">
+                        <div x-show="sel.includes(o.id)" class="flex flex-wrap gap-1 pb-1.5 pl-7 pr-1.5 text-xs">
                             <button type="button" @click="view = view.filter((id) => id !== o.id); own = own.filter((id) => id !== o.id)" class="rounded-full px-2 py-0.5 ring-1"
                                     :class="!view.includes(o.id) && !own.includes(o.id) ? 'bg-blue-600 font-semibold text-white ring-blue-600' : 'text-slate-600 ring-slate-300 hover:bg-white'"
                                     title="ได้รายการเดียวกัน ติ๊กรับได้ (ติ๊กแล้วต้นทางถูกติ๊กด้วย) — เช่น คลังรับของจากจัดซื้อ">เทียบ/รับงาน</button>
@@ -65,8 +65,8 @@
                 <p x-show="!options.length" class="px-1.5 py-2 text-slate-400">ยังไม่มี Sub Task อื่น</p>
             </div>
             <div class="mt-1.5 flex shrink-0 justify-end gap-2 border-t border-slate-100 pt-2">
-                <button type="button" @click="open = false" class="rounded-md px-2.5 py-1 text-slate-600 hover:bg-slate-100">ยกเลิก</button>
-                <button type="button" @click="save()" :disabled="busy" class="rounded-md bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">บันทึก</button>
+                <button type="button" @click="open = false" class="btn btn-ghost btn-xs text-slate-600">ยกเลิก</button>
+                <button type="button" @click="save()" :disabled="busy" class="btn btn-primary btn-sm">บันทึก</button>
             </div>
         </div>
     @endif

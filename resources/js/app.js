@@ -21,6 +21,8 @@ import { registerWorkDays } from './work-days';
 import pmoProjectDates from './project-dates';
 import watchSession from './session-expiry';
 import pmWeek from './pm-week';
+import pageLoader from './page-loader';
+import registerConfirmSheet from './confirm-sheet';
 
 window.Alpine = Alpine;
 window.Sortable = Sortable;
@@ -58,6 +60,8 @@ Alpine.data('pushDevice', pushDevice);              // Settings > การแ�
 embedBridge();                                     // x-embed-layout pages inside Planning's รอบส่ง window
 registerWorkDays();                                // "จำนวนวัน" beside a Sub Task's start / due dates (work-days.js)
 watchSession();                                    // logged out (left open too long): back to log in, then to this page - before Alpine starts, so its first calls are watched too
+registerConfirmSheet();                             // every page: "are you sure?" as a sheet from the bottom (data-confirm / pmoConfirm)
+pageLoader();                                       // every page: the orange line along the top (and "กำลังโหลด…" when slow) while the next page comes
 pmWeek();                                           // dashboard สัปดาห์นี้: change the week without loading the whole page
 Alpine.start();
 
@@ -206,30 +210,52 @@ window.pmoShrinkImage = function (file, max = 1600) {
 window.initDatePickers = initDatePickers;
 
 /**
- * Small self-dismissing toast, for async save/delete/reorder feedback that
- * shouldn't block interaction the way alert() does. Plain CSS (not Tailwind
- * utilities) since this markup is built in JS and never scanned by Tailwind's
- * content globs.
+ * "บันทึกแล้ว" and the like (2026-12-04): a small capsule under the top bar, in the middle (#app-toast-container in
+ * layouts/app, where the page's own session('success') / ('error') is already drawn). Success goes by itself after a few
+ * seconds, an error stays longer and has ×; pointing at one holds it. Plain CSS (.app-toast in app.css): built here, not
+ * scanned by Tailwind.
  */
+const TOAST_ICON = {
+    success: '<path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
+    error: '<path stroke-linecap="round" d="M12 7v6.5M12 17h.01"/>',
+    warning: '<path stroke-linecap="round" d="M12 7v6.5M12 17h.01"/>',
+    info: '<path stroke-linecap="round" d="M12 11v6M12 7.5h.01"/>',
+};
+const TOAST_LIFE = { success: 3500, info: 4500, warning: 6000, error: 8000 };
+
+function armToast(toast, type) {
+    let timer;
+    const drop = () => { clearTimeout(timer); toast.classList.remove('app-toast-show'); setTimeout(() => toast.remove(), 220); };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(drop, TOAST_LIFE[type] || 4000); };
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', arm);
+    toast.querySelector('.app-toast-close')?.addEventListener('click', drop);
+    requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('app-toast-show')));
+    arm();
+}
+
 function showToast(message, type = 'success') {
+    if (!TOAST_ICON[type]) type = 'success';
     let container = document.getElementById('app-toast-container');
     if (!container) {
         container = document.createElement('div');
         container.id = 'app-toast-container';
         document.body.appendChild(container);
     }
-
     const toast = document.createElement('div');
-    toast.className = 'app-toast' + (type === 'error' ? ' app-toast-error' : '');
-    toast.textContent = message;
-    container.appendChild(toast);
-
-    requestAnimationFrame(() => toast.classList.add('app-toast-show'));
-    setTimeout(() => {
-        toast.classList.remove('app-toast-show');
-        setTimeout(() => toast.remove(), 200);
-    }, 2500);
+    toast.className = 'app-toast app-toast-' + type;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.innerHTML = '<span class="app-toast-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">'
+        + TOAST_ICON[type] + '</svg></span><span class="app-toast-text"></span>'
+        + '<button type="button" class="app-toast-close" aria-label="ปิด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>';
+    toast.querySelector('.app-toast-text').textContent = message;
+    container.prepend(toast);
+    [...container.querySelectorAll('.app-toast')].slice(3).forEach((t) => t.remove());   // three at most
+    armToast(toast, type);
 }
+
+// the page's own message (session success / error), drawn by the server already: let it go the same way
+document.querySelectorAll('#app-toast-container .app-toast[data-type]').forEach((t) => armToast(t, t.dataset.type));
 
 window.showToast = showToast;
 

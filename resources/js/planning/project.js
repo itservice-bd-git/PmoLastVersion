@@ -72,8 +72,8 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     },
     freeDepts(t) { return this.departments.filter((d) => !(t.deptStages || []).some((s) => s.deptId === d.id)); },
     addStage(t, deptId) { if (deptId) this.send([{ type: 'stage_add', taskId: t.id, deptId }]); },
-    removeStage(t, deptId) {
-        if (!confirm('เอาแผนก ' + this.deptOf(deptId).name + ' ออกจากโครงการนี้? (ทำได้เมื่อแผนกยังไม่รับงาน)')) return;
+    async removeStage(t, deptId) {
+        if (!(await window.pmoConfirm({ title: 'เอาแผนก ' + this.deptOf(deptId).name + ' ออกจากโครงการนี้?', body: 'ทำได้เมื่อแผนกยังไม่รับงาน', ok: 'เอาแผนกออก' }))) return;
         this.stageDept = null;
         this.send([{ type: 'stage_remove', taskId: t.id, deptId }]);
     },
@@ -177,9 +177,9 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         if (!dept) { window.showToast('เลือกแผนกก่อน (ตัวเลือกแผนกด้านบน) แล้วกดพิมพ์ใบสั่งงานอีกครั้ง', 'error'); return; }
         window.open(this.urls.workOrder + '?' + new URLSearchParams({ dept, date: this.focusDate }), '_blank');
     },
-    deleteProject() {
+    async deleteProject() {
         const t = this.cur;
-        if (!t || !confirm('ย้ายโครงการ ' + t.so + ' ไปถังขยะ? (กู้คืนได้จากหน้าถังขยะ)')) return;
+        if (!t || !(await window.pmoConfirm({ title: 'ลบโครงการ ' + t.so + '?', body: 'ย้ายไปถังขยะ กู้คืนได้จากหน้าถังขยะ', ok: 'ลบโครงการ', type: t.so }))) return;
         this.closeModal();
         this.tasks.splice(this.tasks.indexOf(t), 1);   // gone from the page at once; if PMO refuses, its answer puts the project back
         this.send([{ type: 'delete', taskId: t.id }]);

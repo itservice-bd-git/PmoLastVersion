@@ -162,7 +162,7 @@ class ProjectOverviewTest extends TestCase
         $this->assertSame(['', 'MO-9'], [$o['moPrefix'], collect($o['rows'])->firstWhere('mo', 'MO-9')['site']]);
     }
 
-    public function test_the_page_opens_on_project_information_with_the_tabs_and_no_overview_tab(): void
+    public function test_the_page_opens_on_its_overview_with_the_project_file_beside_it(): void
     {
         $this->cabinet('ถนนวิทยุ Modify RMU โรงแรม Indigo', '2026-10-20');
         $admin = $this->user('admin');
@@ -170,14 +170,15 @@ class ProjectOverviewTest extends TestCase
         foreach ([null, 'project', 'cabinets', 'overview'] as $tab) {
             $html = $this->actingAs($admin)->get(route('projects.show', array_filter([$this->project, 'tab' => $tab])))->assertOk()
                 ->assertSee("tab: 'info'", false)
-                ->assertSeeInOrder(['ข้อมูลโครงการ', 'ความคิดเห็น', 'ประวัติการแก้ไข'])->assertDontSee("tab = 'attachments'", false)
-                ->assertSeeInOrder(['ข้อมูลโครงการ', 'งาน', 'วันที่และมูลค่า', 'ติดต่อ', 'คำอธิบาย'])
-                ->assertSee('ความคืบหน้าการผลิต')->assertSee('เวลาผ่านไป 80%')->assertSee('ต้องตาม')->assertSee('ตู้ / ใบสั่งผลิต')
+                // แฟ้มโครงการ on the left: every field open, grouped; then the tabs and the ภาพรวม row (2026-12-03)
+                ->assertSeeInOrder(['aria-label="แฟ้มโครงการ"', 'ข้อมูลโครงการ', 'ประเภทงาน', 'วันเริ่ม', 'วันครบกำหนด', 'PM', 'ทีม',
+                    'สัญญาและการเงิน', 'คำอธิบาย', 'class="tab">ภาพรวม<', 'ความคิดเห็น', 'ประวัติการแก้ไข',
+                    'สถานะโครงการ', 'เหลือเวลา', 'งานเสร็จ', 'aria-label="FAT"', 'aria-label="การจัดส่ง"', 'ต้องตาม', 'ตู้ / ใบสั่งผลิต'], false)
+                ->assertSee('เวลาผ่านไป 80%')
                 ->assertSee('ไม่มี: ตู้ล่าช้ากว่ากำหนด', false)   // a zero alert is named quietly, not shown as a chip
-                ->assertDontSee('งานบริหารโครงการ')->assertDontSee('ยังไม่กรอก')
-                ->assertDontSee('ดูรายละเอียดเพิ่มเติม')   // every field is on the card: nothing folded away
+                ->assertDontSee("tab = 'attachments'", false)->assertDontSee('งานบริหารโครงการ')->assertDontSee('ยังไม่กรอก')
+                ->assertDontSee('ดูข้อมูลทั้งหมด')->assertDontSee('ควรได้')   // nothing folded away; the time left and the work done say it
                 ->getContent();
-            $this->assertStringNotContainsString('>ภาพรวม<', $html, 'no ภาพรวม tab');
             // the table is filled from @js() data (quotes and Thai escaped): look for the row the same way
             $this->assertStringContainsString(substr((string) Js::from(['mo' => 'ถนนวิทยุ Modify RMU โรงแรม Indigo']), strlen("JSON.parse('{"), -strlen("}')")), $html);
         }

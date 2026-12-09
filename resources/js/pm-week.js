@@ -1,8 +1,8 @@
-// Dashboard "สัปดาห์นี้" (dashboard/_pm, _pm-bar): the week buttons (‹ สัปดาห์นี้ ›), "ทุกโครงการ / ที่ฉันเป็น PM" and the
-// 5-minute refresh fetch the page and swap in only #pm-board and #pm-bar, instead of loading the whole page again. The
+// Dashboard "สัปดาห์นี้" (dashboard/_pm): the week buttons (‹ สัปดาห์นี้ ›), "ทุกโครงการ / ที่ฉันเป็น PM" and the
+// 5-minute refresh fetch the page and swap in only #pm-board (its bar included), instead of loading the whole page again. The
 // address bar follows (a link can be shared, Back / Forward step through the weeks); Alpine starts the new parts by itself.
 // Anything that does not come back as this page (logged out, an error) is opened as a normal page load instead.
-const PARTS = ['pm-board', 'pm-bar'];
+const PARTS = ['pm-board'];
 let latest = 0;
 
 async function load(url, push) {

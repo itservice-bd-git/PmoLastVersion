@@ -8,7 +8,7 @@
     $noteRoute - route name for posting a new comment (e.g. 'projects.notes.store').
     $noteModel - the Project/Cabinet to bind that route to.
 --}}
-@props(['comments', 'noteRoute', 'noteModel', 'title' => 'Comment', 'subtitle' => null])
+@props(['comments', 'noteRoute', 'noteModel', 'title' => 'ความคิดเห็น', 'subtitle' => null])
 
 <x-card :title="$title" :subtitle="$subtitle">
     {{-- "ดูได้อย่างเดียว" (edit.work off): reads the thread, writes nothing --}}
@@ -19,12 +19,12 @@
         @csrf
         <div class="flex items-start gap-2">
             <textarea name="note" rows="2" required maxlength="2000" placeholder="เพิ่มคอมเมนต์ เช่น มีการแก้แบบ..." class="flex-1 rounded-lg border-slate-300 text-sm"></textarea>
-            <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shrink-0">บันทึก</button>
+            <button type="submit" class="btn btn-primary shrink-0">บันทึก</button>
         </div>
         <div>
             <input type="file" name="attachments[]" multiple
                    class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-slate-100 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200">
-            <p class="text-[12px] text-slate-400 mt-0.5">แนบไฟล์ได้สูงสุด 5 ไฟล์ — PDF, Word, Excel, รูปภาพ, DWG/DXF (ไม่เกิน 20 MB ต่อไฟล์)</p>
+            <p class="text-xs text-slate-400 mt-0.5">แนบไฟล์ได้สูงสุด 5 ไฟล์ — PDF, Word, Excel, รูปภาพ, DWG/DXF (ไม่เกิน 20 MB ต่อไฟล์)</p>
         </div>
     </form>
     @endif
@@ -45,7 +45,7 @@
                         <div class="flex flex-wrap gap-1.5 mt-1.5" x-show="!editing">
                             @foreach ($comment->attachments as $attachment)
                                 <a href="{{ $attachment->url }}" target="_blank" rel="noopener"
-                                   class="inline-flex items-center gap-1 text-xs text-blue-600 bg-blue-50 rounded-lg px-2 py-1 hover:bg-blue-100">
+                                   class="btn btn-secondary btn-xs gap-1 text-blue-600">
                                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 10-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
                                     <span class="truncate max-w-[10rem]">{{ $attachment->original_name }}</span>
                                     <span class="text-blue-400 shrink-0">({{ $attachment->size_for_humans }})</span>
@@ -58,7 +58,7 @@
                         <form x-show="editing" x-cloak method="POST" action="{{ route('activity-logs.update', $comment) }}" class="flex items-start gap-2 mt-1.5">
                             @csrf @method('PUT')
                             <textarea name="note" rows="2" required maxlength="2000" class="flex-1 rounded-lg border-slate-300 text-sm">{{ $comment->description }}</textarea>
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shrink-0">บันทึก</button>
+                            <button type="submit" class="btn btn-primary btn-sm shrink-0">บันทึก</button>
                             <button type="button" @click="editing = false" class="px-3 py-1.5 text-xs text-slate-500 shrink-0">ยกเลิก</button>
                         </form>
                     @endif
@@ -75,7 +75,7 @@
                 </div>
             </div>
         @empty
-            <p class="px-5 py-6 text-center text-slate-400 text-sm">ยังไม่มีคอมเมนต์</p>
+            <x-empty-state compact icon="note" title="ยังไม่มีคอมเมนต์" />
         @endforelse
     </div>
     @if ($comments->hasPages())

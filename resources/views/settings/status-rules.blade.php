@@ -27,12 +27,12 @@
                         <div class="flex shrink-0 items-center gap-3">
                             <form method="POST" action="{{ route('settings.status-rules.toggle', $rule) }}">@csrf @method('PATCH')
                                 <button class="text-xs font-medium text-blue-600 hover:underline">{{ $rule->is_active ? 'ปิด' : 'เปิด' }}</button></form>
-                            <form method="POST" action="{{ route('settings.status-rules.destroy', $rule) }}" onsubmit="return confirm('ลบกฎนี้?')">@csrf @method('DELETE')
+                            <form method="POST" action="{{ route('settings.status-rules.destroy', $rule) }}" data-confirm="ลบกฎนี้?" data-confirm-ok="ลบกฎ">@csrf @method('DELETE')
                                 <button class="text-xs font-medium text-red-600 hover:underline">ลบ</button></form>
                         </div>
                     </div>
                 @empty
-                    <p class="px-5 py-4 text-sm text-slate-400">ยังไม่มีกฎ</p>
+                    <x-empty-state compact icon="rule" title="ยังไม่มีกฎ" />
                 @endforelse
             </div>
         </x-card>
@@ -60,7 +60,7 @@
                     </div>
                 @endfor
                 <x-input-error :messages="$errors->get('conditions')" />
-                <div class="flex justify-end"><button class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">+ เพิ่มกฎ</button></div>
+                <div class="flex justify-end"><button class="btn btn-primary">+ เพิ่มกฎ</button></div>
             </form>
         </x-card>
 
@@ -72,7 +72,7 @@
                             <span class="h-2.5 w-2.5 rounded-full" style="background-color: {{ $s->color }}"></span>{{ $s->name }}</label>
                     @endforeach
                 </div>
-                <div class="flex justify-end"><button class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">บันทึก</button></div>
+                <div class="flex justify-end"><button class="btn btn-primary">บันทึก</button></div>
             </form>
         </x-card>
     </x-settings-layout>

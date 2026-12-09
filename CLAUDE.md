@@ -161,9 +161,10 @@ A page passes server values as `@js(...)` in its `x-data` call or as one `window
 
 ## Conventions
 
+- UI: build buttons, cards, badges, tables and fields from the shared classes / x-components in `DESIGN.md` (`.btn`, `.card`, `.badge`, `.data-table`, `.field`, defined once in `resources/css/app.css`); do not write their Tailwind classes again. New menu items go in `$groups` in `layouts/sidebar-content.blade.php`.
 - Prefer putting logic in `app/Services` over controllers. When splitting a class, check afterwards that its methods are unchanged (reflection) and that every class a trait names is imported. The new-project page's FAT / delivery go through `NewProjectAppointments`; the Planning page's CSV export is `DepartmentExportController`, at its old `my-department.export` address.
 - A trait in a `Concerns` folder is in a different namespace from the class that uses it, so import every class it names. A missing import fails only when that code runs; the browser smoke's server-error check catches it.
-- Project fields such as owner / sales person are plain text columns (`project_owner`, `sales_person`), not user FKs. Extra per-department project fields are `DepartmentField` / `ProjectFieldValue`. Planning boards, statuses and labels are `Board` / `BoardStatus` / `BoardLabel`.
+- Project fields such as owner / sales person are plain text columns (`project_owner`, `sales_person`), not user FKs; `sales_person` is no longer edited (kept for the record). A project's ทีม is `projects.team_id`, chosen on the project form / Planning; the team's active people follow it (`ProjectFollowers::setTeam`). Extra per-department project fields are `DepartmentField` / `ProjectFieldValue`. Planning boards, statuses and labels are `Board` / `BoardStatus` / `BoardLabel`.
 - Exports are CSV via `App\Support\Csv`.
 - Admin-only settings routes use the `admin` middleware alias (`EnsureAdmin`); the `gzip` alias compresses the planning responses.
 - Removed and kept only as data:

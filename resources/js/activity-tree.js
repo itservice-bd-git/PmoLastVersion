@@ -59,7 +59,7 @@ function activityTree(url, exportUrl) {
         },
 
         // What's on screen is what's exported: same filters, flattened to rows.
-        exportCsv() { window.location = this.exportUrl + '?' + this.params(); },
+        exportCsv() { window.pageLoaderSkip?.(); window.location = this.exportUrl + '?' + this.params(); },   // a download: no loading line
 
         async load() {
             const mine = ++this.seq;
@@ -87,10 +87,10 @@ function activityTree(url, exportUrl) {
             const walk = (list) => list.forEach((n) => { this.open[n.key] = value; walk(n.children); });
             walk(this.nodes);
         },
-        expandAll() {
+        async expandAll() {
             // Rendering every activity of a big project at once is what this
             // tree exists to avoid - make that an explicit choice.
-            if (this.total > 400 && !confirm('มี ' + this.total + ' กิจกรรม การขยายทั้งหมดอาจทำให้หน้าช้า ต้องการดำเนินการต่อหรือไม่?')) return;
+            if (this.total > 400 && !(await window.pmoConfirm({ title: 'ขยายทั้งหมด ' + this.total + ' กิจกรรม?', body: 'กิจกรรมเยอะ การขยายทั้งหมดอาจทำให้หน้าช้า', ok: 'ขยายทั้งหมด' }))) return;
             this.setAll(true);
         },
         collapseAll() { this.setAll(false); },

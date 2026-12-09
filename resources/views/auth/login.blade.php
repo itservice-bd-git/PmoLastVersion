@@ -1,4 +1,9 @@
 <x-guest-layout>
+    {{-- the system's name, as the side menu has it --}}
+    <h1 class="mb-6 text-center" style="text-wrap: balance">
+        <span class="block text-sm font-medium text-slate-600">เข้าสู่ระบบ</span>
+        <span class="mt-1 block text-xl font-semibold leading-snug text-ae-navy">Project &amp; Production Tracking</span>
+    </h1>
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
     {{-- shown by resources/js/session-expiry.js when a page was sent here because its login ran out --}}
@@ -12,7 +17,7 @@
         <!-- Username -->
         <div>
             <x-input-label for="email" :value="__('Username')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="text" name="email" :value="old('email')" required autofocus autocomplete="username" />
+            <x-text-input id="email" class="block mt-1.5 w-full" type="text" name="email" :value="old('email')" required autofocus autocomplete="username" placeholder="ชื่อผู้ใช้งาน" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
@@ -20,8 +25,8 @@
         <div class="mt-4">
             <x-input-label for="password" :value="__('Password')" />
 
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
+            <x-text-input id="password" class="block mt-1.5 w-full"
+                            type="password" placeholder="รหัสผ่าน"
                             name="password"
                             required autocomplete="current-password" />
 
@@ -31,7 +36,7 @@
         <!-- Remember Me -->
         <div class="block mt-4">
             <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-slate-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
+                <input id="remember_me" type="checkbox" class="rounded border-slate-300 text-[#C93A00] shadow-sm focus:ring-[#C93A00]" name="remember">
                 <span class="ms-2 text-sm text-slate-600">{{ __('Remember me') }}</span>
             </label>
         </div>
@@ -44,16 +49,17 @@
             anyone directly via Settings > Users instead - no email needed.
             The routes/views for it still exist if email login comes back.
         --}}
-        <div class="flex items-center justify-between mt-4">
+        {{-- the button the width of the card, in the sidebar's lamp orange (its dark shade: white reads on it), สมัครสมาชิก under it --}}
+        <div class="mt-7 flex flex-col items-center gap-3">
+            <x-primary-button class="min-h-[2.75rem] w-full justify-center rounded-md bg-[#C93A00] text-sm font-semibold hover:bg-[#A83000] active:bg-[#8F2900] focus-visible:ring-[#C93A00]">
+                {{ __('Log in') }}
+            </x-primary-button>
+
             @if (Route::has('register'))
-                <a class="underline text-sm text-slate-600 hover:text-slate-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('register') }}">
+                <a class="text-sm text-slate-600 underline hover:text-slate-900 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C93A00]" href="{{ route('register') }}">
                     {{ __('Register') }}
                 </a>
             @endif
-
-            <x-primary-button class="ms-auto">
-                {{ __('Log in') }}
-            </x-primary-button>
         </div>
     </form>
 </x-guest-layout>

@@ -5,7 +5,7 @@
      Nothing that matters under 14px; status is a word as well as a colour. Blue = งานเข้า, emerald = เสร็จ, everywhere here. --}}
 <x-app-layout>
     <x-slot name="header">
-        <h1 class="text-lg font-semibold text-slate-900">สรุปงาน</h1>
+        <h1 class="text-lg font-semibold text-slate-900">สรุปงานรายแผนก</h1>
     </x-slot>
 
     <style>
@@ -67,7 +67,7 @@
                     <button type="button" @click="setViewMode('cards')" class="h-9 rounded-md px-3 font-medium" :class="viewMode === 'cards' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" :aria-pressed="viewMode === 'cards'">การ์ด</button>
                     <button type="button" @click="setViewMode('table')" class="h-9 rounded-md px-3 font-medium" :class="viewMode === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" :aria-pressed="viewMode === 'table'">ตาราง</button>
                 </div>
-                <button type="button" @click="toggleFullscreen()" class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 font-medium text-slate-700 hover:bg-slate-50">
+                <button type="button" @click="toggleFullscreen()" class="btn btn-secondary gap-2">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
                     <span x-text="isFullscreen ? 'ออกจากเต็มจอ' : 'เต็มจอ'">เต็มจอ</span>
                 </button>
@@ -117,8 +117,9 @@
                 </div>
 
                 <div x-show="viewMode === 'cards'" class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                    {{-- every active department gets a card; one with nothing in the period and nothing held is faded (they come last) --}}
-                    <template x-for="department in summary.departments" :key="department.id">
+                    {{-- a card for each department with work in or done in the days shown (or new work, or picked); the others
+                         are a line each under the cards (stillDepartments) --}}
+                    <template x-for="department in movedDepartments()" :key="department.id">
                         <article @click="toggleFeedFilter(department.id)" @keydown.enter="toggleFeedFilter(department.id)" tabindex="0" role="button" :aria-pressed="feedFilter === department.id"
                                  class="cursor-pointer rounded-xl border bg-white p-4 shadow-sm transition duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                                  :class="[feedFilter === department.id ? 'border-blue-600 ring-2 ring-blue-600' : (department.unacknowledged ? 'border-blue-200 hover:border-blue-300' : 'border-slate-200 hover:border-slate-300'), highlightedDepartments[department.id] ? 'bg-blue-50' : '', department.isQuiet && feedFilter !== department.id ? 'opacity-60' : '']">
@@ -181,11 +182,34 @@
                             </footer>
                         </article>
                     </template>
+                    <p x-show="!movedDepartments().length" x-cloak class="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 sm:col-span-2 2xl:col-span-3"
+                       x-text="'ยังไม่มีงานเข้าหรืองานเสร็จ' + periodWord()"></p>
+                </div>
+
+                {{-- the departments with nothing in or done in the days shown: one line each, what they still hold, the most behind
+                     first; a tap shows its movements in the feed as a card does --}}
+                <div x-show="viewMode === 'cards' && stillDepartments().length" x-cloak class="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <p class="border-b border-slate-100 px-4 py-2.5 text-sm text-slate-600">
+                        <span class="font-semibold text-slate-900" x-text="'ไม่มีงานเข้าหรือเสร็จ' + periodWord()"></span>
+                        <span class="tabular-nums" x-text="'· ' + stillDepartments().length + ' แผนก'"></span>
+                    </p>
+                    <ul class="grid gap-x-4 sm:grid-cols-2 2xl:grid-cols-3">
+                        <template x-for="department in stillDepartments()" :key="'still-' + department.id">
+                            <li>
+                                <button type="button" @click="toggleFeedFilter(department.id)" :aria-pressed="(feedFilter === department.id).toString()"
+                                        class="flex min-h-[2.75rem] w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600">
+                                    <span class="min-w-0 flex-1 truncate font-medium text-slate-800" x-text="department.name"></span>
+                                    <span x-show="department.overdue" class="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700" x-text="'เลยกำหนด ' + department.overdue"></span>
+                                    <span class="shrink-0 tabular-nums text-xs" :class="department.pending ? 'text-slate-600' : 'text-slate-400'" x-text="department.pending ? 'ค้าง ' + department.pending : 'ไม่มีงานค้าง'"></span>
+                                </button>
+                            </li>
+                        </template>
+                    </ul>
                 </div>
 
 
                 <div x-show="viewMode === 'table'" x-cloak class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                    <table class="w-full min-w-[720px] text-left text-sm tabular-nums">
+                    <table class="data-table w-full min-w-[720px] text-left text-sm tabular-nums">
                         <thead class="bg-slate-50 text-slate-600">
                             <tr>
                                 <th class="px-4 py-3 font-semibold">แผนก</th>

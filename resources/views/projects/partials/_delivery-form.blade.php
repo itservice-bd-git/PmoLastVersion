@@ -104,13 +104,13 @@
                 </label>
             </fieldset>
             <div class="panel-foot flex items-center gap-2">
-                <button type="button" x-show="f.deleteUrl" @click="if (confirm('ยกเลิกรอบส่งนี้?')) { const d = document.getElementById('delivery-delete-form'); d.action = f.deleteUrl; d.requestSubmit(); }"
-                        class="h-10 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50">ยกเลิกรอบนี้</button>
-                <button type="button" @click="$dispatch('close-modal', 'project-delivery')" class="ml-auto h-10 rounded-lg px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">ปิด</button>
+                <button type="button" x-show="f.deleteUrl" @click="if (await pmoConfirm({ title: 'ยกเลิกรอบส่งนี้?', ok: 'ยกเลิกรอบส่ง' })) { const d = document.getElementById('delivery-delete-form'); d.action = f.deleteUrl; d.requestSubmit(); }"
+                        class="btn btn-ghost text-red-700 hover:bg-red-50">ยกเลิกรอบนี้</button>
+                <button type="button" @click="$dispatch('close-modal', 'project-delivery')" class="btn btn-ghost ml-auto text-slate-600">ปิด</button>
                 {{-- a new round or a draft: keep it as a draft, or send it (the button's send=0/1) --}}
                 <button type="submit" name="send" value="0" x-show="!f.locked && (!f.id || f.draft)"
-                        class="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">บันทึกร่าง</button>
-                <button type="submit" name="send" value="1" x-show="!f.locked" :disabled="(!f.cabinet_ids.length && (!f.id || f.draft)) || !f.delivery_date" class="h-10 rounded-lg bg-slate-800 px-5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+                        class="btn btn-secondary h-10">บันทึกร่าง</button>
+                <button type="submit" name="send" value="1" x-show="!f.locked" :disabled="(!f.cabinet_ids.length && (!f.id || f.draft)) || !f.delivery_date" class="btn btn-primary"
                         x-text="!f.id || f.draft ? 'ส่งให้แผนกจัดส่ง' : (f.status === 'rejected' ? 'ส่งให้จัดส่งอีกครั้ง' : 'บันทึก')"></button>
             </div>
         </form>

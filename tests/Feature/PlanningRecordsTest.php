@@ -96,17 +96,19 @@ class PlanningRecordsTest extends TestCase
         $member = $this->user($this->busbar);
         $job = JobType::firstOrCreate(['name' => 'Service'], ['is_active' => true]);   // (the migration adds Service / ตู้ / Trading)
         $op = fn (array $f) => ['type' => 'project', 'taskId' => $this->pid(), 'fields' => $f];
+        $team = \App\Models\Team::forceCreate(['department_id' => $this->busbar->id, 'name' => 'ทีม A']);
 
         $this->assertFalse($this->apply($member, $op(['poNo' => 'PO-1']))['ok']);
-        $this->assertTrue($this->apply($pm, $op(['customer' => 'ลูกค้าใหม่', 'poNo' => 'PO-1', 'soNo' => 'SO-9', 'salesPerson' => 'คุณเซลส์', 'owner' => 'คุณเจ้าของ',
+        $this->assertTrue($this->apply($pm, $op(['customer' => 'ลูกค้าใหม่', 'poNo' => 'PO-1', 'soNo' => 'SO-9', 'teamId' => (string) $team->id, 'owner' => 'คุณเจ้าของ',
             'paymentTerms' => '30 วัน', 'managerId' => (string) $pm->id, 'jobTypeId' => (string) $job->id, 'pmoStatus' => 'on_hold']))['ok']);
         $p = $this->project->fresh();
-        $this->assertSame(['ลูกค้าใหม่', 'PO-1', 'SO-9', 'คุณเซลส์', 'คุณเจ้าของ', '30 วัน', $pm->id, $job->id, 'on_hold'],
-            [$p->customer_name, $p->po_no, $p->sales_order_no, $p->sales_person, $p->project_owner, $p->payment_terms, $p->project_manager_id, $p->job_type_id, $p->status]);
+        $this->assertSame(['ลูกค้าใหม่', 'PO-1', 'SO-9', $team->id, 'คุณเจ้าของ', '30 วัน', $pm->id, $job->id, 'on_hold'],
+            [$p->customer_name, $p->po_no, $p->sales_order_no, $p->team_id, $p->project_owner, $p->payment_terms, $p->project_manager_id, $p->job_type_id, $p->status]);
 
         $this->assertFalse($this->apply($pm, $op(['customer' => '']))['ok'], 'a customer is required');
         $this->assertFalse($this->apply($pm, $op(['pmoStatus' => 'bogus']))['ok']);
         $this->assertFalse($this->apply($pm, $op(['managerId' => '99999']))['ok']);
+        $this->assertFalse($this->apply($pm, $op(['teamId' => '99999']))['ok'], 'no such team');
 
         $info = collect(app(PlanningBoard::class)->tasks($pm))->firstWhere('id', $this->pid())['info'];
         $this->assertSame(['ลูกค้าใหม่', 'PO-1', $pm->id, 'on_hold'], [$info['customer'], $info['poNo'], $info['managerId'], $info['pmoStatus']]);

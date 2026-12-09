@@ -7,6 +7,7 @@ use App\Models\Cabinet;
 use App\Models\ProjectDelivery;
 use App\Models\User;
 use App\Services\DeliveryChecklist;
+use App\Services\ProjectLock;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,12 +30,14 @@ trait DeliverySteps
         return DB::transaction(function () use ($delivery, $data, $actor) {
             $d = $this->lock($delivery);
             $this->assert(! $d->date_pending_at, self::PENDING_TEXT);
-            $this->assert(in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED], true), match ($d->status) {
+            // a correction may come after it left, or after it got there (2026-12-03: the wrong person put down, a vehicle
+            // changed on the way) - the step stays where it is
+            $this->assert(in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED, ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED], true), match ($d->status) {
                 ProjectDelivery::REJECTED => 'รอบนี้ส่งกลับให้ PM แล้ว · รอ PM ส่งมาอีกครั้ง',
-                ProjectDelivery::DRAFT => 'รอบนี้ยังเป็นร่างของ PM',
-                default => 'รอบนี้ออกจากโรงงานแล้ว',
+                default => 'รอบนี้ยังเป็นร่างของ PM',
             });
-            $again = $d->status === ProjectDelivery::SCHEDULED;
+            $again = $d->status !== ProjectDelivery::WAITING;
+            $later = in_array($d->status, [ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED], true);
             $before = ['transport' => $d->transport(), 'people' => $d->peopleText(), 'other' => $d->otherTypes()];
 
             $rows = $this->vehicleRows($d, $data['vehicles'] ?? []);
@@ -42,12 +45,10 @@ trait DeliverySteps
             foreach ($rows as $i => $row) {
                 $d->vehicles()->create($row + ['sequence' => $i + 1]);
             }
-            $d->fill([
-                'status' => ProjectDelivery::SCHEDULED,
+            $d->fill($later ? [] : ['status' => ProjectDelivery::SCHEDULED, 'scheduled_by' => $actor->id, 'scheduled_at' => now()])->fill([
                 'carrier' => $d->method === ProjectDelivery::EXTERNAL ? (trim((string) ($data['carrier'] ?? '')) ?: $d->carrier) : null,
                 // ลิงก์ GPS: the delivery department may put it on (or change it) with the vehicles; left out = as it was
                 'map_url' => array_key_exists('map_url', $data) ? (ProjectDelivery::mapLink($data['map_url']) ?: null) : $d->map_url,
-                'scheduled_by' => $actor->id, 'scheduled_at' => now(),
             ])->save();
             $d->load('vehicles.vehicle');
 
@@ -211,10 +212,14 @@ trait DeliverySteps
             }
             $left = array_values(array_diff(array_map('intval', $d->cabinet_ids ?? []), $ids));
             $again = $d->status === ProjectDelivery::DELIVERED;
+            // a closed project: its delivered round still takes the IV, the time, the note and files - not other cabinets
+            $this->assert(! ProjectLock::isLocked($d->project_id) || ($again && ! $left),
+                $again ? 'โครงการปิดแล้ว · แก้เลข IV / วันเวลา / หมายเหตุ / ไฟล์ได้ แต่เอาตู้ออกจากรอบไม่ได้' : ProjectLock::message($d->project_id));
             $checked = ! $review && (bool) $d->review_at;   // the department's own save over the driver's report = looked at
             $at = Carbon::parse($data['delivered_date'].' '.(($data['delivered_time'] ?? null) ?: '00:00'));
             $text = fn (string $k) => trim((string) ($data[$k] ?? '')) ?: null;
-            $d->fill(['status' => ProjectDelivery::DELIVERED, 'cabinet_ids' => $ids, 'packed' => array_intersect_key($d->packed ?? [], array_flip($ids)) ?: null,
+            // the same cabinets again (a correction): the list is left as it is
+            $d->fill(($again && ! $left ? [] : ['cabinet_ids' => $ids, 'packed' => array_intersect_key($d->packed ?? [], array_flip($ids)) ?: null]) + ['status' => ProjectDelivery::DELIVERED,
                 'departed_at' => $d->departed_at ?? $at, 'delivered_at' => $at, 'review_at' => $review ? now() : null,
                 'issue' => $text('issue')] + (array_key_exists('invoice_no', $data) ? ['invoice_no' => $text('invoice_no')] : []))->save();
             $this->checklist->mark($ids, DeliveryChecklist::DEPART, true, $actor);

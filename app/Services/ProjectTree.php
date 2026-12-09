@@ -66,7 +66,7 @@ class ProjectTree
      */
     public function info(Project $project): array
     {
-        $project->loadMissing(['projectManager:id,name', 'salesPerson:id,name,team_id', 'salesPerson.team:id,name', 'jobType:id,name']);
+        $project->loadMissing(['projectManager:id,name', 'team:id,name', 'jobType:id,name']);
         $cabinets = Cabinet::query()->where('project_id', $project->id)->get(['id', 'quantity']);
         $deliveries = ProjectDelivery::query()->where('project_id', $project->id)->orderBy('round')
             ->get(['id', 'round', 'status', 'method', 'delivery_date', 'delivery_end_date', 'date_pending_at', 'site']);
@@ -74,16 +74,16 @@ class ProjectTree
             ->first(['id', 'project_id', 'round', 'status', 'fat_date', 'fat_end_date', 'date_pending_at']);
         $date = fn ($day) => $day ? $day->thaiDate() : null;
 
-        $sales = $project->salesPerson?->name ?: $project->sales_person;
-        $team = $project->salesPerson?->team?->name;
+        $team = $project->team?->name;
 
         $lines = [
             ['ลูกค้า', $project->customer_name],
             ['ผู้จัดการโครงการ', $project->projectManager?->name],
-            ['เซล', $sales ? $sales.($team ? ' · '.$team : '') : null],
+            ['ทีม', $team],
             ['ประเภทงาน', $project->jobType?->name],
             ['เลข PO', $project->po_no],
             ['เลข AVT', $project->avt_no],
+            ['การรับประกัน', $project->warranty],
             ['ระยะเวลา', ($date($project->start_date) ?? '—').' → '.($project->isDuePending() ? Project::PENDING_LABEL : ($date($project->due_date) ?? '—'))],
             ['ตู้', $cabinets->isEmpty() ? null : $cabinets->count().' รายการ · '.$cabinets->sum(fn ($c) => max(1, (int) $c->quantity)).' ตู้'],
             ['FAT', $fat ? 'รอบ '.$fat->round.' · '.($fat->date_pending_at || ! $fat->fat_date ? 'ยังไม่ลงวัน' : $fat->dateRange()).' · '.$fat->statusLabel() : null],

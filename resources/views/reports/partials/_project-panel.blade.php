@@ -14,10 +14,7 @@
             </button>
             <div class="flex-1 overflow-y-auto overscroll-contain">
                 {{-- the dashboard: open at once, its project on its way --}}
-                <p x-show="typeof loadingOne !== 'undefined' && loadingOne && !selectedRows().length" class="flex items-center gap-2 px-5 py-10 text-sm text-slate-500" role="status">
-                    <svg class="h-4 w-4 animate-spin text-slate-400" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                    กำลังโหลดข้อมูลโครงการ…
-                </p>
+                <x-skeleton shape="panel" x-show="typeof loadingOne !== 'undefined' && loadingOne && !selectedRows().length" class="px-5 py-6 pr-14" />
                 <template x-for="department in selectedRows()" :key="department.id">
                     <article class="project-card-full flex min-h-full flex-col px-5 pb-6" :class="highlightedDepartments[department.id] ? 'bg-blue-50' : ''">
                             <header class="sticky top-0 z-10 -mx-5 flex items-start gap-3 border-b border-slate-100 bg-white/95 px-5 pb-3 pr-14 pt-4 backdrop-blur">
@@ -30,7 +27,7 @@
                                         </p>
                                         <p x-show="department.customer" class="mt-0.5 text-sm text-slate-500" :title="department.customer" x-text="department.customer"></p>
                                     </div>
-                                    <a :href="department.url" class="hidden h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-ae-navy transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:inline-flex">เปิดหน้าโครงการ</a>
+                                    <a :href="department.url" class="btn btn-secondary btn-sm hidden shrink-0 text-ae-navy sm:inline-flex">เปิดหน้าโครงการ</a>
                             </header>
 
                             {{-- two columns on a wide panel: how it stands (the chart, the facts, the work now, the latest movements) |
@@ -93,7 +90,7 @@
                                     </div>
                                 </template>
                             </dl>
-                            <p x-show="!treeFor(department.id).info.length && treeFor(department.id).status === 'loading'" class="mt-4 animate-pulse text-sm text-slate-400">กำลังโหลดข้อมูลโครงการ…</p>
+                            <x-skeleton x-show="!treeFor(department.id).info.length && treeFor(department.id).status === 'loading'" class="mt-4" :rows="2" />
 
                             {{-- การจัดส่ง: has it gone yet - the cabinets that arrived of all, then each round: when, its state as
                                  งานจัดส่ง says it, how it goes, and its four steps (ห่อ, เปิดบิล, ออกจากโรงงาน, ส่งถึง) with their days --}}
@@ -128,8 +125,8 @@
                                                     <li class="relative flex flex-col items-center text-center">
                                                         <span x-show="i > 0" class="absolute right-1/2 top-[5px] h-0.5 w-full" :class="step.done ? 'bg-green-500' : 'bg-slate-200'" aria-hidden="true"></span>
                                                         <span class="relative z-[1] h-3 w-3 rounded-full ring-2 ring-white" :class="step.done ? 'bg-green-600' : 'border-2 border-slate-300 bg-white'" aria-hidden="true"></span>
-                                                        <span class="mt-1 text-[11px] leading-tight" :class="step.done ? 'font-medium text-slate-800' : 'text-slate-400'" x-text="step.label"></span>
-                                                        <span x-show="step.at" class="text-[10px] tabular-nums text-slate-400" x-text="step.at"></span>
+                                                        <span class="mt-1 text-xs leading-tight" :class="step.done ? 'font-medium text-slate-800' : 'text-slate-400'" x-text="step.label"></span>
+                                                        <span x-show="step.at" class="text-xs tabular-nums text-slate-400" x-text="step.at"></span>
                                                         <span class="sr-only" x-text="step.done ? 'เสร็จแล้ว' : 'ยังไม่ถึง'"></span>
                                                     </li>
                                                 </template>
@@ -238,7 +235,7 @@
                                         </li>
                                     </template>
                                 </ul>
-                                <p x-show="treeFor(department.id).status === 'loading' && !treeFor(department.id).cabinets.length" class="mt-2 animate-pulse text-sm text-slate-500">กำลังโหลด…</p>
+                                <x-skeleton x-show="treeFor(department.id).status === 'loading' && !treeFor(department.id).cabinets.length" class="mt-2" />
                                 <p x-show="treeFor(department.id).status === 'error'" x-cloak class="mt-2 text-sm text-slate-600">โหลดไม่สำเร็จ — <button type="button" @click="loadTree(department.id)" class="font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900">ลองใหม่</button></p>
                                 <p x-show="treeFor(department.id).status === 'ok' && !treeFor(department.id).cabinets.length" x-cloak class="mt-2 text-sm text-slate-500">ยังไม่มีตู้ในโครงการนี้</p>
                                 {{-- the dashboard's round card: only that round (ดูทุกรอบ: all of them) --}}
@@ -335,7 +332,7 @@
                                 </div>
                             </div>
                             {{-- to the project itself --}}
-                            <a :href="department.url" class="mt-6 inline-flex sm:hidden h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-ae-navy transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                            <a :href="department.url" class="btn btn-secondary mt-6 sm:hidden gap-2 text-ae-navy">
                                 เปิดหน้าโครงการ
                             </a>
                     </article>

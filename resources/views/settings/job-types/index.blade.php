@@ -6,7 +6,7 @@
     <x-settings-layout space="space-y-4">
         <x-card title="ประเภทงาน">
             <x-slot name="actions">
-                <button type="button" x-data @click="$dispatch('open-modal', 'add-job-type')" class="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ เพิ่มประเภทงาน</button>
+                <button type="button" x-data @click="$dispatch('open-modal', 'add-job-type')" class="btn btn-ghost text-blue-700">+ เพิ่มประเภทงาน</button>
             </x-slot>
 
             <div class="divide-y divide-slate-100 -mx-5 -mb-5">
@@ -20,10 +20,10 @@
                             <p class="mt-0.5 text-sm text-slate-600">{{ $jobType->projects_count }} โครงการ</p>
                         </div>
                         <div class="flex items-center gap-3">
-                            <button type="button" x-data @click="$dispatch('open-modal', 'edit-job-type-{{ $jobType->id }}')" class="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50" aria-label="แก้ไขประเภทงาน {{ $jobType->name }}">แก้ไข</button>
-                            <form method="POST" action="{{ route('settings.job-types.destroy', $jobType) }}" onsubmit="return confirm('ลบประเภทงานนี้?')">
+                            <button type="button" x-data @click="$dispatch('open-modal', 'edit-job-type-{{ $jobType->id }}')" class="btn btn-ghost text-blue-700" aria-label="แก้ไขประเภทงาน {{ $jobType->name }}">แก้ไข</button>
+                            <form method="POST" action="{{ route('settings.job-types.destroy', $jobType) }}" data-confirm="ลบประเภทงานนี้?" data-confirm-ok="ลบประเภทงาน">
                                 @csrf @method('DELETE')
-                                <button class="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50" aria-label="ลบประเภทงาน {{ $jobType->name }}">ลบ</button>
+                                <button class="btn btn-ghost text-red-700 hover:bg-red-50" aria-label="ลบประเภทงาน {{ $jobType->name }}">ลบ</button>
                             </form>
                         </div>
                     </div>
@@ -48,7 +48,7 @@
             </div>
             <div class="mt-6 flex justify-end gap-3">
                 <button type="button" x-data @click="$dispatch('close-modal', 'add-job-type')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">เพิ่ม</button>
+                <button type="submit" class="btn btn-primary">เพิ่ม</button>
             </div>
         </form>
     </x-modal>
@@ -74,7 +74,7 @@
                 </div>
                 <div class="mt-6 flex justify-end gap-3">
                     <button type="button" x-data @click="$dispatch('close-modal', 'edit-job-type-{{ $jobType->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">บันทึก</button>
+                    <button type="submit" class="btn btn-primary">บันทึก</button>
                 </div>
             </form>
         </x-modal>

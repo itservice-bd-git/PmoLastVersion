@@ -20,11 +20,11 @@
         $u?->isAdmin() ? ['สถานะและกฎ', 'กฎสถานะ', route('settings.status-rules.index'), 'settings.status-rules.*', 'rule สถานะอัตโนมัติ'] : null,
         $u?->isAdmin() ? ['สถานะและกฎ', 'กฎการทำงาน', route('settings.rules.edit'), 'settings.rules.*', 'rule เสร็จงาน รับงาน ปิดโครงการ'] : null,
         $u?->isAdmin() ? ['สถานะและกฎ', 'งานอัตโนมัติ', route('settings.automation.index'), 'settings.automation.*', 'อัตโนมัติ automation กำหนดวัน'] : null,
-        $u?->isAdmin() ? ['Planning', 'บอร์ด', route('settings.boards.index'), 'settings.boards.*', 'board planning'] : null,
-        $u?->isAdmin() ? ['Planning', 'แท็ก', route('settings.labels.index'), 'settings.labels.*', 'label tag ป้าย'] : null,
+        $u?->isAdmin() ? ['บอร์ด Planning', 'บอร์ด', route('settings.boards.index'), 'settings.boards.*', 'board planning'] : null,
+        $u?->isAdmin() ? ['บอร์ด Planning', 'แท็ก', route('settings.labels.index'), 'settings.labels.*', 'label tag ป้าย'] : null,
         $u?->isAdmin() ? ['การแจ้งเตือน', 'แจ้งเตือน Checklist', route('settings.notice-rules.index'), 'settings.notice-rules.*', 'notice แจ้งเตือน ติ๊ก'] : null,
         ['การแจ้งเตือน', 'การแจ้งเตือน', route('settings.notifications.edit'), 'settings.notifications.*', 'notification แจ้งเตือน push'],
-        $u?->allows('edit.delivery') ? ['อื่น ๆ', 'รถขนส่ง', route('settings.vehicles.index'), 'settings.vehicles.*', 'รถ คนขับ ขนส่ง vehicle ไม่รับงาน เปิดบิล'] : null,   // the delivery department keeps its vehicles
+        $u?->allows('edit.delivery') ? ['งานจัดส่ง', 'รถขนส่ง', route('settings.vehicles.index'), 'settings.vehicles.*', 'รถ คนขับ ขนส่ง vehicle ไม่รับงาน เปิดบิล'] : null,   // the delivery department keeps its vehicles
         $u?->canManageTrash() ? ['อื่น ๆ', 'ถังขยะ', route('trash.index'), 'trash.*', 'trash ลบ กู้คืน'] : null,
     ]);
     // each group's icon (outline, 24 grid): the heading reads as the main menu, the pages under it as its sub-menu
@@ -32,9 +32,18 @@
         'ผู้ใช้และสิทธิ์' => 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm13 9v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74',
         'งานและเทมเพลต' => 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
         'สถานะและกฎ' => 'M4 21V4m0 0h11l-1.5 4L15 12H4',
-        'Planning' => 'M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+        'บอร์ด Planning' => 'M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
         'การแจ้งเตือน' => 'M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9',
+        'งานจัดส่ง' => 'M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM13 16V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10h2m8 0H9m4 0h2m4 0h2v-5l-3-4h-5',
         'อื่น ๆ' => 'M5 12h.01M12 12h.01M19 12h.01',
+    ];
+    // a line under the names that sound alike (2026-12-03), from what each page says of itself
+    $hints = [
+        'สถานะงาน' => 'ชื่อและสีสถานะบน Planning, FAT และจัดส่ง',
+        'สีสถานะ Checklist' => 'ป้ายสีที่ติดให้รายการ Checklist',
+        'กฎสถานะ' => 'ตั้งสถานะบน Planning เองเมื่อติ๊กถึงเงื่อนไข',
+        'กฎการทำงาน' => 'เมื่อไหร่งานเสร็จ / ปิดโครงการได้',
+        'งานอัตโนมัติ' => 'เลื่อนสถานะงานเองเมื่อมีคนติ๊ก Checklist',
     ];
     $groups = collect($items)->groupBy(0);
     $current = collect($items)->first(fn ($i) => request()->routeIs($i[3]))[1] ?? 'ตั้งค่า';
@@ -62,7 +71,7 @@
         @endif
         {{-- narrower than xl: the groups fold under the page you are on --}}
         <button type="button" @click="open = !open" :aria-expanded="open.toString()" aria-controls="settings-groups"
-                class="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 xl:hidden {{ $findable ? '' : 'flex-1' }}">
+                class="btn btn-secondary shrink-0 px-3 xl:hidden {{ $findable ? '' : 'flex-1' }}">
             <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
             <span class="sr-only">เมนูตั้งค่า · หน้านี้:</span>
             <span class="min-w-0 truncate text-left {{ $findable ? 'max-w-[10rem]' : 'flex-1' }}">{{ $current }}</span>
@@ -84,7 +93,7 @@
                     @php $on = request()->routeIs($pattern); @endphp
                     <a href="{{ $url }}" data-find="{{ $label }} {{ $group }} {{ $words }}" x-show="hit($el)" @if ($on) aria-current="page" @endif
                        :class="first($el) && {{ $on ? 'false' : 'true' }} ? 'bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200' : ''"
-                       class="flex min-h-[2.25rem] w-full items-center rounded-lg px-3 xl:min-h-8 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 {{ $on ? 'bg-slate-800 font-semibold text-white' : 'font-normal text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">{{ $label }}</a>
+                       class="flex min-h-[2.25rem] w-full items-center rounded-lg px-3 xl:min-h-8 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 {{ $on ? 'bg-slate-100 font-semibold text-slate-900 shadow-[inset_2px_0_0_theme(colors.blue.600)]' : 'font-normal text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">@if (isset($hints[$label]))<span class="min-w-0 py-1"><span class="block">{{ $label }}</span><span class="block text-xs font-normal leading-snug text-slate-500">{{ $hints[$label] }}</span></span>@else{{ $label }}@endif</a>
                 @endforeach
                 </div>
             </div>

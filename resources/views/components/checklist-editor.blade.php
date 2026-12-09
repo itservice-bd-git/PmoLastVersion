@@ -11,8 +11,8 @@
     {{-- several selected: one bar of actions --}}
     <div x-show="editable && selected.length" x-cloak class="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs">
         <span class="font-semibold text-blue-900" x-text="'เลือก ' + selected.length + ' รายการ'"></span>
-        <button type="button" @click="remove(selected)" class="rounded-md bg-white px-2 py-1 font-medium text-red-600 ring-1 ring-red-200 hover:bg-red-50">ลบ</button>
-        <button type="button" @click="openDialog('move')" class="rounded-md bg-white px-2 py-1 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">ย้ายไป…</button>
+        <button type="button" @click="remove(selected)" class="btn btn-danger-outline btn-xs text-red-600">ลบ</button>
+        <button type="button" @click="openDialog('move')" class="btn btn-secondary btn-xs text-slate-700">ย้ายไป…</button>
         <button type="button" @click="openDialog('copyTo')" class="rounded-md bg-white px-2 py-1 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50" x-text="kind === 'subtask' ? 'คัดลอกไปตู้อื่น…' : 'คัดลอกไป…'"></button>
         <template x-if="dateLabel">
             <label class="inline-flex items-center gap-1 text-slate-700"><span x-text="dateLabel"></span>
@@ -72,7 +72,7 @@
                         <span class="shrink-0 rounded px-1 text-xs" :class="m.expected ? (!m.received && m.expected < today ? 'bg-red-50 font-semibold text-red-600' : 'bg-amber-50 text-amber-800') : 'text-slate-400'"
                               x-text="m.expected ? '📦 ' + (l.dateLabel ? l.dateLabel + ' ' : '') + fmtDate(m.expected) : 'ยังไม่ลงวัน'"></span>
                         <template x-for="h in (m.receipts || [])" :key="h.dept">
-                            <span class="shrink-0 rounded-full px-1.5 text-xs font-medium" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+                            <span class="badge shrink-0" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
                                   x-text="h.received ? '✓ ' + h.dept + ' ' + (h.verb || 'รับ') + 'แล้ว' + (h.at ? ' ' + fmtDate(h.at) : '') : 'รอ' + h.dept + (h.verb || 'รับ')"></span>
                         </template>
                         <template x-for="s in tagsOfIds(m.tags)" :key="'mt' + s.id"><span class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-xs font-semibold" :style="chipStyle(s)" :title="(s.desc || s.name) + ' · ของ' + ((m.l || l).deptName || 'แผนกที่เทียบ')"><span class="h-1.5 w-1.5 rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name"></span></span></template>
@@ -87,7 +87,7 @@
 
     {{-- Settings > สีสถานะ Checklist: the rows show only colour dots, so this says what each colour of this list means
          (with how many items carry it); a colour filters the list to it --}}
-    <div x-show="tagOn && tagLegend.length" x-cloak class="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[13px]">
+    <div x-show="tagOn && tagLegend.length" x-cloak class="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">
         <span class="mr-1 font-semibold text-slate-900">สีนี้คืออะไร</span>
         <template x-for="s in tagLegend" :key="s.id">
             <button type="button" @click="toggleTagFilter(s.id)" :aria-pressed="tagFilter.includes(s.id)" :title="(s.desc ? s.desc + ' · ' : '') + 'กดเพื่อแสดงเฉพาะสีนี้'" class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-semibold"
@@ -99,7 +99,7 @@
     </div>
 
     <ul class="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-        <li x-show="items.length > 1 && editable" x-cloak class="flex items-center gap-2 bg-slate-50 px-2 py-1 text-[12px] text-slate-500">
+        <li x-show="items.length > 1 && editable" x-cloak class="flex items-center gap-2 bg-slate-50 px-2 py-1 text-xs text-slate-500">
             <input type="checkbox" :checked="allSelected" @change="toggleAll()" class="h-3.5 w-3.5 rounded border-slate-300" aria-label="เลือกทั้งหมด">
             <span x-text="items.length + ' รายการ' + (kind === 'subtask' ? ' · เสร็จ ' + doneCount : '')"></span>
             <span x-show="!linked.length" class="ml-auto hidden sm:inline">คลิกข้อความเพื่อแก้ · Enter บันทึก · ลาก ⋮⋮ หรือ Alt+↑↓ จัดลำดับ</span>
@@ -144,11 +144,11 @@
                                    @keydown.enter.prevent="commitEdit('down')" @blur="commitEdit()">
                         </template>
                         <span x-show="item.remark && !(editing && editing.id === item.id && editing.field === 'remark')" @click="startEdit(item, 'remark')"
-                              class="cursor-text whitespace-pre-line rounded bg-amber-50 px-1.5 py-0.5 text-[13px] text-amber-900" x-text="item.remark" title="หมายเหตุ (คลิกเพื่อแก้)"></span>
+                              class="cursor-text whitespace-pre-line rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-900" x-text="item.remark" title="หมายเหตุ (คลิกเพื่อแก้)"></span>
                         <template x-if="dateLabel">
-                            <span class="inline-flex items-center gap-1 text-[13px] font-medium text-slate-700">📦 <span x-text="dateLabel"></span>
+                            <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-700">📦 <span x-text="dateLabel"></span>
                                 <input type="date" :value="item.date || ''" :disabled="!editable" @change="send({ type: 'update', id: item.id, date: $event.target.value }, { quiet: true })" :aria-label="dateLabel + ' ของ ' + item.name"
-                                       class="h-7 rounded border-slate-300 px-1.5 py-0 text-[13px] font-semibold tabular-nums"
+                                       class="h-7 rounded border-slate-300 px-1.5 py-0 text-xs font-semibold tabular-nums"
                                        :class="item.date ? (item.date < today ? 'border-red-300 bg-red-50 text-red-700' : 'border-amber-300 bg-amber-50 text-amber-900') : 'text-slate-400'"></span>
                         </template>
                         {{-- has the Sub Task comparing with this one got it --}}
@@ -162,32 +162,32 @@
                          class="mt-1.5 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
                         <div x-show="(item.tags || []).length" class="flex flex-wrap gap-1.5">
                             <template x-for="s in tagsOf(item)" :key="s.id">
-                                <span class="inline-flex h-[30px] items-center gap-1.5 rounded-full pl-2.5 text-[13px] font-semibold" :class="editable ? 'pr-1' : 'pr-2.5'" :style="chipStyle(s)" :title="(s.desc || s.name) + (s.active ? '' : ' (ปิดใช้แล้ว)')">
+                                <span class="inline-flex h-[30px] items-center gap-1.5 rounded-full pl-2.5 text-xs font-semibold" :class="editable ? 'pr-1' : 'pr-2.5'" :style="chipStyle(s)" :title="(s.desc || s.name) + (s.active ? '' : ' (ปิดใช้แล้ว)')">
                                     <span class="h-[9px] w-[9px] rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name + (s.active ? '' : ' (ปิดใช้แล้ว)')"></span>
-                                    <button type="button" x-show="editable" @click="removeTag(item, s.id)" class="flex h-6 w-6 items-center justify-center rounded-full text-[15px] hover:bg-white/60" :aria-label="'เอา ' + s.name + ' ออก'">×</button>
+                                    <button type="button" x-show="editable" @click="removeTag(item, s.id)" class="flex h-6 w-6 items-center justify-center rounded-full text-base hover:bg-white/60" :aria-label="'เอา ' + s.name + ' ออก'">×</button>
                                 </span>
                             </template>
                         </div>
                         <div x-show="editable && addable(item).length" class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-[13px] text-slate-600">+ เพิ่ม</span>
+                            <span class="text-xs text-slate-600">+ เพิ่ม</span>
                             <template x-for="s in addable(item)" :key="s.id">
                                 <button type="button" @click="addTag(item, s.id)" :title="s.desc || s.name"
-                                        class="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-dashed border-slate-400 bg-white px-2.5 text-[13px] font-semibold text-slate-700 hover:border-slate-600 hover:bg-slate-50">
+                                        class="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-dashed border-slate-400 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-slate-600 hover:bg-slate-50">
                                     <span class="h-[9px] w-[9px] rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name + (rivalOf(item, s) ? ' (แทน ' + rivalOf(item, s).name + ')' : '')"></span><span x-show="s.ticks && !item.done" class="text-emerald-700" title="ติดแล้วติ๊กรายการให้ด้วย" aria-label="ติ๊กรายการให้ด้วย">✓</span></button>
                             </template>
                         </div>
                         {{-- the other side of the pair's statuses: shown, not changed here --}}
                         <template x-for="d in peerDepts(item)" :key="d">
                             <div class="flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2">
-                                <span class="text-[13px] text-slate-600" x-text="'ของ ' + d + ':'"></span>
+                                <span class="text-xs text-slate-600" x-text="'ของ ' + d + ':'"></span>
                                 <template x-for="s in peersOf(item).filter((x) => x.dept === d)" :key="s.id">
-                                    <span class="inline-flex h-[30px] items-center gap-1.5 rounded-full border-2 bg-white px-2.5 text-[13px] font-semibold text-slate-700" :style="'border-color:' + s.dot" :title="s.name + ' · ติดโดย' + d + ' (ดูอย่างเดียว)'">
+                                    <span class="inline-flex h-[30px] items-center gap-1.5 rounded-full border-2 bg-white px-2.5 text-xs font-semibold text-slate-700" :style="'border-color:' + s.dot" :title="s.name + ' · ติดโดย' + d + ' (ดูอย่างเดียว)'">
                                         <span class="h-[9px] w-[9px] rounded-full border-2" :style="'border-color:' + s.dot"></span><span x-text="s.name"></span></span>
                                 </template>
-                                <span class="text-[12px] text-slate-500">ดูอย่างเดียว</span>
+                                <span class="text-xs text-slate-500">ดูอย่างเดียว</span>
                             </div>
                         </template>
-                        <p x-show="!(item.tags || []).length && !peersOf(item).length && !(editable && addable(item).length)" class="text-[13px] text-slate-600">ยังไม่มีสถานะ</p>
+                        <p x-show="!(item.tags || []).length && !peersOf(item).length && !(editable && addable(item).length)" class="text-xs text-slate-600">ยังไม่มีสถานะ</p>
                     </div>
                 </div>
                 {{-- statuses: always on the row's right, as the dots after the name (the same panel) --}}
@@ -217,7 +217,7 @@
                                   x-text="'📦 ' + (m.l.dateLabel ? m.l.dateLabel + ' ' : '') + fmtDate(m.expected)"></span>
                             {{-- "ใช้รายการเดียวกัน": has คลัง got it (its tick, not this list's) --}}
                             <template x-for="h in (m.receipts || [])" :key="h.dept">
-                                <span class="shrink-0 rounded-full px-1.5 text-xs font-medium" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+                                <span class="badge shrink-0" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
                                       x-text="h.received ? '✓ ' + h.dept + ' ' + (h.verb || 'รับ') + 'แล้ว' + (h.at ? ' ' + fmtDate(h.at) : '') : 'รอ' + h.dept + (h.verb || 'รับ')"></span>
                             </template>
                         <template x-for="s in tagsOfIds(m.tags)" :key="'mt' + s.id"><span class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-xs font-semibold" :style="chipStyle(s)" :title="(s.desc || s.name) + ' · ของ' + ((m.l || l).deptName || 'แผนกที่เทียบ')"><span class="h-1.5 w-1.5 rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name"></span></span></template>
@@ -247,7 +247,7 @@
                           x-text="'📦 ' + (m.l.dateLabel ? m.l.dateLabel + ' ' : '') + fmtDate(m.expected)"></span>
                             {{-- "ใช้รายการเดียวกัน": has คลัง got it (its tick, not this list's) --}}
                             <template x-for="h in (m.receipts || [])" :key="h.dept">
-                                <span class="shrink-0 rounded-full px-1.5 text-xs font-medium" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+                                <span class="badge shrink-0" :class="h.received ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
                                       x-text="h.received ? '✓ ' + h.dept + ' ' + (h.verb || 'รับ') + 'แล้ว' + (h.at ? ' ' + fmtDate(h.at) : '') : 'รอ' + h.dept + (h.verb || 'รับ')"></span>
                             </template>
                         <template x-for="s in tagsOfIds(m.tags)" :key="'mt' + s.id"><span class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-xs font-semibold" :style="chipStyle(s)" :title="(s.desc || s.name) + ' · ของ' + ((m.l || l).deptName || 'แผนกที่เทียบ')"><span class="h-1.5 w-1.5 rounded-full" :style="'background:' + s.dot"></span><span x-text="s.name"></span></span></template>
@@ -255,7 +255,7 @@
             </li>
         </template>
         <li x-show="!items.length && !unmatched.length" class="px-2 py-2 text-xs text-slate-400">ยังไม่มีรายการ</li>
-        <li x-show="items.length && tagFilter.length && !shownCount" class="px-2 py-2 text-[13px] text-slate-600">ไม่มีรายการที่ติดสถานะที่เลือก · <button type="button" @click="tagFilter = []" class="font-semibold text-blue-700 hover:underline">ดูทั้งหมด</button></li>
+        <li x-show="items.length && tagFilter.length && !shownCount" class="px-2 py-2 text-xs text-slate-600">ไม่มีรายการที่ติดสถานะที่เลือก · <button type="button" @click="tagFilter = []" class="font-semibold text-blue-700 hover:underline">ดูทั้งหมด</button></li>
         {{-- add: type one, or paste many (from Excel: name | remark | date) --}}
         <li x-show="editable" class="flex items-center gap-2 px-2 py-1.5">
             <span class="text-slate-300">＋</span>
@@ -311,8 +311,8 @@
                         </div>
                         <p class="mt-2 truncate text-xs text-slate-500" x-show="pasteRows()[0]" x-text="'ตัวอย่างแถวแรก: ' + (pasteRows()[0] ? pasteRows()[0].name + (pasteRows()[0].remark ? ' · 📝 ' + pasteRows()[0].remark : '') + (pasteRows()[0].date ? ' · 📦 ' + pasteRows()[0].date : '') : '')"></p>
                         <div class="mt-3 flex justify-end gap-2">
-                            <button type="button" @click="paste = null" class="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">ยกเลิก</button>
-                            <button type="button" @click="addPasted()" :disabled="!pasteRows().length" class="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" x-text="'เพิ่ม ' + pasteRows().length + ' รายการ'"></button>
+                            <button type="button" @click="paste = null" class="btn btn-ghost btn-sm text-slate-600">ยกเลิก</button>
+                            <button type="button" @click="addPasted()" :disabled="!pasteRows().length" class="btn btn-primary btn-sm" x-text="'เพิ่ม ' + pasteRows().length + ' รายการ'"></button>
                         </div>
                     </div>
                 </div>
@@ -340,8 +340,8 @@
                     <p x-show="!targets[dialog].length" class="px-2 py-3 text-center text-xs text-slate-400">ไม่มีปลายทางให้เลือก</p>
                 </div>
                 <div class="mt-3 flex justify-end gap-2">
-                    <button type="button" @click="dialog = null" class="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">ยกเลิก</button>
-                    <button type="button" @click="runDialog()" :disabled="!dialogPick.length" class="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">ตกลง</button>
+                    <button type="button" @click="dialog = null" class="btn btn-ghost btn-sm text-slate-600">ยกเลิก</button>
+                    <button type="button" @click="runDialog()" :disabled="!dialogPick.length" class="btn btn-primary btn-sm">ตกลง</button>
                 </div>
             </div>
         </div>

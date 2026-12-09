@@ -36,10 +36,15 @@ class ProjectLock
     public static function assertOpen(?int $projectId): void
     {
         if (self::isLocked($projectId)) {
-            $no = DB::table('projects')->where('id', $projectId)->value('project_no');
-
-            throw new ProjectLockedException("โครงการ {$no} ปิดแล้ว (Completed/Cancelled) จึงแก้ไขข้อมูลไม่ได้ — เปลี่ยนสถานะโครงการกลับก่อนหากต้องการแก้ไข");
+            throw new ProjectLockedException(self::message($projectId));
         }
+    }
+
+    public static function message(?int $projectId): string
+    {
+        $no = DB::table('projects')->where('id', $projectId)->value('project_no');
+
+        return "โครงการ {$no} ปิดแล้ว (Completed/Cancelled) จึงแก้ไขข้อมูลไม่ได้ — เปลี่ยนสถานะโครงการกลับก่อนหากต้องการแก้ไข";
     }
 
     public static function forget(?int $projectId = null): void

@@ -14,7 +14,7 @@
                             <p class="font-medium text-slate-800 truncate">{{ $project->project_no }} · {{ $project->project_name }}</p>
                             <p class="text-xs text-slate-400">ลบเมื่อ {{ $project->deleted_at->thaiDateTime() }} · {{ $project->cabinets_count }} ตู้ที่ลบไปพร้อมกัน</p>
                         </div>
-                        <form method="POST" action="{{ route('trash.projects.restore', $project->id) }}" onsubmit="return confirm('กู้คืนโครงการนี้พร้อมงานทั้งหมดใต้โครงการ?')">
+                        <form method="POST" action="{{ route('trash.projects.restore', $project->id) }}" data-confirm="กู้คืนโครงการนี้พร้อมงานทั้งหมดใต้โครงการ?" data-confirm-ok="กู้คืน">
                             @csrf
                             <button class="text-sm font-medium text-blue-600 hover:underline">กู้คืน</button>
                         </form>
@@ -33,7 +33,7 @@
                             <p class="font-medium text-slate-800 truncate">{{ $cabinet->mo_no }} · {{ $cabinet->cabinet_name }}</p>
                             <p class="text-xs text-slate-400">โครงการ {{ $cabinet->project->project_no }} · ลบเมื่อ {{ $cabinet->deleted_at->thaiDateTime() }}</p>
                         </div>
-                        <form method="POST" action="{{ route('trash.cabinets.restore', $cabinet->id) }}" onsubmit="return confirm('กู้คืนตู้นี้พร้อมงานทั้งหมดในตู้?')">
+                        <form method="POST" action="{{ route('trash.cabinets.restore', $cabinet->id) }}" data-confirm="กู้คืนตู้นี้พร้อมงานทั้งหมดในตู้?" data-confirm-ok="กู้คืน">
                             @csrf
                             <button class="text-sm font-medium text-blue-600 hover:underline">กู้คืน</button>
                         </form>
@@ -52,7 +52,7 @@
                             <p class="font-medium text-slate-800 truncate">{{ $task->name }}</p>
                             <p class="text-xs text-slate-400">ตู้ {{ $task->cabinet->mo_no }} · โครงการ {{ $task->cabinet->project->project_no }} · ลบเมื่อ {{ $task->deleted_at->thaiDateTime() }} · {{ $task->subtasks_count }} Sub Task ที่ลบไปพร้อมกัน</p>
                         </div>
-                        <form method="POST" action="{{ route('trash.tasks.restore', $task->id) }}" onsubmit="return confirm('กู้คืน Task นี้พร้อม Sub Task และ Checklist ที่ลบไปพร้อมกัน?')">
+                        <form method="POST" action="{{ route('trash.tasks.restore', $task->id) }}" data-confirm="กู้คืน Task นี้พร้อม Sub Task และ Checklist ที่ลบไปพร้อมกัน?" data-confirm-ok="กู้คืน">
                             @csrf
                             <button class="text-sm font-medium text-blue-600 hover:underline">กู้คืน</button>
                         </form>
@@ -71,7 +71,7 @@
                             <p class="font-medium text-slate-800 truncate">{{ $subtask->name }}</p>
                             <p class="text-xs text-slate-400">{{ $subtask->cabinetTask->name }} · ตู้ {{ $subtask->cabinetTask->cabinet->mo_no }} · โครงการ {{ $subtask->cabinetTask->cabinet->project->project_no }}{{ $subtask->department ? ' · แผนก '.$subtask->department->name : '' }} · ลบเมื่อ {{ $subtask->deleted_at->thaiDateTime() }}</p>
                         </div>
-                        <form method="POST" action="{{ route('trash.subtasks.restore', $subtask->id) }}" onsubmit="return confirm('กู้คืน Sub Task นี้พร้อม Checklist?')">
+                        <form method="POST" action="{{ route('trash.subtasks.restore', $subtask->id) }}" data-confirm="กู้คืน Sub Task นี้พร้อม Checklist?" data-confirm-ok="กู้คืน">
                             @csrf
                             <button class="text-sm font-medium text-blue-600 hover:underline">กู้คืน</button>
                         </form>

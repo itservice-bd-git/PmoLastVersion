@@ -6,14 +6,14 @@
     <div data-touch class="-mx-2 sm:-mx-3 lg:-mx-4 space-y-4">
         <form method="GET" class="flex flex-wrap items-center gap-2">
             <input type="text" name="q" aria-label="ค้นหางาน" value="{{ $filters['q'] ?? '' }}" placeholder="ค้นหา Project / Cabinet / Task / Sub Task"
-                   class="rounded-lg border-slate-300 text-sm w-72" />
-            <select name="status" class="rounded-lg border-slate-300 text-sm">
+                   class="field w-72 max-w-full" />
+            <select name="status" class="field w-auto">
                 <option value="">ทุกสถานะ</option>
                 @foreach ($assignmentStatuses as $key => $label)
                     <option value="{{ $key }}" @selected(($filters['status'] ?? '') === $key)>{{ $label }}</option>
                 @endforeach
             </select>
-            <select name="department_id" class="rounded-lg border-slate-300 text-sm">
+            <select name="department_id" class="field w-auto">
                 <option value="">ทุกแผนก</option>
                 @foreach ($departments as $department)
                     <option value="{{ $department->id }}" @selected(($filters['department_id'] ?? '') == $department->id)>{{ $department->name }}</option>
@@ -24,13 +24,13 @@
                        class="rounded border-slate-300 text-red-600 focus:ring-red-500">
                 เฉพาะงานเร่งด่วน <span class="text-slate-400">(เลยกำหนด/ใกล้ครบกำหนด ≤3 วัน และยังไม่เสร็จ)</span>
             </label>
-            <button class="px-3 py-2 rounded-lg bg-slate-100 text-sm font-medium text-slate-600 hover:bg-slate-200">ค้นหา</button>
+            <button class="btn btn-secondary">ค้นหา</button>
             <p class="text-xs text-slate-400 ml-auto">เรียงงานที่ยังไม่จ่าย/รอรับก่อน งานที่รับแล้วอยู่ท้ายรายการไว้ดูเฉยๆ (แก้ไม่ได้อีก)</p>
         </form>
 
         <x-card class="!p-0">
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+            <div class="overflow-x-auto lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto">
+                <table class="data-table data-table-sticky min-w-full text-sm">
                     <thead>
                         <tr class="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100">
                             <th class="px-5 py-3">โครงการ</th>
@@ -82,7 +82,11 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-5 py-6 text-center text-slate-400">ไม่พบ Sub Task ตามเงื่อนไขที่เลือก</td></tr>
+                            <tr><td colspan="5">
+                                <x-empty-state icon="task" title="ไม่พบ Sub Task ตามเงื่อนไขที่เลือก" text="ลองเปลี่ยนสถานะ แผนก หรือคำค้น">
+                                    <a href="{{ route('assignments.index') }}" class="btn btn-secondary btn-sm">ล้างตัวกรอง</a>
+                                </x-empty-state>
+                            </td></tr>
                         @endforelse
                     </tbody>
                 </table>

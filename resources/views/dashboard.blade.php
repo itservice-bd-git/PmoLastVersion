@@ -9,29 +9,29 @@
     {{-- every view fills the page edge to edge, as สรุปงานรายโครงการ does --}}
     <div class="-mx-2 sm:-mx-3 lg:-mx-4 {{ $view === 'pm' ? 'space-y-4' : 'space-y-6' }}">
 
-        {{-- the two views, and the CEO report (opens in a new tab, ready to print / Save as PDF) --}}
+        {{-- the two views, and the CEO report (opens in a new tab, ready to print / Save as PDF); สัปดาห์นี้ has its own bar
+             (_pm: the week, whose projects, search, full screen), so this row is not drawn empty above it --}}
+        @if ($view !== 'pm')
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 @if (count($tabs) > 1)
-                <nav aria-label="มุมมองแดชบอร์ด" class="inline-flex rounded-xl bg-slate-200 p-1 text-sm font-semibold">
+                <nav aria-label="มุมมองแดชบอร์ด" class="tabs">
                     @foreach ($tabs as $key => $label)
                         <a href="{{ route('dashboard', ['view' => $key]) }}" @if ($view === $key) aria-current="page" @endif
-                           class="rounded-lg px-3.5 py-1.5 {{ $view === $key ? 'bg-white text-ae-navy shadow-sm' : 'text-slate-600 hover:text-ae-navy' }}">{{ $label }}</a>
+                           class="tab">{{ $label }}</a>
                     @endforeach
                 </nav>
                 @endif
             </div>
-            @if ($view === 'pm')   {{-- สัปดาห์นี้: as of when, and all projects or only mine, beside the tabs to keep it one screen --}}
-                @include('dashboard._pm-bar')
-            @endif
             @if ($view === 'dept')   {{-- the overview has the button in its brand bar; สัปดาห์นี้ is for working, not reporting --}}
             <a href="{{ route('reports.ceo') }}" target="_blank" rel="noopener"
-               class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+               class="btn btn-primary gap-2">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
                 ส่งออกรายงาน CEO
             </a>
             @endif
         </div>
+        @endif
 
         @if ($view === 'pm')
             @include('dashboard._pm')
@@ -49,7 +49,7 @@
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <x-card>
-                <p class="text-xs font-medium text-slate-500">โครงการที่กำลังทำ (In Progress)</p>
+                <p class="text-xs font-medium text-slate-500">โครงการที่กำลังทำ</p>
                 <p class="text-2xl font-bold text-slate-900 mt-1">{{ $activeProjectsCount }}</p>
             </x-card>
             <x-card>
@@ -138,7 +138,7 @@
                             <span class="text-xs font-semibold tabular-nums {{ $b['overdue'] && $b['count'] > 0 ? 'text-red-700' : 'text-slate-700' }}">{{ $b['count'] }}</span>
                             <div class="w-full max-w-[56px] rounded-t {{ $b['overdue'] ? 'bg-red-600' : 'bg-blue-600' }} {{ $b['count'] === 0 ? 'opacity-30' : '' }}"
                                  style="height: {{ $b['count'] === 0 ? 3 : max(6, round($b['count'] / $maxBucket * 100)) }}%"></div>
-                            <span class="mt-1.5 text-[12px] text-center {{ $b['overdue'] ? 'text-red-700 font-medium' : 'text-slate-500' }}">{{ $b['label'] }}</span>
+                            <span class="mt-1.5 text-xs text-center {{ $b['overdue'] ? 'text-red-700 font-medium' : 'text-slate-500' }}">{{ $b['label'] }}</span>
                         </div>
                     @endforeach
                 </div>
@@ -168,7 +168,7 @@
             </x-slot>
 
             <div class="overflow-x-auto -mx-5">
-                <table class="min-w-full text-sm">
+                <table class="data-table min-w-full text-sm">
                     <thead>
                         <tr class="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100">
                             <th class="px-5 py-2">โครงการ</th>
@@ -206,7 +206,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">ยังไม่มีโครงการ</td></tr>
+                            <tr><td colspan="6"><x-empty-state compact icon="project" title="ยังไม่มีโครงการ" /></td></tr>
                         @endforelse
                     </tbody>
                 </table>

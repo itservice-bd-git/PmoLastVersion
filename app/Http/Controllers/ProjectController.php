@@ -20,6 +20,7 @@ use App\Services\NotificationService;
 use App\Services\ProjectFollowers;
 use App\Services\ProjectList;
 use App\Services\ProjectOverview;
+use App\Services\CommentReads;
 use App\Services\ProjectPage;
 use App\Services\SubtaskAssignmentService;
 use App\Support\Csv;
@@ -31,7 +32,7 @@ class ProjectController extends Controller
     public function index(Request $request, ProjectList $list)
     {
         $projects = $list->ordered($list->query($request))
-            ->with('latestFat', 'jobType:id,name', 'salesPerson:id,name,team_id', 'salesPerson.team:id,name')   // วัน FAT column (the latest round), ประเภทงาน column
+            ->with('latestFat', 'jobType:id,name', 'team:id,name')   // วัน FAT column (the latest round), ประเภทงาน column
             ->paginate(15)
             ->withQueryString();
 
@@ -47,7 +48,7 @@ class ProjectController extends Controller
     /** Same search/status filters as the list, as a CSV (all matching rows, not just the page). */
     public function export(Request $request, ProjectList $list)
     {
-        $projects = $list->query($request)->with('projectManager', 'jobType', 'salesPerson.team:id,name')->orderBy('project_no')->get();
+        $projects = $list->query($request)->with('projectManager', 'jobType', 'team:id,name')->orderBy('project_no')->get();
 
         return Csv::download('โครงการ-'.today()->format('Y-m-d').'.csv', ProjectList::CSV_HEADERS, $projects->map(fn (Project $p) => $list->csvRow($p)));
     }
@@ -65,7 +66,7 @@ class ProjectController extends Controller
 
         $project = DB::transaction(function () use ($data, $appointments, $request, $followers, $newAppointments) {
             $project = Project::create($data);
-            $followers->setSales($project, $request->input('sales_ids', []), $request->user());   // the ticked พนักงานขาย follow it
+            $followers->setTeam($project, $request->user());   // the team's people follow it
             $newAppointments->store($project, $appointments, $request->user());
 
             return $project;
@@ -127,8 +128,15 @@ class ProjectController extends Controller
             ->latest()
             ->paginate(30, pageName: 'comment_page');
 
+        // the ความคิดเห็น tab's number; landing on that tab (a notice's link) reads them
+        $reads = app(CommentReads::class);
+        if (request('tab') === 'comment' && auth()->user()->allows('data.comments')) {
+            $reads->seen($project, auth()->user());
+        }
+
         return view('projects.show', [
             'project' => $project,
+            'unreadComments' => auth()->user()->allows('data.comments') ? $reads->unread($project, auth()->user()) : 0,
             'cabinetTemplates' => CabinetTemplate::where('is_active', true)->get(),
             // For the Cabinet Quick Detail Panel's Assignment Modal (department
             // select) - same unfiltered query the Cabinet full page/Dispatch page
@@ -147,7 +155,7 @@ class ProjectController extends Controller
     public function update(ProjectRequest $request, Project $project, ProjectFollowers $followers)
     {
         $project->update($request->projectData());
-        $followers->setSales($project, $request->input('sales_ids', []), $request->user());
+        $followers->setTeam($project, $request->user());
 
         return redirect()->route('projects.show', $project)->with('success', 'บันทึกการแก้ไขโครงการเรียบร้อยแล้ว');
     }
@@ -161,6 +169,14 @@ class ProjectController extends Controller
         return $request->wantsJson()
             ? response()->json(['following' => $following, 'followers' => $project->followers()->pluck('users.id'), 'message' => $message])
             : back()->with('success', $message);
+    }
+
+    /** The ความคิดเห็น tab was opened: its number of new comments goes (CommentReads). */
+    public function commentsSeen(Request $request, Project $project, CommentReads $reads)
+    {
+        $reads->seen($project, $request->user());
+
+        return response()->noContent();
     }
 
     public function destroy(Project $project)
@@ -225,8 +241,7 @@ class ProjectController extends Controller
             'priorities' => Project::$priorities,
             'jobTypes' => JobType::where('is_active', true)->orderBy('name')->get(),
             'boards' => Board::orderBy('sort')->orderBy('id')->get(),
-            'salesPeople' => ProjectFollowers::salesPeople(),
-            'salesChosen' => $project ? $project->followers()->wherePivot('source', ProjectFollowers::SALES)->pluck('users.id')->all() : [],
+            'teams' => Team::orderBy('name')->get(['id', 'name']),   // the ทีม select: names only (its people still follow - ProjectFollowers::setTeam)
         ];
     }
 

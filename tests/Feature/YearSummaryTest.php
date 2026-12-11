@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\TestPages;
+namespace Tests\Feature;
 
 use App\Models\Cabinet;
 use App\Models\CabinetSubtask;
@@ -9,12 +9,12 @@ use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectDelivery;
 use App\Models\User;
-use App\Test\YearSummary\YearSummary;
+use App\Services\YearSummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-/** สรุปรายปี (หน้าทดลอง, app/Test/YearSummary): the year's projects by due month, their status, money only with data.finance. */
+/** สรุปรายปี (YearSummaryController, App\Services\YearSummary): the year's projects by due month, their status, money only with data.finance. */
 class YearSummaryTest extends TestCase
 {
     use RefreshDatabase;
@@ -92,7 +92,7 @@ class YearSummaryTest extends TestCase
         Carbon::setTestNow('2026-12-04 09:00');
         $this->project('SO-77', '2026-11-01', '2026-12-20', 30, 500000);
 
-        $this->actingAs($this->admin())->get(route('test.year-summary', ['year' => 2026]))->assertOk()
+        $this->actingAs($this->admin())->get(route('reports.year', ['year' => 2026]))->assertOk()
             ->assertSee('สรุปรายปี')->assertSee('ปี 2569')
             ->assertSee('data-view="sales" aria-pressed="true"', false)->assertSee('การ์ดรายเดือน')
             ->assertDontSee('data-view="table"', false)->assertDontSee('data-view="cal"', false)->assertDontSee('data-view="chart"', false)
@@ -100,12 +100,17 @@ class YearSummaryTest extends TestCase
             ->assertSee('SO-77');
     }
 
+    public function test_the_trials_old_address_lands_on_the_page(): void
+    {
+        $this->actingAs($this->admin())->get('/test/year-summary')->assertRedirect('/reports/year');
+    }
+
     public function test_another_year_comes_as_json_for_the_page_to_redraw_in_place(): void
     {
         Carbon::setTestNow('2026-12-04 09:00');
         $this->project('SO-25', '2025-03-01', '2025-06-20', 100, 300000);
 
-        $d = $this->actingAs($this->admin())->getJson(route('test.year-summary', ['year' => 2025]))->assertOk()->json();
+        $d = $this->actingAs($this->admin())->getJson(route('reports.year', ['year' => 2025]))->assertOk()->json();
 
         $this->assertSame([2025, '2026-12-04'], [$d['year'], $d['today']]);
         $this->assertContains('SO-25', array_column($d['rows'], 'so'));
@@ -122,7 +127,7 @@ class YearSummaryTest extends TestCase
             'receiver' => 'คุณสมศรี', 'doc_no' => 'DO-1', 'issue' => 'ประตูโรงงานแคบ']);
         ProjectDelivery::forceCreate(['project_id' => $project->id, 'round' => 2, 'status' => ProjectDelivery::DRAFT, 'method' => ProjectDelivery::COMPANY, 'cabinet_ids' => []]);
 
-        $d = $this->actingAs($admin)->getJson(route('test.year-summary.project', $project))->assertOk()->json();
+        $d = $this->actingAs($admin)->getJson(route('reports.year.project', $project))->assertOk()->json();
 
         $this->assertSame('SO-D', $d['so']);
         $this->assertSame('done', $d['key']);
@@ -149,11 +154,11 @@ class YearSummaryTest extends TestCase
         CabinetSubtask::forceCreate(['cabinet_task_id' => $task->id, 'name' => 'ติดบัสบาร์', 'department_id' => $dept->id, 'assignment_status' => 'COMPLETED',
             'status' => 'completed', 'progress' => 100, 'due_date' => '2026-11-20', 'sequence' => 2]);
 
-        $d = $this->actingAs($admin)->getJson(route('test.year-summary.project', $project))->assertOk()->json();
+        $d = $this->actingAs($admin)->getJson(route('reports.year.project', $project))->assertOk()->json();
         $this->assertSame($cabinet->id, $d['cabinets'][0]['id']);
         $this->assertArrayNotHasKey('hold', $d);   // งานที่ยังค้าง (by department) is not shown (2026-12-08)
 
-        $c = $this->getJson(route('test.year-summary.cabinet', $cabinet))->assertOk()->json();
+        $c = $this->getJson(route('reports.year.cabinet', $cabinet))->assertOk()->json();
         $this->assertSame(['all' => 2, 'done' => 1, 'late' => 1], $c['count']);
         $this->assertSame('ประกอบตู้', $c['tasks'][0]['name']);
         $this->assertSame([['เดินสาย', 'late', 'A'], ['ติดบัสบาร์', 'done', null]], collect($c['tasks'][0]['subtasks'])
@@ -169,7 +174,7 @@ class YearSummaryTest extends TestCase
             $this->markTestSkipped('production sees every project in this setup');
         }
         // no page.today: 403 at the door; with it but not this project: 404
-        $this->assertContains($this->actingAs($staff)->getJson(route('test.year-summary.project', $project))->status(), [403, 404]);
-        $this->assertContains($this->actingAs($staff)->getJson(route('test.year-summary.cabinet', $project->cabinets()->first()))->status(), [403, 404]);
+        $this->assertContains($this->actingAs($staff)->getJson(route('reports.year.project', $project))->status(), [403, 404]);
+        $this->assertContains($this->actingAs($staff)->getJson(route('reports.year.cabinet', $project->cabinets()->first()))->status(), [403, 404]);
     }
 }

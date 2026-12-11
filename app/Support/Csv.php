@@ -17,7 +17,9 @@ class Csv
         return response()->streamDownload(function () use ($header, $rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, $header);
+            if ($header) {   // none: the rows carry their own titles (CabinetExport's report)
+                fputcsv($out, $header);
+            }
 
             foreach ($rows as $row) {
                 fputcsv($out, array_map([self::class, 'cell'], $row));

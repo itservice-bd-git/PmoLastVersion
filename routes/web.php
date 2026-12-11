@@ -45,6 +45,7 @@ use App\Http\Controllers\StatusReportController;
 use App\Http\Controllers\TemplatePairController;
 use App\Http\Controllers\TemplateToolsController;
 use App\Http\Controllers\TrashController;
+use App\Http\Controllers\YearSummaryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -73,9 +74,14 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
         Route::get('reports/projects/{project}/one', [DailyWorkController::class, 'projectOne'])->middleware('throttle:120,1')->name('reports.projects.one');   // the dashboard's project panel
         Route::get('reports/projects/{project}/tree', [DailyWorkController::class, 'projectTree'])->middleware('throttle:120,1')->name('reports.projects.tree');
         Route::post('reports/today/acknowledge', [DailyWorkController::class, 'acknowledge'])->middleware('throttle:120,1')->name('reports.today.acknowledge');
+        Route::get('reports/year', [YearSummaryController::class, 'index'])->name('reports.year');   // สรุปรายปี (from app/Test, 2026-12-11)
+        Route::get('reports/year/project/{project}', [YearSummaryController::class, 'project'])->middleware('throttle:120,1')->name('reports.year.project');
+        Route::get('reports/year/cabinet/{cabinet}', [YearSummaryController::class, 'cabinet'])->middleware('throttle:120,1')->name('reports.year.cabinet');
+        Route::redirect('test/year-summary', '/reports/year');   // the trial's old address
     });
 
     Route::get('projects/export', [ProjectController::class, 'export'])->middleware('perm:page.export')->name('projects.export');
+    Route::get('projects/export-cabinets', [ProjectController::class, 'exportCabinets'])->middleware('perm:page.export')->name('projects.export-cabinets');
     Route::post('projects/{project}/follow', [ProjectController::class, 'follow'])->name('projects.follow');   // "ติดตามโครงการ" (anyone who sees it)
     Route::middleware('perm:data.comments')->group(function () {   // the change log and comments
         Route::get('projects/{project}/activity-export', [ActivityLogController::class, 'projectExport'])->middleware('perm:page.export')->name('projects.activity-export');

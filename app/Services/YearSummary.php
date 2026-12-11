@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Test\YearSummary;
+namespace App\Services;
 
 use App\Models\Cabinet;
 use App\Models\CabinetSubtask;
@@ -12,7 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * สรุปรายปี (ทดลอง): every project the viewer sees that is due in the year, one row each, for the page to add up by month
+ * สรุปรายปี (YearSummaryController): every project the viewer sees that is due in the year, one row each, for the page to add up by month
  * (cards, table, calendar). Status as สรุปงานรายโครงการ words it (project-summary.js statusOf): ผลิตครบ at 100%, เลยวันส่ง past
  * the due date, ช้ากว่าแผน more than 5% under the straight line from the start to the due date (ProductionCurve's plan),
  * otherwise ตามแผน. Money (before VAT) only for data.finance; null for everyone else.

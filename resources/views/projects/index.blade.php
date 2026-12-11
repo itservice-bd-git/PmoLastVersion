@@ -85,6 +85,7 @@
             <div class="ml-auto flex items-center gap-2">
                 @if (auth()->user()->allows('page.export'))
                     <a href="{{ route('projects.export', $filters) }}" class="btn btn-secondary btn-sm">ดาวน์โหลด CSV</a>
+                    <button type="button" class="btn btn-secondary btn-sm" x-data @click="$dispatch('open-modal', 'cabinet-export')">ดาวน์โหลดตู้ (CSV)</button>
                 @endif
                 @editplan
                     <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm gap-1.5">
@@ -93,6 +94,10 @@
                 @endeditplan
             </div>
         </div>
+
+        @if (auth()->user()->allows('page.export'))
+            @include('projects.partials._cabinet-export', ['scope' => ($tabs[$activeTab] ?? 'ทั้งหมด').($chip ? ', '.$chip[0] : '').($priority ? ', '.($priority === 'urgent' ? 'ด่วน' : 'สูง') : '').(($filters['team'] ?? '') ? ', '.($teams->firstWhere('id', (int) $filters['team'])?->name ?? 'ทีมที่เลือก') : '').($searching ? ', ค้นหา "'.$filters['q'].'"' : ''), 'closedLeftOut' => $status === '' && ! $searching])
+        @endif
 
         <div class="card overflow-hidden">
             <div class="flex items-baseline justify-between border-b border-slate-100 px-5 py-3">

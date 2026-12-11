@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Test\YearSummary;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Cabinet;
 use App\Models\Project;
+use App\Services\YearSummary;
 use Illuminate\Http\Request;
 
-/** สรุปรายปี (ทดลอง): /test/year-summary?year=2026 - the year's projects by the month they are due (YearSummary). */
+/** สรุปรายปี: /reports/year?year=2026 - the year's projects by the month they are due (YearSummary). */
 class YearSummaryController extends Controller
 {
     public function index(Request $request, YearSummary $summary)
@@ -16,12 +16,12 @@ class YearSummaryController extends Controller
         $year = $year >= 2000 && $year <= 2100 ? $year : today()->year;
 
         $data = $summary->build($request->user(), $year, today()) + [
-            'detailUrl' => route('test.year-summary.project', ['project' => '__ID__']),
-            'cabinetUrl' => route('test.year-summary.cabinet', ['cabinet' => '__ID__']),
+            'detailUrl' => route('reports.year.project', ['project' => '__ID__']),
+            'cabinetUrl' => route('reports.year.cabinet', ['cabinet' => '__ID__']),
         ];
 
         // another year asked from the page itself (JSON): it redraws in place, no reload
-        return $request->wantsJson() ? response()->json($data) : view('test-year::index', ['data' => $data]);
+        return $request->wantsJson() ? response()->json($data) : view('reports.year', ['data' => $data]);
     }
 
     /** one project for the card the modal opens (JSON); a project the viewer can't see: 404 */

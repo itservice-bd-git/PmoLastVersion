@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\CabinetExport;
 use App\Services\CommentAttachmentUploader;
 use App\Services\NewProjectAppointments;
 use App\Services\NotificationService;
@@ -42,6 +43,7 @@ class ProjectController extends Controller
             'filters' => $request->only(['q', 'status', 'priority', 'due', 'team']),
             'closedCount' => $list->closedCount($request),
             'teams' => Team::with('department:id,name')->orderBy('name')->get(),   // the ทีม filter (none: not shown)
+            'workNames' => $request->user()->allows('page.export') ? CabinetExport::names() : ['tasks' => collect(), 'subtasks' => collect()],   // ดาวน์โหลดตู้'s Task / Sub Task lists
         ]);
     }
 
@@ -51,6 +53,14 @@ class ProjectController extends Controller
         $projects = $list->query($request)->with('projectManager', 'jobType', 'team:id,name')->orderBy('project_no')->get();
 
         return Csv::download('โครงการ-'.today()->format('Y-m-d').'.csv', ProjectList::CSV_HEADERS, $projects->map(fn (Project $p) => $list->csvRow($p)));
+    }
+
+    /** "ดาวน์โหลดตู้ (CSV)": one row per cabinet of the listed projects, narrowed by the cabinet filters (CabinetExport). */
+    public function exportCabinets(Request $request, CabinetExport $export)
+    {
+        [$rows, $header] = $export->download($request);
+
+        return Csv::download('ตู้-'.today()->format('Y-m-d').'.csv', $header, $rows);
     }
 
     public function create(Request $request)

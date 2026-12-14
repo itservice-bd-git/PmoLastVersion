@@ -34,9 +34,15 @@ trait DeliveryRequests
 
         return DB::transaction(function () use ($project, $data, $actor) {
             $round = (int) $project->deliveries()->max('round') + 1;
-            $d = $project->deliveries()->create($data + ['round' => $round, 'status' => ProjectDelivery::WAITING, 'sent_by' => $actor->id, 'created_by' => $actor->id]);
-            $this->log($actor, $d, "ส่งให้แผนกจัดส่ง รอบที่ {$round}: ".$this->describe($d));
-            $this->notices->deliveryForDepartment($d, $actor, 'งานจัดส่งใหม่ · จัดรถ / คน');
+            $own = in_array($data['method'] ?? null, ProjectDelivery::PM_RUN, true);
+            $d = $project->deliveries()->create($data + ['round' => $round, 'sent_by' => $actor->id, 'created_by' => $actor->id]
+                + ($own ? $this->ownRound($actor) : ['status' => ProjectDelivery::WAITING]));
+            if ($own) {
+                $this->log($actor, $d, "นัดส่งมอบ รอบที่ {$round}: ".$this->describe($d));
+            } else {
+                $this->log($actor, $d, "ส่งให้แผนกจัดส่ง รอบที่ {$round}: ".$this->describe($d));
+                $this->notices->deliveryForDepartment($d, $actor, 'งานจัดส่งใหม่ · จัดรถ / คน');
+            }
 
             return $d;
         });
@@ -57,9 +63,10 @@ trait DeliveryRequests
             $this->assert(in_array($d->status, [ProjectDelivery::DRAFT, ProjectDelivery::WAITING, ProjectDelivery::REJECTED, ProjectDelivery::SCHEDULED], true),
                 'รอบนี้ออกจากโรงงานแล้ว แก้วัน / รถไม่ได้ · ย้อนสถานะได้ที่หน้า "งานจัดส่ง"');
             if ($d->status === ProjectDelivery::DRAFT) {
-                $d->fill($data + ['date_pending_at' => null] + ($send ? ['status' => ProjectDelivery::WAITING, 'sent_by' => $actor->id] : []))->save();   // saved with its day: no longer waiting
-                $this->log($actor, $d, ($send ? "ส่งให้แผนกจัดส่ง รอบที่ {$d->round}: " : "แก้ร่างการจัดส่ง รอบที่ {$d->round}: ").$this->describe($d));
-                if ($send) {
+                $own = $send && in_array($data['method'] ?? $d->method, ProjectDelivery::PM_RUN, true);
+                $d->fill($data + ['date_pending_at' => null] + (! $send ? [] : ['sent_by' => $actor->id] + ($own ? $this->ownRound($actor) : ['status' => ProjectDelivery::WAITING, 'pm_run' => false])))->save();   // saved with its day: no longer waiting
+                $this->log($actor, $d, ($own ? "นัดส่งมอบ รอบที่ {$d->round}: " : ($send ? "ส่งให้แผนกจัดส่ง รอบที่ {$d->round}: " : "แก้ร่างการจัดส่ง รอบที่ {$d->round}: ")).$this->describe($d));
+                if ($send && ! $own) {
                     $this->notices->deliveryForDepartment($d, $actor, 'งานจัดส่งใหม่ · จัดรถ / คน');
                 }
 
@@ -67,13 +74,23 @@ trait DeliveryRequests
             }
             $before = ['days' => EventDates::snapshot($d), 'when' => $d->when(), 'request' => $d->request(), 'cabinets' => array_map('intval', $d->cabinet_ids ?? []), 'method' => $d->method, 'status' => $d->status];
             if ($d->billed_at && isset($data['cabinet_ids']) && array_values(array_map('intval', $data['cabinet_ids'])) != $before['cabinets']) {
-                throw ValidationException::withMessages(['cabinet_ids' => 'รอบนี้แจ้งเปิดบิลแล้ว เปลี่ยนตู้ไม่ได้ · ให้แผนกจัดส่งย้อนขั้นก่อน']);
+                throw ValidationException::withMessages(['cabinet_ids' => 'รอบนี้แจ้งเปิดบิลแล้ว เปลี่ยนตู้ไม่ได้ · '.($d->pm_run ? 'ย้อนขั้นก่อน' : 'ให้แผนกจัดส่งย้อนขั้นก่อน')]);
             }
 
+            $wasOwn = (bool) $d->pm_run;
             $d->fill($data + ['date_pending_at' => null]);   // PM saving the round sets its day: no longer waiting
-            $resent = $d->status === ProjectDelivery::REJECTED;
-            $newMethod = $d->status === ProjectDelivery::SCHEDULED && $d->method !== $before['method'];
-            if ($resent) {
+            $own = in_array($d->method, ProjectDelivery::PM_RUN, true);
+            // to / from a round PM runs alone: it leaves (or joins) the delivery department's list
+            $this->assert(! $wasOwn || $own || ! $d->billed_at, 'รอบนี้แจ้งเปิดบิลแล้ว เปลี่ยนเป็นส่งผ่านแผนกจัดส่งไม่ได้ · ย้อนขั้นก่อน');
+            $toOwn = ! $wasOwn && $own;
+            $fromOwn = $wasOwn && ! $own;
+            $resent = ! $own && ($d->status === ProjectDelivery::REJECTED || $fromOwn);
+            $newMethod = ! $own && ! $fromOwn && $d->status === ProjectDelivery::SCHEDULED && $d->method !== $before['method'];
+            if ($toOwn) {
+                $d->fill($this->ownRound($actor) + ['rejected_by' => null, 'rejected_at' => null, 'rejected_reason' => null, 'rejected_note' => null]);
+            } elseif ($fromOwn) {
+                $d->fill(['pm_run' => false, 'status' => ProjectDelivery::WAITING, 'sent_by' => $actor->id, 'scheduled_by' => null, 'scheduled_at' => null]);
+            } elseif ($resent) {
                 $d->fill(['status' => ProjectDelivery::WAITING, 'sent_by' => $actor->id, 'rejected_by' => null, 'rejected_at' => null, 'rejected_reason' => null, 'rejected_note' => null]);
             } elseif ($newMethod) {
                 $d->fill(['status' => ProjectDelivery::WAITING, 'scheduled_by' => null, 'scheduled_at' => null]);
@@ -83,7 +100,7 @@ trait DeliveryRequests
                 $d->packed = array_diff_key($d->packed ?? [], array_flip($out)) ?: null;
             }
             $d->save();
-            if ($newMethod || $d->method === ProjectDelivery::PICKUP) {
+            if ($newMethod || $own) {
                 $d->vehicles()->delete();
             }
             if ($out) {
@@ -101,7 +118,11 @@ trait DeliveryRequests
             ]);
             $this->log($actor, $d, "การจัดส่งรอบที่ {$d->round}: ".($resent ? 'ส่งให้จัดส่งอีกครั้ง · '.$this->describe($d) : (implode(' · ', $changes) ?: 'แก้รายละเอียด')));
 
-            if ($resent) {
+            if ($toOwn && $before['status'] !== ProjectDelivery::REJECTED) {   // it was on the delivery department's list
+                $this->notices->deliveryForDepartment($d, $actor, 'PM เปลี่ยนเป็น'.ProjectDelivery::methodName($d->method).' · ไม่ต้องจัดรถ', todo: false);
+            } elseif ($own) {
+                // PM's own round: nobody else to tell
+            } elseif ($resent) {
                 $this->notices->deliveryForDepartment($d, $actor, 'PM ส่งรอบส่งให้อีกครั้ง · จัดรถ / คน');
             } elseif ($newMethod) {
                 $this->notices->deliveryForDepartment($d, $actor, 'PM เปลี่ยนวิธีส่ง · จัดรถ / คนใหม่');
@@ -122,7 +143,7 @@ trait DeliveryRequests
         DB::transaction(function () use ($delivery, $actor) {
             $d = $this->lock($delivery);
             $this->log($actor, $d, "ยกเลิกการจัดส่งรอบที่ {$d->round} ({$d->when()})");
-            if (in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED], true)) {
+            if (! $d->pm_run && in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED], true)) {
                 $this->notices->deliveryForDepartment($d, $actor, 'PM ยกเลิกรอบส่ง', todo: false);
             }
             if ($d->status !== ProjectDelivery::DRAFT) {
@@ -133,5 +154,11 @@ trait DeliveryRequests
             $d->vehicles()->delete();   // not left to the foreign key: prod's MyISAM tables have none
             $d->delete();
         });
+    }
+
+    /** A round PM runs alone, as it starts: no vehicle to wait for, รอแจ้งเปิดบิล. */
+    private function ownRound(User $actor): array
+    {
+        return ['pm_run' => true, 'status' => ProjectDelivery::SCHEDULED, 'scheduled_by' => $actor->id, 'scheduled_at' => now()];
     }
 }

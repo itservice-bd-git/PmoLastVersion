@@ -113,7 +113,7 @@ trait BoardProjectShape
     {
         $car = match ($d->method) {
             ProjectDelivery::EXTERNAL => $d->carrier ?: ProjectDelivery::methodName(ProjectDelivery::EXTERNAL),
-            ProjectDelivery::PICKUP => ProjectDelivery::methodName(ProjectDelivery::PICKUP),
+            ProjectDelivery::PICKUP, ProjectDelivery::NONE => ProjectDelivery::methodName($d->method),
             default => $d->vehicles->isNotEmpty() ? $d->vehicles->map(fn ($v) => $v->vehicle?->name ?? $v->name())->implode(' + ') : $d->typesText(),   // none put on yet: the kinds PM asked for
         };
         $step = $d->step();
@@ -121,7 +121,7 @@ trait BoardProjectShape
         return [
             'id' => $d->id, 'round' => $d->round, 'date' => $d->firstDay()->format('Y-m-d'), 'end' => $d->lastDay()->format('Y-m-d'), 'time' => (string) $d->delivery_time, 'status' => $d->status,
             'wait' => $d->isOpen(), 'why' => $d->status === ProjectDelivery::REJECTED ? trim($d->rejected_reason.($d->rejected_note ? ' · '.$d->rejected_note : '')) : '',
-            'cabs' => array_map(fn ($id) => 'c'.$id, $d->cabinet_ids ?? []), 'method' => $d->method,
+            'cabs' => array_map(fn ($id) => 'c'.$id, $d->cabinet_ids ?? []), 'method' => $d->method, 'own' => (bool) $d->pm_run,
             'packed' => array_values(array_map(fn ($id) => 'c'.$id, array_filter($d->cabinet_ids ?? [], fn ($id) => $d->isPacked((int) $id)))),
             'step' => $step['n'], 'stepText' => $step['text'], 'billed' => (bool) $d->billed_at,
             'car' => $car, 'carFull' => $d->method === ProjectDelivery::COMPANY ? $d->transport() : $car, 'driver' => (string) $d->vehicles->first()?->driver_name,
@@ -185,10 +185,15 @@ trait BoardProjectShape
                 'deptId' => self::deptKey((int) $s->department_id), 'state' => $s->assignment_status,
                 // for "เลือกรับ…" (picking which waiting work to accept): its due date, since when it waits, how many items
                 'due' => self::ymd($s, 'due_date'), 'since' => ($a = $s->getAttributes()['assigned_at'] ?? null) ? substr((string) $a, 0, 10) : null,
-                'items' => $s->checklists->count(),
+                'items' => self::itemCount($s),
             ] + (filled($s->remark) ? ['remark' => (string) $s->remark, 'remarkBy' => $this->remarkBy['s'.$s->id]['by'] ?? ''] : []))->all(),   // its remark, under it in the checklist window
             // every item of the cabinet (the biggest part of the page): read from the rows as they are, no cast per field
-            'checklist' => $rows->flatMap(function ($s) {
+            // the board's own copy (PlanningBoard::build without items): how far each department's items are, how many carry a remark
+            ...($this->items ? [] : [
+                'prog' => $rows->groupBy('department_id')->mapWithKeys(fn ($d, $deptId) => [self::deptKey((int) $deptId) => [(int) $d->sum('done_count'), (int) $d->sum('checklists_count')]])->filter(fn ($p) => $p[1] > 0)->all() ?: new \stdClass,
+                'itemRemarks' => (int) $rows->sum('remark_count'),
+            ]),
+            'checklist' => ! $this->items ? [] : $rows->flatMap(function ($s) {
                 [$deptId, $subId] = [self::deptKey((int) $s->department_id), 's'.$s->id];
 
                 return $s->checklists->map(fn ($c) => $c->getAttributes())->sortBy(fn ($a) => sprintf('%05d-%09d', $a['sequence'] ?? 0, $a['id']))->map(fn ($a) => [
@@ -205,6 +210,12 @@ trait BoardProjectShape
                   + (isset($this->peerTags[$a['id']]) ? ['peerTags' => $this->peerTags[$a['id']]] : []));
             })->values()->all(),
         ];
+    }
+
+    /** A Sub Task's number of checklist items: counted by the query on the board without items, else its loaded list. */
+    private static function itemCount(CabinetSubtask $s): int
+    {
+        return array_key_exists('checklists_count', $s->getAttributes()) ? (int) $s->checklists_count : $s->checklists->count();
     }
 
     /** Where one department's Sub Tasks of this project are in the accept / start / complete workflow, and what this user may do now. */
@@ -225,7 +236,7 @@ trait BoardProjectShape
             'waitingSince' => ($w = $rows->where('assignment_status', CabinetSubtask::ASSIGNMENT_ASSIGNED)->map(fn ($s) => $s->getAttributes()['assigned_at'] ?? null)->filter()->min()) !== null ? substr((string) $w, 0, 10) : null,
             'canStart' => $mine && $n(CabinetSubtask::ASSIGNMENT_ACCEPTED) > 0,
             // ปิดงาน: only work without a checklist (with one, ticking it all finishes it - SubtaskAssignmentService::followChecklist)
-            'canComplete' => $mine && $rows->contains(fn ($s) => $s->assignment_status === CabinetSubtask::ASSIGNMENT_IN_PROGRESS && $s->checklists->isEmpty()),
+            'canComplete' => $mine && $rows->contains(fn ($s) => $s->assignment_status === CabinetSubtask::ASSIGNMENT_IN_PROGRESS && self::itemCount($s) === 0),
         ];
     }
 

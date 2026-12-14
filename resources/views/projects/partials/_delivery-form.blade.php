@@ -5,7 +5,8 @@
 <x-modal panel name="project-delivery" maxWidth="xl">
     <template x-if="f">
         <form method="POST" :action="f.url" class="space-y-4 p-6"
-              x-data="{ get unfinished() { return cabs.filter((c) => f.cabinet_ids.includes(c.id) && c.progress < 100); },
+              x-data="{ get own() { return @js(\App\Models\ProjectDelivery::PM_RUN).includes(f.method); },
+                        get unfinished() { return cabs.filter((c) => f.cabinet_ids.includes(c.id) && c.progress < 100); },
                         // a sent round's days changed (from - to; no end = one day)
                         get moved() { return !!f.was && ((f.delivery_date + '|' + (f.delivery_end_date && f.delivery_end_date > f.delivery_date ? f.delivery_end_date : f.delivery_date)) !== f.was || (f.delivery_time || '') !== (f.was_time || '')); } }">
             @csrf
@@ -77,10 +78,10 @@
                     @include('projects.partials._vehicle-types', ['list' => 'f.types', 'model' => 'f.vehicle_types', 'name' => 'vehicle_types', 'off' => "f.method !== 'company'"])
                     <p x-show="!f.types.length" class="mt-1 text-xs text-slate-500">ยังไม่มีประเภทรถ · ให้แผนกจัดส่งใส่ประเภทให้รถแต่ละคันที่ ตั้งค่า › รถขนส่ง</p>
                 </fieldset>
-                <label x-show="f.method !== 'pickup'" class="block w-40 text-sm font-semibold text-slate-800">จำนวนคน
-                    <input type="number" name="crew_size" x-model="f.crew_size" :disabled="f.method === 'pickup'" min="1" max="20" inputmode="numeric" placeholder="เช่น 3" class="mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal tabular-nums">
+                <label x-show="!own" class="block w-40 text-sm font-semibold text-slate-800">จำนวนคน
+                    <input type="number" name="crew_size" x-model="f.crew_size" :disabled="own" min="1" max="20" inputmode="numeric" placeholder="เช่น 3" class="mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal tabular-nums">
                 </label>
-                <p x-show="f.method !== 'pickup'" class="-mt-2 text-xs text-slate-500">แผนกจัดส่งเลือกเองว่าไปกี่คัน คันไหน ใครไป · จำนวนคนรวมคนขับ</p>
+                <p x-show="!own" class="-mt-2 text-xs text-slate-500">แผนกจัดส่งเลือกเองว่าไปกี่คัน คันไหน ใครไป · จำนวนคนรวมคนขับ</p>
                 <label x-show="f.method === 'external'" class="block text-sm font-semibold text-slate-800">บริษัทขนส่ง / ทะเบียน
                     <input type="text" name="carrier" x-model="f.carrier" maxlength="150" placeholder="เช่น ไทยขนส่ง · 70-1234" class="mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal">
                 </label>
@@ -99,7 +100,7 @@
                         <input type="text" name="contact_phone" x-model="f.contact_phone" maxlength="30" inputmode="tel" class="mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal tabular-nums">
                     </label>
                 </div>
-                <label class="block text-sm font-semibold text-slate-800">หมายเหตุถึงแผนกจัดส่ง / คนขับ
+                <label class="block text-sm font-semibold text-slate-800"><span x-text="own ? 'หมายเหตุ' : 'หมายเหตุถึงแผนกจัดส่ง / คนขับ'"></span>
                     <input type="text" name="note" x-model="f.note" maxlength="500" placeholder="เช่น ต้องใช้เครน · เข้าได้หลัง 8 โมง" class="mt-1 block h-11 w-full rounded-lg border-slate-300 text-sm font-normal">
                 </label>
             </fieldset>
@@ -111,7 +112,7 @@
                 <button type="submit" name="send" value="0" x-show="!f.locked && (!f.id || f.draft)"
                         class="btn btn-secondary h-10">บันทึกร่าง</button>
                 <button type="submit" name="send" value="1" x-show="!f.locked" :disabled="(!f.cabinet_ids.length && (!f.id || f.draft)) || !f.delivery_date" class="btn btn-primary"
-                        x-text="!f.id || f.draft ? 'ส่งให้แผนกจัดส่ง' : (f.status === 'rejected' ? 'ส่งให้จัดส่งอีกครั้ง' : 'บันทึก')"></button>
+                        x-text="own ? 'บันทึก' : (!f.id || f.draft ? 'ส่งให้แผนกจัดส่ง' : (f.pm_run ? 'ส่งให้แผนกจัดส่ง' : (f.status === 'rejected' ? 'ส่งให้จัดส่งอีกครั้ง' : 'บันทึก')))"></button>
             </div>
         </form>
     </template>

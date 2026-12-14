@@ -31,7 +31,7 @@ trait MovesLinkedDates
         $deliveries = ProjectDelivery::where('project_id', $project->id)
             ->whereIn('status', [ProjectDelivery::DRAFT, ProjectDelivery::WAITING, ProjectDelivery::REJECTED, ProjectDelivery::SCHEDULED])->orderBy('round')->get()
             ->map(fn (ProjectDelivery $d) => ['type' => EventDates::DELIVERY, 'id' => $d->id, 'label' => 'ส่งมอบ รอบ '.$d->round, 'when' => $d->when(),
-                'state' => $d->date_pending_at ? Project::PENDING_LABEL : ProjectDelivery::statusName($d->status).($d->firstDay()->lte($today) ? ' · เลยกำหนด' : ''), 'date' => $d->firstDay()->format('Y-m-d'), 'pending' => (bool) $d->date_pending_at,
+                'state' => $d->date_pending_at ? Project::PENDING_LABEL : ($d->pm_run && $d->status !== ProjectDelivery::DRAFT ? $d->stateLabel() : ProjectDelivery::statusName($d->status)).($d->firstDay()->lte($today) ? ' · เลยกำหนด' : ''), 'date' => $d->firstDay()->format('Y-m-d'), 'pending' => (bool) $d->date_pending_at,
                 'billed' => (bool) $d->billed_at]);
 
         return $fats->concat($deliveries)->values();
@@ -120,7 +120,7 @@ trait MovesLinkedDates
     {
         foreach ($moves as $m) {
             $d = $m['event'];
-            if (! $d instanceof ProjectDelivery) {
+            if (! $d instanceof ProjectDelivery || $d->pm_run) {   // PM's own round: never theirs
                 continue;
             }
             if ($m['pending']) {   // taken back: no longer theirs until PM sends it again

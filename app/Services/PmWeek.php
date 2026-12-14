@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\ProjectDelivery;
 use App\Models\ProjectFat;
 use App\Models\User;
+use App\Support\ProjectCopies;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -70,6 +71,11 @@ class PmWeek
     /** @param int $offset the week shown: 0 = this week, 1 = next, -1 = last (the dashboard's ‹ ›) */
     public function build(User $user, bool $mine = false, ?Carbon $now = null, int $offset = 0): array
     {
+        return ProjectCopies::together(fn () => $this->buildNow($user, $mine, $now, $offset));   // the kept parts' fingerprints read once
+    }
+
+    private function buildNow(User $user, bool $mine, ?Carbon $now, int $offset): array
+    {
         $now ??= now();
         $this->today = $now->copy()->startOfDay();
         $this->colors = PlanningBoard::departmentColors();
@@ -94,7 +100,8 @@ class PmWeek
 
         // every running project's line by ExecutiveReport's own rule (state, progress against time), so both views say the
         // same - made from the projects loaded above, not loaded a second time
-        $rows = $this->executive->rows($projects, $this->today);
+        $rows = collect(app(ProjectCopies::class)->remember('pm-row', $projects->modelKeys(), $this->today->toDateString(),
+            fn (array $missing) => $this->executive->rows($projects->only($missing), $this->today)->all()));   // each project's, kept until it changes
         $stuck = $this->stuck($projects, $subtasks, $next[1]);
         $weekData = $this->window($week, $projects, $subtasks, true);
 
@@ -200,7 +207,7 @@ class PmWeek
             }
             $cabs = $this->roundCabinets($p, $d->cabinet_ids);
             [$status, $tone, $done] = match ($d->status) {
-                ProjectDelivery::DELIVERED => ['ส่งถึงแล้ว', 'green', true],
+                ProjectDelivery::DELIVERED => [$d->pm_run ? 'ส่งมอบแล้ว' : 'ส่งถึงแล้ว', 'green', true],
                 ProjectDelivery::DEPARTED => ['ออกจากโรงงานแล้ว', 'green', true],
                 ProjectDelivery::REJECTED => ['ฝ่ายจัดส่งตีกลับ', 'red', false],
                 ProjectDelivery::DRAFT => ['ยังไม่ส่งให้ฝ่ายจัดส่ง', 'amber', false],
@@ -365,18 +372,27 @@ class PmWeek
                     continue;
                 }
                 // ส่งถึงแล้ว (2026-12-03): a colour of its own, apart from ห่อตู้แล้ว - to see what got there
-                [$tag, $ev] = $d->status === ProjectDelivery::DELIVERED ? ['there', 'ส่งถึงแล้ว']
-                    : $this->workTag($cabs, $ship['out'], $rows->get($p->id)['state'] ?? 'notstarted', $on->lt($this->today));
+                // a round PM runs alone (pm_run): violet - made = พร้อมเปิดบิล, แจ้งเปิดบิลแล้ว, ส่งมอบแล้ว
+                [$tag, $ev] = match (true) {
+                    $d->pm_run && $d->status === ProjectDelivery::DELIVERED => ['handed', 'ส่งมอบแล้ว'],
+                    $d->pm_run && (bool) $d->billed_at => ['billed', 'แจ้งเปิดบิลแล้ว'],
+                    $d->status === ProjectDelivery::DELIVERED => ['there', 'ส่งถึงแล้ว'],
+                    default => $this->workTag($cabs, $ship['out'], $rows->get($p->id)['state'] ?? 'notstarted', $on->lt($this->today)),
+                };
+                if ($d->pm_run && in_array($tag, ['green', 'shipped'], true)) {
+                    [$tag, $ev] = ['tobill', 'พร้อมเปิดบิล'];
+                }
                 $item = $card($p, [
                     'id' => 'work-'.$p->id.'-'.$d->id, 'kind' => 'work', 'tag' => $tag, 'kindName' => 'งานผลิต', 'title' => 'ส่งรอบ '.$d->round.' · ตู้ '.$cabs->count().' ตู้',
                     // the chip says where this round's work is (พร้อมส่ง, กำลังผลิต …)
                     ...$this->stageOf($p, $cabs, $left),
                     // green and pink: the chip says it (พร้อมห่อ, พร้อมส่ง, ออกจากโรงงานแล้ว); grey: its colour says on plan - no words
                     'ev' => in_array($tag, ['green', 'shipped', 'there', 'gray'], true) ? '' : $ev,
+                    'own' => (bool) $d->pm_run,
                     'tone' => ['red' => 'red', 'orange' => 'amber', 'green' => 'green'][$tag] ?? null,
                     'when' => 'ส่ง '.self::DAY_SHORT[$on->dayOfWeekIso - 1].' '.$this->short($on).$dueText,
                     'ship' => $ship['text'], 'shipColor' => $ship['color'], 'noIv' => $ship['noIv'],
-                    'evColor' => $tag === 'shipped' ? '#15803d' : null,
+                    'evColor' => ['shipped' => '#15803d', 'tobill' => '#6d28d9', 'billed' => '#6d28d9', 'handed' => '#4c1d95'][$tag] ?? null,
                     // the round and its cabinets, on the card
                     'round' => (int) $d->round, 'roundCount' => $p->deliveries->count(), 'roundId' => $d->id,
                     'roundCabinets' => $cabs->sortBy('sequence')->map(fn (Cabinet $c) => (string) ($c->cabinet_name ?: $c->mo_no))->values()->all(),
@@ -407,7 +423,7 @@ class PmWeek
         }
 
         // a day: what needs a hand first (red, orange), then the appointments, then on plan, then made
-        $order = ['red' => 0, 'orange' => 1, 'fat' => 2, 'gray' => 3, 'green' => 4, 'shipped' => 5, 'there' => 6];
+        $order = ['red' => 0, 'orange' => 1, 'fat' => 2, 'gray' => 3, 'green' => 4, 'tobill' => 4, 'shipped' => 5, 'billed' => 5, 'there' => 6, 'handed' => 6];
         foreach ($days as &$d) {
             usort($d['items'], fn ($a, $b) => [$order[$a['tag']], $a['rank']] <=> [$order[$b['tag']], $b['rank']]);
         }
@@ -685,6 +701,21 @@ class PmWeek
      */
     private function stuck(Collection $projects, Collection $subtasks, Carbon $horizon): array
     {
+        // each project's part reads only that project (and the departments' names / colours): kept until it changes (ProjectCopies)
+        $bySubtask = $subtasks->groupBy(fn ($s) => $s->cabinetTask->cabinet->project_id);
+        $parts = app(ProjectCopies::class)->remember('pm-stuck', $projects->modelKeys(), $this->today->toDateString().'|'.$horizon->toDateString(),
+            fn (array $missing) => collect($missing)->mapWithKeys(fn ($id) => [$id => [
+                $this->stuckGroups($bySubtask->get($id, collect()), $horizon), $this->eventIssues($projects->find($id)),
+            ]])->all());
+
+        // the work's lines of every project, then the FAT / delivery ones (as when worked out all at once: the sort keeps ties in this order)
+        return collect($parts)->flatMap(fn ($part) => $part[0])->concat(collect($parts)->flatMap(fn ($part) => $part[1]))
+            ->sortBy(fn ($g) => [$g['deadline'] ? $g['deadline']['date']->format('Ymd') : '00000000', $g['severity'], -$g['days']])->values()->all();
+    }
+
+    /** One project's Sub Tasks that are stuck, a line per kind and department. */
+    private function stuckGroups(Collection $subtasks, Carbon $horizon): array
+    {
         $waitLimit = $this->today->copy()->subDays(self::WAIT_DAYS);
         $rows = collect();
 
@@ -742,13 +773,7 @@ class PmWeek
                 ];
             });
 
-        foreach ($projects as $p) {
-            foreach ($this->eventIssues($p) as $issue) {
-                $groups->push($issue);
-            }
-        }
-
-        return $groups->sortBy(fn ($g) => [$g['deadline'] ? $g['deadline']['date']->format('Ymd') : '00000000', $g['severity'], -$g['days']])->values()->all();
+        return $groups->values()->all();
     }
 
     /** A FAT or a delivery that slipped: still without a result after its days, failed with no new round, sent back. */

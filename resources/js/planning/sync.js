@@ -30,6 +30,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         const release = () => ids.forEach((id) => { this.pending[id] = Math.max(0, (this.pending[id] || 1) - 1); });
         ids.forEach((id) => { this.pending[id] = (this.pending[id] || 0) + 1; });
         this.saving++;
+        this.syncSeq = (this.syncSeq || 0) + 1;   // a refresh asked before this edit must not put the old state back (refresh)
         this.queue = this.queue
             .then(() => this.post(ops, files))
             .then((data) => {
@@ -71,9 +72,22 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         if (data.created && this.taskById(data.created)) this.openModal(data.created);   // a project just created / copied / imported
         if (before !== null && this.cur && this.cur.comments.length > before) this.scrollFeed();
     },
+    // b.delta (the poll, PlanningBoard::sendOnlyChanges): only the projects that changed, and the ones gone in b.removed
     replaceAll(b) {
-        const keep = new Map(this.tasks.filter((t) => (this.pending[t.id] || 0) > 0).map((t) => [t.id, t]));
-        this.tasks = b.tasks.map((t) => keep.get(t.id) || t);
+        // the board comes with checklist counts only: a project open in a window keeps its items on screen, then fetches them fresh
+        const open = new Set([this.modalId, this.cl && this.cl.taskId].filter(Boolean));
+        const busy = (id) => (this.pending[id] || 0) > 0;
+        const held = (t) => busy(t.id) || (open.has(t.id) && !this.isLite(t));
+        const keep = new Map(this.tasks.filter(held).map((t) => [t.id, t]));
+        if (b.delta) {
+            const byId = new Map(this.tasks.map((t) => [t.id, t]));
+            b.tasks.forEach((t) => byId.set(t.id, keep.get(t.id) || t));
+            (b.removed || []).forEach((id) => { if (!busy(id)) byId.delete(id); });
+            this.tasks = [...byId.values()].sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1)));   // the server's order
+        } else {
+            this.tasks = b.tasks.map((t) => keep.get(t.id) || t);
+        }
+        open.forEach((id) => { if (keep.has(id) && !((this.pending[id] || 0) > 0)) this.loadFull(id, true); });
         this.departments = b.departments;
         this.statuses = b.statuses;
         this.pmoStatusList = b.pmoStatusList || [];
@@ -81,12 +95,32 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         this.ckStatuses = b.checklistStatuses || [];
         if (this.modalId && !this.taskById(this.modalId)) this.closeModal();
     },
+    // ---- a project's checklist items: the board has their counts (cabinet .prog), the items come with the project on demand ----
+    isLite(t) { return !!t && t.subtasks.some((c) => c.prog); },
+    loadFull(id, force) {
+        const t = this.taskById(id);
+        if (!t || (!force && !this.isLite(t)) || this.fullLoading[id]) return;
+        this.fullLoading[id] = true;
+        const seq = this.syncSeq || 0;
+        let again = false;
+        fetch(this.urls.project.replace('__ID__', String(id).slice(1)), { headers: { 'Accept': 'application/json' } })
+            .then((r) => (r.ok ? r.json() : null))
+            // an edit sent meanwhile: this older copy would undo it on screen - drop it and ask again (its own answer may have brought it)
+            .then((data) => { if (!data) return; if ((this.syncSeq || 0) === seq) this.apply(data); else again = true; })
+            .catch(() => { /* offline: the counts stay */ })
+            .finally(() => { delete this.fullLoading[id]; if (again) this.queue.then(() => this.loadFull(id)); });
+    },
+    // the board as the server has it now. An answer read before an edit made meanwhile (a tick while the 15-second refresh
+    // was on its way) is dropped: it would put the item back as it was ("กดแล้วเด้ง"); the next refresh brings it current
     async refresh(force) {
+        const seq = this.syncSeq || 0;
         try {
             const res = await fetch(this.urls.data, { headers: Object.assign({ 'Accept': 'application/json' }, (!force && this.etag) ? { 'If-None-Match': this.etag } : {}) });
             if (res.status === 304 || !res.ok) return;
+            const data = await res.json();
+            if ((this.syncSeq || 0) !== seq) return;
             this.etag = res.headers.get('ETag');
-            this.replaceAll((await res.json()).root.boards[config.boardId]);
+            this.replaceAll(data.root.boards[config.boardId]);
         } catch (e) { /* offline: keep what we have */ }
     },
 

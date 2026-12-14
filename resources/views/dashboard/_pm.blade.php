@@ -22,11 +22,13 @@
     // for colour-blind eyes too); amber is too light for white words, so its chip and pressed filter carry dark brown ones
     // a card weighs as much as it needs a hand: red and orange a pale fill in a 2px edge, green / pink / FAT a pale fill in a
     // thin edge, grey (on plan) plain white - and a pilot lamp in its colour at the top right - [fill, edge, edge width]
-    $edges = ['red' => '#dc2626', 'orange' => '#d98b06', 'fat' => '#2563eb', 'gray' => '#94a3b8', 'green' => '#db2777', 'shipped' => '#16a34a', 'there' => '#047857', 'pending' => '#64748b'];
+    $edges = ['red' => '#dc2626', 'orange' => '#d98b06', 'fat' => '#2563eb', 'gray' => '#94a3b8', 'green' => '#db2777', 'shipped' => '#16a34a', 'there' => '#047857', 'pending' => '#64748b',
+        'tobill' => '#a78bfa', 'billed' => '#7c3aed', 'handed' => '#4c1d95'];   // a round PM runs alone (ไม่มีการจัดส่ง, ลูกค้ามารับเอง): violet
     $looks = [
         'red' => ['#fef2f2', '#dc2626', 2], 'orange' => ['#fffbeb', '#d98b06', 2],
         'green' => ['#fdf2f8', '#f472b6', 1], 'shipped' => ['#f0fdf4', '#4ade80', 1], 'there' => ['#ecfdf5', '#34d399', 1], 'fat' => ['#eff6ff', '#60a5fa', 1],
         'gray' => ['#ffffff', '#cfd4da', 1], 'pending' => ['#ffffff', '#94a3b8', 1],
+        'tobill' => ['#f5f3ff', '#c4b5fd', 1], 'billed' => ['#f5f3ff', '#a78bfa', 1], 'handed' => ['#ede9fe', '#8b5cf6', 1],
     ];
     $tags = [
         'red' => ['เกินกำหนด', 'bg-[#dc2626] text-white', 'bg-[#fef2f2] border-[#fca5a5]', 'bg-[#dc2626]'],
@@ -37,6 +39,9 @@
         'shipped' => ['ห่อตู้แล้ว', 'bg-[#16a34a] text-white', 'bg-[#f0fdf4] border-[#86efac]', 'bg-[#16a34a]'],
         // the round got there (2026-12-03): apart from ห่อตู้แล้ว, its lamp a tick
         'there' => ['ส่งถึงแล้ว', 'bg-[#047857] text-white', 'bg-[#ecfdf5] border-[#6ee7b7]', 'bg-[#047857]'],
+        'tobill' => ['พร้อมเปิดบิล', 'bg-[#a78bfa] text-[#2e1065]', 'bg-[#f5f3ff] border-[#c4b5fd]', 'bg-[#a78bfa]'],
+        'billed' => ['แจ้งเปิดบิลแล้ว', 'bg-[#7c3aed] text-white', 'bg-[#f5f3ff] border-[#a78bfa]', 'bg-[#7c3aed]'],
+        'handed' => ['✓ ส่งมอบแล้ว', 'bg-[#4c1d95] text-white', 'bg-[#ede9fe] border-[#8b5cf6]', 'bg-[#4c1d95]'],
         // รอฝ่ายขายแจ้งกำหนดส่ง: on no day, listed above the week (not a colour of the filter)
         'pending' => [\App\Models\Project::PENDING_LABEL, 'bg-slate-600 text-white', 'bg-white border-dashed border-slate-400', 'bg-slate-500'],
     ];
@@ -65,7 +70,7 @@
          lists beside the board on the right --}}
     @php
         $allCards = collect($board['days'])->sum(fn ($d) => count($d['items']));
-        $groups = [['red', 'orange'], ['gray', 'fat'], ['green', 'shipped', 'there']];
+        $groups = [['red', 'orange'], ['gray', 'fat'], ['green', 'shipped', 'there'], ['tobill', 'billed', 'handed']];
     @endphp
     <div class="space-y-2.5">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -112,9 +117,10 @@
                 ทั้งหมด <span class="text-base font-bold leading-none tabular-nums">{{ $allCards }}</span>
             </button>
             @foreach ($groups as $group)
+                @continue($group[0] === 'tobill' && ! collect($group)->sum(fn ($s) => $board['tags'][$s] ?? 0))   {{-- PM's own rounds: only when there are any --}}
                 <span class="mx-0.5 hidden h-5 w-px bg-slate-300 sm:block" aria-hidden="true"></span>
                 @foreach ($group as $s)
-                    @php [$label] = $tags[$s]; $c = $edges[$s]; $n = $board['tags'][$s] ?? 0; $quiet = $s === 'gray'; $ink = $s === 'orange' ? '#92400e' : $c; $on = $s === 'orange' ? '#422006' : '#fff'; @endphp
+                    @php [$label] = $tags[$s]; $c = $edges[$s]; $n = $board['tags'][$s] ?? 0; $quiet = $s === 'gray'; $ink = ['orange' => '#92400e', 'tobill' => '#6d28d9'][$s] ?? $c; $on = ['orange' => '#422006', 'tobill' => '#2e1065'][$s] ?? '#fff'; @endphp
                     <button type="button" @click="filter = filter === '{{ $s }}' ? '' : '{{ $s }}'" :aria-pressed="(filter === '{{ $s }}').toString()"
                             :style="filter === '{{ $s }}' ? 'background: {{ $c }}; border-color: {{ $c }}; color: {{ $on }}' : 'background: {{ $quiet ? '#fff' : $c.'14' }}; border-color: {{ $quiet ? '#cfd4da' : $c.'59' }}; color: {{ $quiet ? '#475569' : $ink }}'"
                             class="group inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors duration-150 hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1479D7] focus-visible:ring-offset-1 {{ $n ? '' : 'opacity-60' }}">
@@ -168,7 +174,7 @@
                                     <span class="flex w-full items-start gap-2">
                                         <span class="line-clamp-2 min-w-0 flex-1 text-base font-semibold leading-snug text-slate-900">{{ $it['name'] }}</span>
                                         {{-- the pilot lamp: its colour, lit (grey on plan: unlit) --}}
-                                        @if ($it['tag'] === 'there')
+                                        @if (in_array($it['tag'], ['there', 'handed'], true))
                                             <span class="mt-1 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full text-white" aria-hidden="true" style="background: {{ $lamp }}; box-shadow: 0 0 0 2px #fff"><svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>
                                         @else
                                             <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true"

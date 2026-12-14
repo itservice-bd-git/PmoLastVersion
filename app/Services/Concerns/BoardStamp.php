@@ -32,6 +32,36 @@ trait BoardStamp
         ]));
     }
 
+    /**
+     * The 15-second poll's answer as only what changed: each project of the board this user was last sent (by its ETag) has a
+     * short hash; a project whose hash is the same is left out, one no longer there is listed in 'removed'. Without a copy for
+     * that ETag (expired, another tab moved on, a first load) the whole board goes. The last few copies per user and board
+     * are kept in one cache entry - a bounded number of rows, whatever the number of changes.
+     *
+     * @param  array  $root  build()'s answer, changed in place
+     */
+    public function sendOnlyChanges(array &$root, User $user, int|string|null $board, string $etag, ?string $had): void
+    {
+        $b = &$root['boards'][self::BOARD_ID];
+        $vers = [];
+        foreach ($b['tasks'] as $t) {
+            $vers[$t['id']] = substr(md5(json_encode($t, JSON_UNESCAPED_UNICODE)), 0, 12);
+        }
+        $key = 'planning:sent:'.$user->id.':'.($board ?? 'main');
+        $copies = Cache::get($key, []);
+        $before = $had !== null ? ($copies[$had] ?? null) : null;
+        unset($copies[$etag]);
+        $copies[$etag] = $vers;
+        Cache::put($key, array_slice($copies, -4, null, true), now()->addHour());
+
+        if (! is_array($before)) {
+            return;
+        }
+        $b['tasks'] = array_values(array_filter($b['tasks'], fn ($t) => ($before[$t['id']] ?? null) !== $vers[$t['id']]));
+        $b['removed'] = array_values(array_diff(array_keys($before), array_keys($vers)));
+        $b['delta'] = true;
+    }
+
     /** Something was saved / deleted: bump the board version once, when the request ends (cheap; a request saves many models). */
     public static function touch(): void
     {

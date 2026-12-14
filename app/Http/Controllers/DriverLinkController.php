@@ -75,7 +75,7 @@ class DriverLinkController extends Controller
     private function state(ProjectDelivery $d, Request $request): string
     {
         $by = User::find($request->integer('by'));
-        if (! $by || ! $by->is_active || ! DeliveryFlow::canDeliver($by) || ! $d->project || $d->project->isLocked()) {
+        if (! $by || ! $by->is_active || ! DeliveryFlow::canDeliver($by) || ! $d->project || $d->project->isLocked() || $d->pm_run) {
             return 'closed';
         }
 

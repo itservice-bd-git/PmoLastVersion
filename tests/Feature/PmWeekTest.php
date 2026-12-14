@@ -175,7 +175,7 @@ class PmWeekTest extends TestCase
         $this->assertSame(['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'], array_column($board['days'], 'short'));
         $this->assertSame([null, null], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'why'), 'behind the time used is not said: the card shows the production %');
         $this->assertSame([20, 20], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'made'));
-        $this->assertEquals(['red' => 1, 'orange' => 3, 'fat' => 0, 'gray' => 1, 'green' => 1, 'shipped' => 2, 'there' => 0], $board['tags']);
+        $this->assertEquals(['red' => 1, 'orange' => 3, 'fat' => 0, 'gray' => 1, 'green' => 1, 'shipped' => 2, 'there' => 0, 'tobill' => 0, 'billed' => 0, 'handed' => 0], $board['tags']);
 
         $s = $board['days'][3]['items'][0];
         // each cabinet says which round it is in (its first) and where that round stands for it: waiting, nothing done yet

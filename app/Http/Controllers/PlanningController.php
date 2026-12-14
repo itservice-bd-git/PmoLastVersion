@@ -19,6 +19,7 @@ use App\Services\PlanningBoard;
 use App\Services\PlanningSync;
 use App\Services\WorkScope;
 use App\Support\EventStatuses;
+use App\Support\ProjectCopies;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -109,7 +110,8 @@ class PlanningController extends Controller
         $current = $this->boardOf($request);
         // the version is taken BEFORE building (as data() does): the page's first poll then gets a 304 unless something changed meanwhile
         $etag = '"'.$board->stamp($user, $current?->id).'"';
-        [$root, $timing] = $this->measure(fn () => $board->build($user, null, $current?->id));
+        [$root, $timing] = $this->measure(fn () => $board->build($user, null, $current?->id, items: false));
+        $board->sendOnlyChanges($root, $user, $current?->id, $etag, null);   // remembered: the first poll then sends only what changed
         $profile = $board->profile($user);
 
         $response = response()->view('planning.board', ['noDepartment' => ! $user->canSeeAllWork() && ! $user->department_id, 'config' => [
@@ -119,6 +121,7 @@ class PlanningController extends Controller
             'today' => today()->format('Y-m-d'),
             'canEdit' => $user->canDispatchWork(),          // project data and dates: Admin / Project Manager only (departments do their work: accept, checklists, fields, comments)
             'isPmo' => $user->canDispatchWork(),            // admin / PM only: delete, alert a department, dispatch; the server enforces it
+            'canFatResult' => $user->canRecordFat() && ! $user->canDispatchWork(),   // ผล FAT on its own (QC, edit.fat_result); Admin / PM use the FAT window
             'myDept' => $profile['dept_id'],                // '' for PMO roles (they see every department), and for one looking after several
             'myDepts' => array_map(fn ($id) => PlanningBoard::deptKey($id), $user->departmentIds()),   // the departments whose work is mine
             'readOnly' => $user->isViewOnly(),
@@ -166,6 +169,7 @@ class PlanningController extends Controller
                 'sync' => route('planning.sync', array_filter(['board' => $current?->id])),
                 'comment' => route('planning.comment', array_filter(['board' => $current?->id])),
                 'data' => route('planning.data', array_filter(['board' => $current?->id])),
+                'project' => route('planning.project', ['project' => '__ID__']),   // one project with its checklist items
                 'assign' => route('assignments.index'),
                 'newProject' => route('projects.create', array_filter(['board' => $current?->id])),
                 'home' => route('planning.board'),
@@ -202,14 +206,31 @@ class PlanningController extends Controller
         [$etag, $timing] = $this->measure(fn () => '"'.$board->stamp($request->user(), $boardId).'"');
 
         // unchanged since the page's last copy: no body and - the point - nothing built (the page sends the ETag it holds)
-        if (trim((string) $request->header('If-None-Match')) === $etag) {
+        $had = trim((string) $request->header('If-None-Match')) ?: null;
+        if ($had === $etag) {
             return $this->timed(response('', 304)->header('ETag', $etag), $timing);
         }
 
-        [$root, $timing] = $this->measure(fn () => $board->build($request->user(), null, $boardId));
+        [$root, $timing] = $this->measure(fn () => $board->build($request->user(), null, $boardId, items: false));
+        $board->sendOnlyChanges($root, $request->user(), $boardId, $etag, $had);   // changed: only the projects that did
         $json = json_encode(['root' => $root], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         return $this->timed(response($json)->header('Content-Type', 'application/json')->header('ETag', $etag), $timing);
+    }
+
+    /**
+     * One project with its checklist items (the board itself carries only their counts): fetched when its window or a
+     * cabinet's checklist opens, and again while open when the board changed. Same visibility as the board (tasks()).
+     */
+    public function project(Request $request, Project $project, PlanningBoard $board)
+    {
+        $user = $request->user();
+        // kept until the project changes (ProjectCopies): it is asked again whenever the board changed while its window is open
+        [$tasks, $timing] = $this->measure(fn () => array_values(app(ProjectCopies::class)->remember('planning-full:'.$user->id, [$project->id], today()->toDateString(),
+            fn (array $ids) => collect($board->tasks($user, $ids))->keyBy(fn ($t) => (int) substr($t['id'], 1))->all())));
+        abort_if($tasks === [], 404);
+
+        return $this->timed(response()->json(['partial' => true, 'tasks' => $tasks]), $timing);
     }
 
     public function sync(Request $request, PlanningSync $sync, PlanningBoard $board)
@@ -258,7 +279,7 @@ class PlanningController extends Controller
     {
         [$payload, $timing] = $this->measure(function () use ($board, $user, $touched) {
             if ($touched === null) {
-                return ['root' => $board->build($user, null, $this->boardOf(request())?->id)];
+                return ['root' => $board->build($user, null, $this->boardOf(request())?->id, items: false)];
             }
             $tasks = $board->tasks($user, $touched);
             $present = array_column($tasks, 'id');

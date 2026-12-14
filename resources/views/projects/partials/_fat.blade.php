@@ -13,13 +13,16 @@
     $old = session()->getOldInput();
     $allMoves = $fatMoves->flatten(1)->sortByDesc('id')->values();
     $latestMoves = $fat ? $fatMoves->get($fat->id, collect())->whereNotNull('n')->count() : 0;
+    // ผล FAT on its own (QC, edit.fat_result): the latest round, from its first day; Admin / PM set it in the form
+    $canResult = ($canFatResult ?? false) && $fat && ! $fat->date_pending_at && ! $fat->fat_date->isAfter(today());
 @endphp
 {{-- A panel over the page when asked (หัวโครงการ › "รายละเอียด", สถานะโครงการ › FAT: the pmo-fat event, 'show'); 'edit' opens the
      form of the latest round, or of a new one when there is none / it failed. The form's window stays in the page. --}}
 <section aria-label="วัน FAT" id="fat"
          x-data="{ due: @js($project->due_date?->format('Y-m-d')), f: null, shown: location.hash === '#fat',
                    open(v) { this.f = JSON.parse(JSON.stringify(v)); this.$dispatch('open-modal', 'project-fat'); } }"
-         @pmo-fat.window="if ($event.detail === 'edit') { @if ($canFat) open(@js($form($fat && $fat->status !== 'failed' ? $fat : null))) @endif } else { shown = true }"
+         @pmo-fat.window="if ($event.detail === 'edit') { @if ($canFat) open(@js($form($fat && $fat->status !== 'failed' ? $fat : null))) @endif } else if ($event.detail === 'result') { $dispatch('open-modal', 'project-fat-result') } else { shown = true }"
+         @if ($canResult && $errors->getBag('fatResult')->any()) x-init="$nextTick(() => $dispatch('open-modal', 'project-fat-result'))" @endif
          @if ($errors->hasAny(['fat_date', 'fat_end_date', 'fat_time', 'status', 'cabinet_ids', 'note']) && $old)
              x-init="f = { ...@js($form($fat && ($old['_method'] ?? '') === 'PUT' ? $fat : null)), ...@js(\Illuminate\Support\Arr::only($old, ['fat_date', 'fat_end_date', 'fat_time', 'status', 'scope', 'note'])), cabinet_ids: (@js($old['cabinet_ids'] ?? [])).map(Number) }; $nextTick(() => $dispatch('open-modal', 'project-fat'))"
          @endif>
@@ -56,6 +59,9 @@
             @endif
         @else
             <span class="text-sm text-slate-500">ยังไม่ได้นัด</span>
+        @endif
+        @if ($canResult && ! $canFat)
+            <span class="ml-auto"><button type="button" @click="$dispatch('open-modal', 'project-fat-result')" class="btn {{ $fat->status === 'scheduled' ? 'btn-primary' : 'btn-secondary' }} h-9 min-h-0">{{ $fat->status === 'scheduled' ? 'บันทึกผล FAT' : 'แก้ผล FAT' }}</button></span>
         @endif
         @if ($canFat)
             <span class="ml-auto flex flex-wrap gap-2">
@@ -104,5 +110,8 @@
 
     @if ($canFat)
         @include('projects.partials._fat-form')
+    @endif
+    @if ($canResult && ! $canFat)
+        @include('projects.partials._fat-result')
     @endif
 </section>

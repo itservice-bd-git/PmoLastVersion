@@ -29,6 +29,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $data, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert(! $d->date_pending_at, self::PENDING_TEXT);
             // a correction may come after it left, or after it got there (2026-12-03: the wrong person put down, a vehicle
             // changed on the way) - the step stays where it is
@@ -79,6 +80,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $reason, $note, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert($d->status === ProjectDelivery::WAITING, $d->status === ProjectDelivery::REJECTED
                 ? 'รอบนี้ส่งกลับให้ PM แล้ว' : 'ไม่รับงานได้เฉพาะรอบที่ยังไม่ได้จัดรถ — รอบนี้จัดรถแล้ว · ติดต่อ PM เพื่อเลื่อนหรือยกเลิก');
             $d->fill(['status' => ProjectDelivery::REJECTED, 'rejected_by' => $actor->id, 'rejected_at' => now(), 'rejected_reason' => $reason, 'rejected_note' => $note])->save();
@@ -103,6 +105,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $cabinetIds, $packed, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert($d->beforeDeparture(), $d->status === ProjectDelivery::DRAFT ? 'รอบนี้ยังเป็นร่างของ PM' : 'รอบนี้ออกจากโรงงานแล้ว');
             $this->assert($packed || ! $d->billed_at, 'แจ้งเปิดบิลแล้ว · ย้อนขั้นก่อนถึงจะเอาการห่อออกได้');
             $ids = array_values(array_filter(array_unique(array_map('intval', $cabinetIds)), fn ($id) => in_array($id, array_map('intval', $d->cabinet_ids ?? []), true)
@@ -144,6 +147,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert(! $d->date_pending_at, self::PENDING_TEXT);
             $this->assert($d->beforeDeparture(), 'รอบนี้ออกจากโรงงานแล้ว');
             $this->assert(! $d->billed_at, 'รอบนี้แจ้งเปิดบิลแล้ว');
@@ -166,6 +170,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert(! $d->date_pending_at, self::PENDING_TEXT);
             $this->assert($d->status === ProjectDelivery::SCHEDULED, $d->isOpen() ? 'รอบนี้ยังไม่ได้จัดรถ' : 'รอบนี้ออกจากโรงงานแล้ว');
             $this->assert((bool) $d->billed_at, 'แจ้งเปิดบิลก่อนออกจากโรงงาน');
@@ -203,6 +208,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $data, $actor, $files, $via, $review) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert(! $d->isOpen(), 'รอบนี้ยังไม่ได้จัดรถ');
             // straight from จัดรถแล้ว (it left unrecorded) still needs แจ้งเปิดบิล; one already out (rounds from before the step too) does not
             $this->assert($d->status !== ProjectDelivery::SCHEDULED || (bool) $d->billed_at, 'แจ้งเปิดบิลก่อน');
@@ -260,6 +266,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $this->assert($d->status === ProjectDelivery::DELIVERED && $d->review_at, 'รอบนี้ไม่มีอะไรรอตรวจ');
             $d->fill(['review_at' => null])->save();
             $this->log($actor, $d, "การจัดส่งรอบที่ {$d->round}: แผนกจัดส่งตรวจข้อมูลจากคนขับแล้ว");
@@ -294,6 +301,7 @@ trait DeliverySteps
 
         return DB::transaction(function () use ($delivery, $actor) {
             $d = $this->lock($delivery);
+            $this->assert(! $d->pm_run, self::OWN_TEXT);
             $ids = array_map('intval', $d->cabinet_ids ?? []);
             $from = $d->step()['text'];
             if ($d->status === ProjectDelivery::DELIVERED) {

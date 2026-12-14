@@ -45,6 +45,13 @@ class WeekProgress
                 'cabinets.tasks.subtasks.checklists:id,cabinet_subtask_id,name,is_completed,completed_at'])
             ->get();
 
+        // each item's tick time read once (cabinetAt asks it for every cabinet twice: a date object each time was most of the build)
+        $this->tickedAt = [];
+        foreach ($projects->flatMap->cabinets->flatMap->tasks->flatMap->subtasks->flatMap->checklists as $i) {
+            $raw = $i->getAttributes()['completed_at'] ?? null;
+            $this->tickedAt[$i->id] = $raw === null || $raw === '' ? null : $i->completed_at->getTimestamp();
+        }
+
         $rows = $projects->map(function (Project $p) use ($cards, $from, $until) {
             $card = $cards[$p->id];
             $cabs = $p->cabinets;
@@ -69,10 +76,13 @@ class WeekProgress
                 // opened in place on the row: each cabinet, what was done in it this week (by Task) and what is left
                 'cabinetList' => $cabs->sortBy('sequence')->values()->map(function (Cabinet $c) use ($before, $after, $ticked) {
                     $mine = fn ($t) => $t->subtasks->flatMap->checklists;
+                    // by id: intersect() on these compares whole models as JSON, their Sub Task and its list included
+                    // (2026-12-14: ~30 s for the 32 projects of a week)
+                    $tickedIds = $ticked->pluck('id')->flip();
 
                     return [
                         'mo' => $c->mo_no ?: '-', 'name' => $c->cabinet_name, 'start' => $before[$c->id], 'now' => $after[$c->id],
-                        'done' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->intersect($ticked)->count()])->filter()->all(),
+                        'done' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->filter(fn ($i) => isset($tickedIds[$i->id]))->count()])->filter()->all(),
                         'left' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->where('is_completed', false)->count()])->filter()->all(),
                     ];
                 })->all(),
@@ -109,9 +119,13 @@ class WeekProgress
     }
 
     /** A cabinet's production % at $at, by ProgressService's rollup over what was ticked before it. */
+    /** @var array<int, int|null> checklist item id => when it was ticked (unix time), null = no time */
+    private array $tickedAt = [];
+
     private function cabinetAt(Cabinet $c, Carbon $at): int
     {
-        $doneBy = fn (CabinetChecklist $i) => $i->is_completed && (! $i->completed_at || $i->completed_at->lt($at));
+        $atTime = $at->getTimestamp();
+        $doneBy = fn (CabinetChecklist $i) => $i->is_completed && (($t = $this->tickedAt[$i->id] ?? null) === null || $t < $atTime);
         $tasks = $c->tasks->map(function ($t) use ($at, $doneBy) {
             $subs = $t->subtasks->map(function (CabinetSubtask $s) use ($at, $doneBy) {
                 if ($s->checklists->isNotEmpty()) {

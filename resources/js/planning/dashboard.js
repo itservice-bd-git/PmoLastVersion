@@ -46,8 +46,8 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         const order = (a, b) => (rank(a) - rank(b))
             || (rank(a) === 3 ? 0 : String(a.date).localeCompare(String(b.date)))
             || (Number(String(a.id).slice(1)) - Number(String(b.id).slice(1)));
-        const items = list.flatMap((t) => this.items(t, this.dept || null));
-        const doneItems = items.filter((i) => i.done).length;
+        const sum = (deptId) => list.reduce((a, t) => { const p = this.progress(t, deptId); a.done += p.done; a.total += p.total; return a; }, { done: 0, total: 0 });
+        const all = sum(this.dept || null);
         const bucket = [{ label: 'เลยกำหนด', n: 0, late: true }, { label: 'ภายใน 7 วัน', n: 0 }, { label: '8–14 วัน', n: 0 }, { label: '15–21 วัน', n: 0 }, { label: '22+ วัน', n: 0 }];
         list.filter((t) => !doneOf(t) && !undated(t) && dueOf(t)).forEach((t) => {
             const d = diffDays(dueOf(t), today);
@@ -55,16 +55,15 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         });
         const depts = this.departments.map((dp) => {
             const stages = list.map((t) => this.stageOf(t, dp.id)).filter(Boolean);
-            const its = list.flatMap((t) => this.items(t, dp.id));
-            const done = its.filter((i) => i.done).length;
-            return { dp, stages: stages.length, stagesDone: stages.filter((s) => this.stageDone(s)).length, late: stages.filter((s) => this.deptLate(s)).length, done, total: its.length, pct: its.length ? Math.round(done / its.length * 100) : 0 };
+            const { done, total } = sum(dp.id);
+            return { dp, stages: stages.length, stagesDone: stages.filter((s) => this.stageDone(s)).length, late: stages.filter((s) => this.deptLate(s)).length, done, total, pct: total ? Math.round(done / total * 100) : 0 };
         }).filter((r) => r.stages > 0);
         return {
             total: list.length,
             completed: list.filter(doneOf).length,
             doing: list.filter((t) => !doneOf(t) && this.statusOf(t).id === 's_doing').length,
             late: list.filter(late).length,
-            checkPct: items.length ? Math.round(doneItems / items.length * 100) : 0, checkDone: doneItems, checkTotal: items.length,
+            checkPct: all.total ? Math.round(all.done / all.total * 100) : 0, checkDone: all.done, checkTotal: all.total,
             bucket, bucketMax: Math.max(1, ...bucket.map((b) => b.n)), depts,
             rows: list.slice().sort(order),
         };

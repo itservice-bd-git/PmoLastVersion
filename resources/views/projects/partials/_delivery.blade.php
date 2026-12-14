@@ -3,7 +3,7 @@
      it as a draft, sends it to the delivery department, moves its day (ProjectDeliveryController). The steps after that are
      on "งานจัดส่ง" (DeliveryController). Planning shows the same rounds. --}}
 @php
-    // $rounds, $roundFiles, $canDeliver, $win, $deliveryForms, $dlMoves: App\Services\ProjectPage::delivery
+    // $rounds, $roundFiles, $canDeliver, $win, $deliveryForms, $dlMoves, $ownLeft, $handovers: App\Services\ProjectPage::delivery
     $cabName = collect($win['cabinets'])->pluck('name', 'id');
     $arrived = $rounds->where('status', \App\Models\ProjectDelivery::DELIVERED)->flatMap(fn ($d) => $d->cabinet_ids)->unique()->count();
     $total = count($win['cabinets']);
@@ -18,7 +18,8 @@
      'new' opens the window of a new round. The window stays in the page. --}}
 <section id="delivery" class="scroll-mt-20" aria-label="การจัดส่ง"
          x-data="{ f: null, cabs: @js($win['cabinets']), vehicles: @js($win['vehicles']), shown: location.hash === '#delivery',
-                   open(v) { this.f = JSON.parse(JSON.stringify(v)); this.$dispatch('open-modal', 'project-delivery'); } }"
+                   open(v) { this.f = JSON.parse(JSON.stringify(v)); this.$dispatch('open-modal', 'project-delivery'); },
+                   h: null, hand(v) { this.h = JSON.parse(JSON.stringify(v)); this.$dispatch('open-modal', 'delivery-handover'); } }"
          @pmo-delivery.window="if ($event.detail === 'new') { @if ($canDeliver) open(@js($form(null))) @endif } else { shown = true; if (typeof $event.detail === 'number') $nextTick(() => document.getElementById('delivery-round-' + $event.detail)?.scrollIntoView({ block: 'start' })) }"
          @if ($errors->hasAny($errorKeys) && $old)
              x-init="f = { ...@js($form($rounds->firstWhere('id', (int) ($old['_delivery'] ?? 0)))), ...@js(\Illuminate\Support\Arr::except($old, ['_token', '_method', '_delivery', 'cabinet_ids'])), cabinet_ids: (@js($old['cabinet_ids'] ?? [])).map(Number) }; $nextTick(() => $dispatch('open-modal', 'project-delivery'))"
@@ -83,7 +84,7 @@
                         {{-- the round, its day and where it is --}}
                         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span class="text-sm font-bold text-teal-700">รอบที่ {{ $d->round }}</span>
-                            <span class="font-bold tabular-nums {{ $d->date_pending_at ? 'text-indigo-700' : 'text-slate-900' }}">{{ $d->date_pending_at ? 'รอกำหนดส่ง' : ($d->status === 'delivered' && $d->delivered_at ? $d->delivered_at->thaiDate().' · ถึง '.$d->delivered_at->format('H:i').' น.' : $d->when()) }}</span>
+                            <span class="font-bold tabular-nums {{ $d->date_pending_at ? 'text-indigo-700' : 'text-slate-900' }}">{{ $d->date_pending_at ? 'รอกำหนดส่ง' : ($d->status === 'delivered' && $d->delivered_at ? $d->delivered_at->thaiDate().($d->delivered_at->format('H:i') === '00:00' ? '' : ($d->pm_run ? ' · ' : ' · ถึง ').$d->delivered_at->format('H:i').' น.') : $d->when()) }}</span>
                             <span class="badge st-pill" style="--c: {{ $d->stateColor() }}">{{ $d->stateLabel() }}{{ $d->status === 'departed' && $d->departed_at ? ' '.$d->departed_at->format('H:i') : '' }}</span>
                             @if ($d->review_at)<span class="badge bg-amber-100 text-amber-900" title="คนขับแจ้งส่งถึงผ่านลิงก์ · แผนกจัดส่งยังไม่ได้ตรวจ">รอแผนกจัดส่งตรวจ</span>@endif
                             @if ($d->date_pending_at)
@@ -132,7 +133,7 @@
                         @endif
                         <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
                             @if ($d->method !== 'company')
-                                <dt class="text-slate-500">รถ</dt>
+                                <dt class="text-slate-500">{{ $d->pm_run ? 'วิธีส่ง' : 'รถ' }}</dt>
                                 <dd>{{ $d->transport() ?? '-' }}</dd>
                                 @if ($d->people())
                                     <dt class="text-slate-500">คน</dt>
@@ -181,7 +182,7 @@
                         @if ($d->status === 'delivered')
                             <p class="text-xs text-slate-600">@if ($d->invoice_no)IV <b class="text-slate-900">{{ $d->invoice_no }}</b>@else<span class="font-semibold text-amber-700">ยังไม่มีเลข IV</span>@endif</p>
                         @endif
-                        @if (auth()->user()->allows('edit.delivery') && ($d->status === 'delivered' || (! $d->isOpen() && $d->vehicles->isNotEmpty())))
+                        @if (! $d->pm_run && auth()->user()->allows('edit.delivery') && ($d->status === 'delivered' || (! $d->isOpen() && $d->vehicles->isNotEmpty())))
                             <p class="flex flex-wrap gap-x-4">
                                 @if (! $d->isOpen() && $d->vehicles->isNotEmpty())<a href="{{ route('deliveries.index', ['round' => $d->id, 'edit' => 1]) }}" class="inline-flex min-h-9 items-center text-xs font-semibold text-teal-700 hover:underline">แก้รถ / คน</a>@endif
                                 @if ($d->status === 'delivered')<a href="{{ route('deliveries.index', ['round' => $d->id, 'edit' => 'arrival']) }}" class="inline-flex min-h-9 items-center text-xs font-semibold text-teal-700 hover:underline">แก้ข้อมูลส่งถึง / เลข IV</a>@endif
@@ -206,7 +207,23 @@
                             @elseif ($canDeliver && ! in_array($d->status, ['departed', 'delivered'], true))
                                 <button type="button" @click="open(@js($form($d)))" class="btn btn-secondary h-11 sm:h-9 sm:min-h-0">เลื่อนวัน / แก้</button>
                             @endif
-                            @if ($deliveryPage && ! in_array($d->status, ['rejected', 'draft'], true))
+                            @if ($canDeliver && $d->pm_run && $d->status === 'scheduled' && ! $d->billed_at)
+                                <form method="POST" action="{{ route('project-deliveries.bill', $d) }}" class="flex flex-col gap-1 sm:items-end">@csrf
+                                    <button type="submit" class="btn btn-primary sm:h-9" @disabled(($ownLeft[$d->id] ?? 0) > 0)>แจ้งเปิดบิล</button>
+                                    @if (($ownLeft[$d->id] ?? 0) > 0)<span class="text-xs font-semibold text-amber-700">งานยังไม่เสร็จ {{ $ownLeft[$d->id] }} รายการ</span>@endif
+                                </form>
+                            @elseif ($canDeliver && $d->pm_run && $d->status === 'scheduled')
+                                <button type="button" @click="hand(@js($handovers[$d->id]))" class="btn btn-primary sm:h-9">ส่งมอบเสร็จสิ้น</button>
+                            @elseif ($canDeliver && $d->pm_run && $d->status === 'delivered')
+                                <button type="button" @click="hand(@js($handovers[$d->id]))" class="btn btn-secondary h-11 sm:h-9 sm:min-h-0">แก้ข้อมูลส่งมอบ / เลข IV</button>
+                            @endif
+                            @if ($canDeliver && $d->pm_run && ($d->billed_at || $d->status === 'delivered'))
+                                <form method="POST" action="{{ route('project-deliveries.back', $d) }}" x-data
+                                      @submit.prevent="if (await pmoConfirm({ title: 'ย้อนขั้น {{ $d->step()['text'] }}?', ok: 'ย้อนขั้น' })) $el.submit()">@csrf
+                                    <button type="submit" class="btn btn-ghost text-slate-600 sm:h-9">ย้อนขั้น</button>
+                                </form>
+                            @endif
+                            @if ($deliveryPage && ! $d->pm_run && ! in_array($d->status, ['rejected', 'draft'], true))
                                 <a href="{{ route('deliveries.index', ['round' => $d->id]) }}" class="btn btn-ghost text-teal-700 sm:h-9">เปิดในงานจัดส่ง</a>
                             @endif
                         </div>
@@ -222,6 +239,7 @@
 
     @if ($canDeliver)
         @include('projects.partials._delivery-form')
+        @include('projects.partials._delivery-handover')
     @endif
     <x-file-viewer />
 </section>

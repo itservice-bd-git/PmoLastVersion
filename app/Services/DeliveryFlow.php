@@ -21,12 +21,15 @@ use Illuminate\Validation\ValidationException;
  *  - each cabinet packed (ห่อตู้เสร็จสิ้น) → แจ้งเปิดบิล once all are (the billing department hears it) → it leaves the
  *    factory (ดำเนินการส่งมอบ) → arrives (ส่งมอบเสร็จสิ้น: who received it, the delivery note, a problem on site). Each of
  *    these ticks the cabinets' Checklist items of the same name (DeliveryChecklist); a step back unticks them.
+ * ลูกค้ามารับเอง / ไม่มีการจัดส่ง (pm_run): PM alone, past the delivery department: แจ้งเปิดบิล once every other
+ * Checklist item of its cabinets is ticked, then ส่งมอบเสร็จสิ้น (DeliveryHandover).
  * Every step re-reads the row under lockForUpdate, checks who acts and from which state, logs one line and notifies.
  */
 class DeliveryFlow
 {
     use Concerns\DeliveryRequests;
     use Concerns\DeliverySteps;
+    use Concerns\DeliveryHandover;
 
     public function __construct(private NotificationService $notices, private DeliveryChecklist $checklist, private CommentAttachmentUploader $uploader) {}
 
@@ -41,6 +44,8 @@ class DeliveryFlow
     }
 
     /** A round waiting with its project for sales to give the new dates (ProjectDates): packing may go on, the rest waits for the day. */
+    public const OWN_TEXT = 'รอบนี้ไม่ผ่านแผนกจัดส่ง · PM บันทึกเองที่หน้าโครงการ';
+
     public const PENDING_TEXT = 'รอบนี้รอฝ่ายขายแจ้งกำหนดส่ง · ห่อตู้ได้ แต่จัดรถ / แจ้งเปิดบิล / ออกรถได้เมื่อมีวันแล้ว';
 
     /** "20/11/2569 · 09:00 น. · 2 ตู้ (WH/MO/01-1, WH/MO/01-2) · 10 ล้อ + กระบะ · 5 คน"; a draft without cabinets: "ทุกตู้" */

@@ -33,7 +33,7 @@ class DriverScheduleController extends Controller
         $gridEnd = $last->copy()->endOfWeek(Carbon::SUNDAY)->startOfDay();
 
         $rounds = ProjectDelivery::with('project:id,project_no,project_name', 'vehicles.vehicle')->whereHas('project')
-            ->whereIn('status', self::STATES)->whereNull('date_pending_at')
+            ->whereIn('status', self::STATES)->whereNull('date_pending_at')->where('pm_run', false)
             ->whereDate('delivery_date', '<=', $gridEnd)
             ->where(fn ($q) => $q->whereDate('delivery_date', '>=', $gridStart)->orWhereDate('delivery_end_date', '>=', $gridStart))
             ->orderBy('delivery_date')->orderBy('delivery_time')->get();

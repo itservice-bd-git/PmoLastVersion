@@ -151,4 +151,18 @@ trait ProjectNotices
             projectLabel: "{$project->project_no} · {$project->project_name}",
         ));
     }
+    /**
+     * ผล FAT recorded by someone other than Admin / PM (QC, ProjectFatController::result): the project's people in charge and
+     * its followers hear it. $line is the activity log's line.
+     */
+    public function fatResult(Project $project, User $actor, \App\Models\ProjectFat $fat, string $line): int
+    {
+        $people = $this->peopleInCharge($project, $actor)->pluck('id')
+            ->merge($project->followers()->pluck('users.id'))->unique()->reject(fn ($id) => $id === $actor->id);
+
+        return $this->send(User::whereIn('id', $people)->where('is_active', true)->get()->filter(fn (User $u) => WorkScope::canSeeProject($project, $u)), new PmoNotice(
+            'fat_result', "ผล FAT {$project->project_no}: {$fat->statusLabel()}", $line.' · '.$actor->name, route('projects.show', $project).'#fat',
+            projectId: $project->id, projectLabel: "{$project->project_no} · {$project->project_name}",
+        ));
+    }
 }

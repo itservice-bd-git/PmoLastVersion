@@ -38,6 +38,7 @@ use Illuminate\Support\Collection;
 class PlanningBoard
 {
     use Concerns\BoardPalette;
+    use Concerns\BoardProjectCache;
     use Concerns\BoardProjectShape;
     use Concerns\BoardStamp;
 
@@ -70,7 +71,12 @@ class PlanningBoard
     }
 
     /** @param  int|null|string  $board  null = the main board, an id = that extra board, 'any' = no board filter */
-    public function build(User $user, ?Carbon $today = null, int|string|null $board = null): array
+    /**
+     * @param  bool  $items  false = the board as the page first gets it and polls it: each cabinet's checklist as counts only
+     *                       ('prog', 'itemRemarks'), its items fetched with the project when its window opens (project()).
+     *                       The items were ~70% of the board (13k on prod, 2026-12) and most of its build time.
+     */
+    public function build(User $user, ?Carbon $today = null, int|string|null $board = null, bool $items = true): array
     {
         $today ??= today();
 
@@ -93,7 +99,7 @@ class PlanningBoard
                 'passesTo' => array_map(fn ($id) => self::deptKey($id), $handoff->targetsFor($d->id)),
             ])->all();
 
-        $tasks = $this->tasks($user, null, $today, $board);
+        $tasks = $items ? $this->tasks($user, null, $today, $board) : $this->cachedTasks($user, $today, $board);   // Concerns\BoardProjectCache
 
         return [
             'activeBoard' => self::BOARD_ID,
@@ -125,9 +131,11 @@ class PlanningBoard
      * @param  list<int>|null  $projectIds
      * @param  int|null|string  $board  null = the main board, an id = that extra board, 'any' = every board
      */
-    public function tasks(User $user, ?array $projectIds = null, ?Carbon $today = null, int|string|null $board = 'any'): array
+
+    public function tasks(User $user, ?array $projectIds = null, ?Carbon $today = null, int|string|null $board = 'any', bool $items = true): array
     {
         $today ??= today();
+        $this->items = $items;
         $scope = DepartmentDashboard::scopeFor($user);   // null = every department, [] = none, [ids] = those
         $onBoard = fn ($q) => $q->when($board !== 'any', fn ($q) => $board === null ? $q->whereNull('board_id') : $q->where('board_id', $board));
 
@@ -138,7 +146,10 @@ class PlanningBoard
             ->whereHas('cabinetTask.cabinet', fn ($c) => $c
                 ->when($projectIds !== null, fn ($c) => $c->whereIn('project_id', $projectIds))
                 ->whereHas('project', $onBoard))
-            ->with('cabinetTask.cabinet.project.boardStatus', 'cabinetTask.cabinet.project.boardLabels', 'cabinetTask.cabinet.project.assignees:id', 'cabinetTask.cabinet.project.followers:id', 'cabinetTask.cabinet.project.latestFat', 'cabinetTask.cabinet.boardStatus', 'checklists')
+            ->with('cabinetTask.cabinet.project.boardStatus', 'cabinetTask.cabinet.project.boardLabels', 'cabinetTask.cabinet.project.assignees:id', 'cabinetTask.cabinet.project.followers:id', 'cabinetTask.cabinet.project.latestFat', 'cabinetTask.cabinet.boardStatus')
+            ->when($items, fn ($q) => $q->with('checklists'), fn ($q) => $q->withCount(['checklists',
+                'checklists as done_count' => fn ($c) => $c->where('is_completed', true),
+                'checklists as remark_count' => fn ($c) => $c->whereNotNull('remark')->where('remark', '!=', '')]))
             ->orderBy('id')
             ->get();
 
@@ -160,7 +171,7 @@ class PlanningBoard
         $ship = $builder || $projectIds === [] || ! DeliveryFlow::canDeliver($user) ? collect() : Project::query()
             ->whereNotIn('status', Project::LOCKED_STATUSES)
             ->whereNotIn('id', $byProject->keys()->merge($empty->pluck('id')))
-            ->whereHas('deliveries', fn ($d) => $d->where('status', '!=', ProjectDelivery::DRAFT))
+            ->whereHas('deliveries', fn ($d) => $d->where('status', '!=', ProjectDelivery::DRAFT)->where('pm_run', false))
             ->when($projectIds !== null, fn ($q) => $q->whereIn('id', $projectIds))
             ->tap($onBoard)
             ->with('boardStatus', 'boardLabels', 'assignees:id', 'followers:id', 'latestFat')->orderBy('id')->get();
@@ -168,13 +179,14 @@ class PlanningBoard
         $ids = $byProject->keys()->merge($empty->pluck('id'))->merge($ship->pluck('id'));
         $comments = $this->comments($ids, $user);
         $this->fieldValues = $this->loadFieldValues($ids);
-        $this->tags = app(ChecklistStatuses::class)->idsFor($subtasks->flatMap->checklists->pluck('id'));
-        $this->peerTags = app(ChecklistStatuses::class)->peersFor($subtasks->flatMap->checklists);
+        $loaded = $items ? $subtasks->flatMap->checklists : collect();
+        $this->tags = $items ? app(ChecklistStatuses::class)->idsFor($loaded->pluck('id')) : [];
+        $this->peerTags = $items ? app(ChecklistStatuses::class)->peersFor($loaded) : [];
         // who last wrote each remark (the "หมายเหตุ" tab of the project window)
         $this->remarkBy = Remarks::authors([
             't' => $subtasks->map->cabinetTask->filter(fn ($t) => filled($t->remark))->pluck('id')->all(),
             's' => $subtasks->filter(fn ($s) => filled($s->remark))->pluck('id')->all(),
-            'k' => $subtasks->flatMap->checklists->filter(fn ($c) => filled($c->remark))->pluck('id')->all(),
+            'k' => $loaded->filter(fn ($c) => filled($c->remark))->pluck('id')->all(),
         ]);
         $this->deptStatuses = $ids->isEmpty() ? collect() : ProjectDepartmentStatus::whereIn('project_id', $ids)->with('boardStatus')->get()
             ->groupBy('project_id')->map(fn (Collection $g) => $g->mapWithKeys(fn ($r) => [$r->department_id => $r->boardStatus?->pageId()])->filter());
@@ -268,6 +280,9 @@ class PlanningBoard
 
     /** 't|s|k' + id => who last wrote the remark and when (Remarks::authors) */
     private array $remarkBy = [];
+
+    /** whether this tasks() call sends the checklist items themselves (else their counts - see build()) */
+    private bool $items = true;
 
     /** checklist item id => its status ids (ChecklistStatuses::idsFor) */
     private array $tags = [];

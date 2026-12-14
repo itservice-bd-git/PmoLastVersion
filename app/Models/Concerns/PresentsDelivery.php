@@ -52,7 +52,7 @@ trait PresentsDelivery
     /** A way of sending as the form names it: the outside carrier and the pickup carry their state's name. */
     public static function methodName(string $method): string
     {
-        return $method === self::COMPANY ? self::METHOD_LABELS[$method] : EventStatuses::name('delivery', $method);
+        return in_array($method, [self::COMPANY, self::NONE], true) ? self::METHOD_LABELS[$method] : EventStatuses::name('delivery', $method);
     }
 
     /** The kinds of vehicle PM asked for: "10 ล้อ 2 คัน + กระบะ" ('' = none) */
@@ -77,7 +77,7 @@ trait PresentsDelivery
 
         return match ($this->method) {
             self::EXTERNAL => self::methodName(self::EXTERNAL).($this->carrier ? ' · '.$this->carrier : '').($cars ? ' · '.$cars : ''),
-            self::PICKUP => self::methodName(self::PICKUP),
+            self::PICKUP, self::NONE => self::methodName($this->method),
             default => $cars ?: ($this->typesText() ?: null),
         };
     }

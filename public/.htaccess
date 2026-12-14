@@ -28,3 +28,11 @@
 <IfModule mod_mime.c>
     AddType font/woff2 .woff2
 </IfModule>
+
+# Vite's files (public/build/assets: app-9GDS4Mzf.js …): a new build gives them new names, so the browser keeps them a
+# year without asking again on every page
+<IfModule mod_headers.c>
+    <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>

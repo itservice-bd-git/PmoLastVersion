@@ -411,6 +411,8 @@
         </div>
     </div>
 
+    {{-- the ผู้รับผิดชอบ list of every Sub Task's edit window: once for the page (it was written into each one) --}}
+    <template id="cabinet-user-options">@foreach ($users as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</template>
     @foreach ($cabinet->tasks as $task)
         <div data-edit-modal="task-{{ $task->id }}">
         <x-modal panel :name="'edit-task-'.$task->id" :show="old('task_id') == $task->id">
@@ -500,11 +502,10 @@
                             </div>
                             <div>
                                 <x-input-label value="ผู้รับผิดชอบ" />
-                                <select name="owner_id" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
+                                {{-- everyone's names written once for the page (#cabinet-user-options), copied in here --}}
+                                <select name="owner_id" class="mt-1 block w-full rounded-lg border-slate-300 text-sm"
+                                        x-data x-init="$el.insertAdjacentHTML('beforeend', document.getElementById('cabinet-user-options').innerHTML); $el.value = @js((string) ($subtask->owner_id ?? ''))">
                                     <option value="">-</option>
-                                    @foreach ($users as $user)
-                                        <option value="{{ $user->id }}" @selected($subtask->owner_id == $user->id)>{{ $user->name }}</option>
-                                    @endforeach
                                 </select>
                             </div>
                         </div>

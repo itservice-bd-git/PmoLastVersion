@@ -27,7 +27,17 @@ class CabinetPage
     {
         $canPair = $user->canDispatchWork() && ! ProjectLock::isLocked($cabinet->project_id);   // Admin / PM, open project
         $subtasks = $cabinet->tasks->flatMap->subtasks;
+        // every list's statuses in one read, not one per Sub Task (CabinetController loaded the lists)
+        $this->editor->preload($subtasks->flatMap(fn ($s) => $s->relationLoaded('checklists') ? $s->checklists : collect()));
+        try {
+            return $this->handoff->forCabinet($cabinet->id, $subtasks, fn () => $this->data($cabinet, $subtasks, $canPair));
+        } finally {
+            $this->editor->forget();
+        }
+    }
 
+    private function data(Cabinet $cabinet, \Illuminate\Support\Collection $subtasks, bool $canPair): array
+    {
         return [
             'canPair' => $canPair,
             'tagCatalog' => $this->statuses->catalog(),   // Settings > สีสถานะ Checklist

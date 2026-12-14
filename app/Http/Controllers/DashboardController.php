@@ -122,8 +122,10 @@ class DashboardController extends Controller
         $open = Project::visibleTo($request->user())->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED])
             ->orderBy('project_no')->get(['id', 'project_no', 'project_name', 'customer_name']);
 
-        $r = $executive->build($request->user(), filter: $filter);
-        $p = $production->build($request->user(), filter: $filter);
+        // kept while nothing they come from changed (StampedCache), per filter: the report opened again / printed
+        $what = [$filter->projects, $filter->departments, $filter->period, $filter->from?->toDateString(), $filter->to?->toDateString(), $filter->cabinetIds];
+        $r = StampedCache::remember('ceo-exec', $request->user(), $what, fn () => $executive->build($request->user(), filter: $filter));
+        $p = StampedCache::remember('ceo-production', $request->user(), $what, fn () => $production->build($request->user(), filter: $filter));
         $by = $request->query('by') === 'cabinet' ? 'cabinet' : 'project';
 
         return view('reports.ceo', [

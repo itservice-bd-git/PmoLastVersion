@@ -68,8 +68,8 @@ class DeliveryWindow
             'types' => Vehicle::types($d?->vehicle_types ?? []),
             'site' => (string) $last?->site, 'map_url' => (string) $last?->map_url, 'contact_name' => (string) $last?->contact_name, 'contact_phone' => (string) $last?->contact_phone, 'note' => (string) $d?->note,
             // what the delivery department did with it: the vehicles and people put on it, or why it was sent back
-            'picked' => $d && $d->status === ProjectDelivery::SCHEDULED ? ($d->transport() ?? '-').($d->people() ? ' · '.$d->peopleText() : '') : '',
-            'billed' => (bool) $d?->billed_at,
+            'picked' => $d && $d->status === ProjectDelivery::SCHEDULED && ! $d->pm_run ? ($d->transport() ?? '-').($d->people() ? ' · '.$d->peopleText() : '') : '',
+            'billed' => (bool) $d?->billed_at, 'pm_run' => (bool) $d?->pm_run,
             'rejected' => $d?->status === ProjectDelivery::REJECTED ? ['reason' => $d->rejected_reason, 'note' => (string) $d->rejected_note,
                 'by' => (string) $d->rejecter?->name, 'at' => $d->rejected_at?->format('d/m H:i')] : null,
             'locked' => $d && in_array($d->status, [ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED], true),

@@ -7,6 +7,7 @@ use App\Models\CabinetChecklist;
 use App\Models\CabinetSubtask;
 use App\Models\CabinetTask;
 use App\Models\Project;
+use App\Support\ProjectCopies;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -34,6 +35,17 @@ class ProductionCurve
      * @return array<int, array> project id => the curve (see curve())
      */
     public function build(Collection $projects, Carbon $today, ?Carbon $since = null): array
+    {
+        // a project's curve reads only that project: kept until it changes (ProjectCopies), for everyone (2026-12-14: half
+        // of สรุปงานรายโครงการ's build time, and the page was built again after every tick anywhere)
+        $byId = $projects->keyBy('id');
+
+        return app(ProjectCopies::class)->remember('curve', $projects->modelKeys(), $today->toDateString().'|'.($since?->getTimestamp() ?? '-'),
+            fn (array $missing) => $this->buildNow($byId->only($missing)->values(), $today, $since), shared: false);
+    }
+
+    /** @see build() */
+    private function buildNow(Collection $projects, Carbon $today, ?Carbon $since): array
     {
         if ($projects->isEmpty()) {
             return [];

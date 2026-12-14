@@ -26,6 +26,7 @@ export default (cfg) => ({
     bulkDate: '',
     dragId: null,
     pendingLive: null,      // a fresh list from the page (checklists-live) that came while this one was being edited
+    ticking: 0,             // ticks on their way: a list from the page meanwhile may be from before them (tick)
     // Settings > สีสถานะ Checklist (a cabinet's lists only): the statuses (the page sets window.pmoChecklistStatuses once)
     statuses: cfg.kind === 'subtask' ? (window.pmoChecklistStatuses || []) : [],
     deptId: cfg.deptId || null,   // the Sub Task's department: a status may be for some departments only
@@ -51,7 +52,7 @@ export default (cfg) => ({
         ['editing', 'paste', 'dialog', 'busy', 'dragId'].forEach((k) => this.$watch(k, () => this.takeLive()));
     },
     takeLive() {
-        if (!this.pendingLive || this.editing || this.paste || this.dialog || this.busy || this.dragId) return;
+        if (!this.pendingLive || this.editing || this.paste || this.dialog || this.busy || this.dragId || this.ticking) return;
         const l = this.pendingLive;
         this.pendingLive = null;
         this.items = l.items;
@@ -275,8 +276,11 @@ export default (cfg) => ({
     drop(item) { const id = this.dragId; this.dragId = null; if (id && id !== item.id) this.moveTo(id, this.items.indexOf(item)); },
 
     // ---- tick (a cabinet's list) ----
+    // shown at once; a list the page brought in while it was on its way is dropped (it may be from before the tick and
+    // would put the box back - "กดแล้วเด้ง"): changed() asks for the current one
     async tick(item, done) {
         item.done = done;
+        this.ticking++;
         try {
             const res = await fetch(item.toggleUrl, {
                 method: 'PATCH',
@@ -291,6 +295,8 @@ export default (cfg) => ({
         } catch (e) {
             item.done = !done;
             window.showToast(e.message, 'error');
+        } finally {
+            if (--this.ticking === 0) this.pendingLive = null;
         }
     },
 });

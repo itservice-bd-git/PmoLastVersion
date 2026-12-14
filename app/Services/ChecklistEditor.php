@@ -38,7 +38,28 @@ class ChecklistEditor
     /** one for every list this editor draws (the cabinet page: every Sub Task), so the status list is read once */
     private ?ChecklistStatuses $statuses = null;
 
+    /** @var array{tags: array, peers: array}|null the statuses of a whole page's items, read once (preload) */
+    private ?array $preloaded = null;
+
     public function __construct(private ProgressService $progress) {}
+
+    /**
+     * A page showing many lists (the cabinet page: one per Sub Task) reads their statuses and the linked lists' ones once
+     * for every item, instead of once per list; items() then takes them from here. Until forget().
+     *
+     * @param  iterable<CabinetChecklist>  $items
+     */
+    public function preload(iterable $items): void
+    {
+        $items = collect($items);
+        $this->statuses ??= app(ChecklistStatuses::class);
+        $this->preloaded = ['tags' => $this->statuses->idsFor($items->pluck('id')), 'peers' => $this->statuses->peersFor($items)];
+    }
+
+    public function forget(): void
+    {
+        $this->preloaded = null;
+    }
 
     // ======================================================================= reading
 
@@ -81,8 +102,8 @@ class ChecklistEditor
         // the Sub Tasks comparing with this one (template pairs): has each dealt with each item yet
         $receipts = app(HandoffService::class)->receiptsFor($owner->setRelation('checklists', $list));
         $this->statuses ??= app(ChecklistStatuses::class);
-        $tags = $this->statuses->idsFor($list->pluck('id'));   // Settings > สีสถานะ Checklist
-        $peers = $this->statuses->peersFor($list);   // the other side of a pair: read-only
+        $tags = $this->preloaded['tags'] ?? $this->statuses->idsFor($list->pluck('id'));   // Settings > สีสถานะ Checklist
+        $peers = $this->preloaded['peers'] ?? $this->statuses->peersFor($list);   // the other side of a pair: read-only
 
         return $list
             ->map(fn (CabinetChecklist $c) => [

@@ -37,6 +37,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     today: config.today,
     canEdit: config.canEdit,
     isPmo: config.isPmo,
+    canFatResultAll: !!config.canFatResult,   // ผล FAT (QC): canFatResult(t) per project
     myDept: config.myDept,
     myDepts: config.myDepts || (config.myDept ? [config.myDept] : []),   // my department and the ones I look after too
     readOnly: !!config.readOnly,   // "ดูได้อย่างเดียว": the page only shows
@@ -62,6 +63,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     hideDone: (() => { try { return localStorage.getItem('planning.showDone') !== '1'; } catch (e) { return true; } })(),
     moreOpen: false,
     modalId: null,                    // open project modal
+    fullLoading: {},                  // project id => its checklist items are on their way (sync.js loadFull)
     stageDept: null,                  // open department popover (inside the modal)
     dashProject: '',                  // the dashboard shows this one project ('' = every project in view)
     stagePos: { top: 0, left: 0 },
@@ -116,7 +118,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     modalSize: (() => { try { const v = localStorage.getItem('planning.modalSize'); return ['normal', 'wide', 'full'].includes(v) ? v : 'wide'; } catch (e) { return 'wide'; } })(),
 
     // ---- saving ----
-    pending: {}, queue: Promise.resolve(), saving: 0, savedAt: '', etag: config.etag || null,   // the page's own copy's version: the first poll is a 304
+    pending: {}, queue: Promise.resolve(), saving: 0, syncSeq: 0, savedAt: '', etag: config.etag || null,   // the page's own copy's version: the first poll is a 304
 
     init() {
         // a notification's link (?project=ID) opens that project; an unknown / not-visible one says so instead of doing nothing

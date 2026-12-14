@@ -80,9 +80,10 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         remarkMemo.set(subs, rows);
         return rows;
     },
-    remarkCount(t) { return this.remarkRows(t).length; },
+    // the board's copy has the items' remarks as a count only (c.itemRemarks) until the project's items are loaded
+    remarkCount(t) { return this.remarkRows(t).length + (t ? t.subtasks.reduce((n, c) => n + (c.prog ? c.itemRemarks || 0 : 0), 0) : 0); },
     remarkChip(on) { return 'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ' + (on ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'); },
-    cabRemarkCount(t, c) { return this.remarkRows(t).filter((r) => r.cabId === c.id).length; },
+    cabRemarkCount(t, c) { return this.remarkRows(t).filter((r) => r.cabId === c.id).length + (c.prog ? c.itemRemarks || 0 : 0); },
     remarkDepts(t) { return [...new Set(this.remarkRows(t).map((r) => r.deptId).filter(Boolean))]; },
     remarkGroups(t) {
         const groups = [];
@@ -119,7 +120,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
             setTimeout(() => el.classList.remove('ring-2', 'ring-amber-400'), 2000);
         }, 60);
     },
-    openModal(id) { this.projectInUrl(id); this.modalId = id; this.replyTo = null; this.cabOpen = {}; this.feedTab = 'activity'; this.remarkDept = this.dept || ''; this.remarkCab = ''; this.logTree.id = null; this.stageDept = null; this.cl = null; this.comment = ''; this.alertDept = ''; this.scrollFeed(); },
+    openModal(id) { this.loadFull(id); this.projectInUrl(id); this.modalId = id; this.replyTo = null; this.cabOpen = {}; this.feedTab = 'activity'; this.remarkDept = this.dept || ''; this.remarkCab = ''; this.logTree.id = null; this.stageDept = null; this.cl = null; this.comment = ''; this.alertDept = ''; this.scrollFeed(); },
     setModalSize(size) { this.modalSize = size; try { localStorage.setItem('planning.modalSize', size); } catch (e) { /* storage blocked: it just won't be remembered */ } },
     closeModal() { this.modalId = null; this.stageDept = null; this.cl = null; this.projectInUrl(null); },
     onEscape() { if (this.escHeld) { this.escHeld = false; return; } if (this.dn) { this.dn = null; return; } if (this.ship) { if (this.ship.panel) this.shipEsc(); else this.closeShip(); return; } if (this.dispatch) { this.dispatch = null; return; } if (this.cabDialog) { this.cabDialog = null; return; } if (this.viewer) { this.viewer = null; return; } if (this.statusPop) { this.statusPop = null; return; } if (this.resPop) { this.resPop = null; return; } if (this.newProject) { this.newProject = null; return; } if (this.drawer) { this.drawer = null; return; } if (this.cl) this.closeChecklist(); else if (this.stageDept) this.stageDept = null; else if (this.modalId) this.closeModal();  },

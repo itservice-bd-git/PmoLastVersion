@@ -54,6 +54,9 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     canFat(t) { return this.isPmo && !['completed', 'cancelled'].includes(t.pmoStatus); },   // Admin / PM, an open project
     openDates(t) { return this.openPmoWindow(t.pmoUrl + '/dates', 'project-dates', 'เลื่อนวัน'); },
     openFat(t) { return this.openPmoWindow(t.pmoUrl + '/fat', 'project-fat', 'วัน FAT'); },
+    // ผล FAT on its own (QC, edit.fat_result): the latest round of an open project, from its first day (ProjectFatController@result)
+    canFatResult(t) { return this.canFatResultAll && !!t.fat && !t.fat.pending && t.fat.date <= this.today && !['completed', 'cancelled'].includes(t.pmoStatus); },
+    openFatResult(t) { return this.openPmoWindow(t.pmoUrl + '/fat-result', 'project-fat-result', 'ผล FAT'); },
     // รอบส่ง (the delivery department): a งานขนส่ง bar or a round opens งานจัดส่ง's own card and steps for that project,
     // at that round (did); anything else on a bar opens the project as before
     barGo(t, did) { if (this.shipUrl && (t.ship || did)) return this.openShip(t, did); this.openModal(t.id); },

@@ -98,6 +98,7 @@
                                     </span>
                                 </template>
                                 <button type="button" x-show="canFat(cur)" @click="openFat(cur)" class="res-btn" aria-haspopup="dialog">ลง / แก้วัน FAT</button>
+                                <button type="button" x-show="canFatResult(cur)" @click="openFatResult(cur)" class="res-btn" aria-haspopup="dialog" x-text="cur.fat && cur.fat.status !== 'scheduled' ? 'แก้ผล FAT' : 'บันทึกผล FAT'"></button>
                             </div>
                         </div>
                         <div class="hidden border-slate-200 sm:block sm:border-l sm:border-t"></div>

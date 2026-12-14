@@ -51,7 +51,7 @@ class DeliveryController extends Controller
             return $this->week($request);
         }
         $all = ProjectDelivery::with('project', 'vehicles.vehicle', 'sender', 'rejecter', 'biller')->whereHas('project')
-            ->where('status', '!=', ProjectDelivery::DRAFT)
+            ->where('status', '!=', ProjectDelivery::DRAFT)->where('pm_run', false)   // PM's own rounds are not the delivery department's
             ->when($project, fn ($q) => $q->where('project_id', $project),
                 // a round asked for by id (a notice, the project page's แก้รถ / คน) is there even when it got there long ago
                 fn ($q) => $q->where(fn ($q) => $q->where('status', '!=', ProjectDelivery::DELIVERED)->orWhere('delivered_at', '>=', $today->copy()->subDays(self::DELIVERED_DAYS))
@@ -120,7 +120,7 @@ class DeliveryController extends Controller
         $mon = $today->copy()->startOfWeek(Carbon::MONDAY)->addWeeks($offset);
         $sun = $mon->copy()->addDays(6);
         $rounds = ProjectDelivery::with('project', 'vehicles.vehicle', 'sender', 'rejecter', 'biller')->whereHas('project')
-            ->where('status', '!=', ProjectDelivery::DRAFT)
+            ->where('status', '!=', ProjectDelivery::DRAFT)->where('pm_run', false)
             ->whereDate('delivery_date', '<=', $sun)
             ->where(fn ($q) => $q->whereDate('delivery_date', '>=', $mon)->orWhereDate('delivery_end_date', '>=', $mon))
             ->orderBy('delivery_date')->orderBy('delivery_time')->get();

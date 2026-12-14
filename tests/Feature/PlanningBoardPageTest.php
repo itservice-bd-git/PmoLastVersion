@@ -91,10 +91,82 @@ class PlanningBoardPageTest extends TestCase
 
     public function test_a_department_user_only_receives_their_own_departments_data(): void
     {
-        $html = $this->actingAs($this->user($this->busbar))->get(route('planning.board'))->assertOk()->getContent();
+        $me = $this->user($this->busbar);
+        $html = $this->actingAs($me)->get(route('planning.board'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('secret-', $html, 'the board carries checklist counts only - the items come with the project');
 
-        $this->assertStringContainsString('secret-BUS', $html);
-        $this->assertStringNotContainsString('secret-WIR', $html, "another department's checklist items never reach the page");
+        // the project's items, when its window opens: still only my department's
+        $json = $this->actingAs($me)->getJson(route('planning.project', Project::first()))->assertOk()->getContent();
+        $this->assertStringContainsString('secret-BUS', $json);
+        $this->assertStringNotContainsString('secret-WIR', $json, "another department's checklist items never reach the page");
+    }
+
+    public function test_the_board_counts_each_departments_items_and_the_project_brings_them(): void
+    {
+        $cab = fn ($u) => $this->actingAs($u)->get(route('planning.board'))->viewData('config')['root']['boards']['pmo']['tasks'][0]['subtasks'][0];
+
+        $board = $cab($this->user($this->busbar, 'admin'));
+        $this->assertSame([], $board['checklist']);
+        $this->assertSame(['d_'.$this->busbar->id => [0, 1], 'd_'.$this->wiring->id => [0, 1]], (array) $board['prog']);
+        $this->assertSame(['d_'.$this->busbar->id], array_keys((array) $cab($this->user($this->busbar))['prog']), 'a department counts only its own items');
+
+        $full = $this->actingAs($this->user($this->busbar, 'admin'))->getJson(route('planning.project', Project::first()))->assertOk()->json('tasks.0.subtasks.0');
+        $this->assertCount(2, $full['checklist']);
+        $this->assertArrayNotHasKey('prog', $full);
+    }
+
+    public function test_the_poll_sends_only_the_projects_that_changed(): void
+    {
+        $admin = $this->user($this->busbar, 'admin');
+        $other = Project::forceCreate(['project_no' => 'P-2', 'project_name' => 'Two', 'customer_name' => 'C', 'status' => 'in_progress', 'priority' => 'low', 'start_date' => '2026-10-01', 'due_date' => '2026-10-31']);
+        $gone = Project::forceCreate(['project_no' => 'P-3', 'project_name' => 'Three', 'customer_name' => 'C', 'status' => 'in_progress', 'priority' => 'low', 'start_date' => '2026-10-01', 'due_date' => '2026-10-31']);
+        $this->actingAs($admin)->get(route('planning.board'));   // the saves above move the version when a request ends
+        $etag = $this->actingAs($admin)->get(route('planning.board'))->viewData('config')['etag'];
+        $poll = fn (?string $tag) => $this->actingAs($admin)->get(route('planning.data'), $tag ? ['If-None-Match' => $tag] : []);
+
+        $this->assertSame(304, $poll($etag)->status(), 'nothing changed: nothing sent');
+
+        $other->update(['project_name' => 'Two (new)']);
+        $gone->delete();
+        $res = $poll($etag)->assertOk();
+        $b = $res->json('root.boards.pmo');
+        $this->assertTrue($b['delta']);
+        $this->assertSame(['p'.$other->id], array_column($b['tasks'], 'id'), 'only the project that changed');
+        $this->assertSame('Two (new)', $b['tasks'][0]['title']);
+        $this->assertSame(['p'.$gone->id], $b['removed']);
+        $this->assertNotEmpty($b['departments'], 'the lookups still come every time');
+
+        $this->assertArrayNotHasKey('delta', $poll('"unknown"')->json('root.boards.pmo'), 'a copy it does not know: the whole board');
+        $this->assertSame(3 - 1, count($poll(null)->json('root.boards.pmo.tasks')));
+        $now = $poll(null)->headers->get('ETag');   // (the edits above moved the version when that request ended)
+        $this->assertSame(304, $poll($now)->status(), 'caught up: nothing sent again');
+    }
+
+    public function test_the_board_keeps_each_projects_copy_until_that_project_changes(): void
+    {
+        $admin = $this->user($this->busbar, 'admin');
+        $lite = fn () => app(\App\Services\PlanningBoard::class)->build($admin, null, null, false)['boards']['pmo']['tasks'];
+        $item = CabinetChecklist::where('name', 'secret-BUS')->first();
+        $project = Project::first();
+
+        $this->travel(2)->seconds();
+        $this->assertSame([0, 1], $lite()[0]['subtasks'][0]['prog']['d_'.$this->busbar->id]);
+        $this->travel(2)->seconds();
+        \Illuminate\Support\Facades\DB::table('projects')->where('id', $project->id)->update(['project_name' => 'unseen']);   // no updated_at: nothing tells
+        $this->assertNotSame('unseen', $lite()[0]['title'], 'unchanged fingerprint: the kept copy');
+
+        $item->update(['is_completed' => true]);
+        $this->assertSame([1, 1], $lite()[0]['subtasks'][0]['prog']['d_'.$this->busbar->id], 'changed in this very second: built again');
+        $this->assertSame('unseen', $lite()[0]['title']);
+        $this->travel(2)->seconds();
+        $item->update(['is_completed' => false]);
+        $this->travel(2)->seconds();
+        $this->assertSame([0, 1], $lite()[0]['subtasks'][0]['prog']['d_'.$this->busbar->id], 'an item ticked off again: built again');
+
+        \Illuminate\Support\Facades\DB::table('projects')->where('id', $project->id)->update(['project_name' => 'later']);
+        $this->travel(\App\Support\ProjectCopies::AGE + 1)->seconds();
+        $this->assertSame('later', $lite()[0]['title'], 'never older than ProjectCopies::AGE');
+        $this->assertEquals(app(\App\Services\PlanningBoard::class)->tasks($admin, null, null, null, false), $lite());
     }
 
     public function test_user_written_text_is_escaped_not_injected(): void

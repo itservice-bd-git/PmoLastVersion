@@ -35,7 +35,9 @@
                     <input type="text" placeholder="dd/mm/yyyy" x-init="dateField($el, () => '', (v) => setCabDate(d, v), true, 'h-6 w-[6.25rem] !py-0 !pr-2 !text-xs')">
                 </div>
             </template>
-            <template x-for="(g, gi) in clGroups()" :key="gi + g.task">
+            {{-- the board has only the counts: the items come with the project (loadFull) --}}
+            <p x-show="clCab && clCab.prog" class="px-1 py-2.5 text-xs text-slate-400">กำลังโหลด…</p>
+            <template x-for="(g, gi) in (clCab && clCab.prog ? [] : clGroups())" :key="gi + g.task">
                 <div>
                     {{-- Task --}}
                     <p class="truncate pt-1.5 text-xs font-bold uppercase tracking-wide text-slate-400" x-text="g.task" :title="g.task"></p>
@@ -182,7 +184,7 @@
                     </template>
                 </div>
             </template>
-            <p x-show="clGroups().length === 0" class="px-1 py-2.5 text-xs leading-relaxed text-slate-400">ยังไม่มีงานที่จ่ายให้แผนกในตู้นี้</p>
+            <p x-show="!(clCab && clCab.prog) && clGroups().length === 0" class="px-1 py-2.5 text-xs leading-relaxed text-slate-400">ยังไม่มีงานที่จ่ายให้แผนกในตู้นี้</p>
           </div>
         </div>
         <button type="button" x-show="remarkCount(clTask)" @click.stop="openRemarks(cl.taskId)" class="mt-2 self-end text-xs font-semibold text-blue-600 hover:underline"

@@ -6,7 +6,7 @@
     $t = $w['totals'];
     $rows = collect($w['rows']);
     // the board card's colour, so a project reads the same here as on สัปดาห์นี้
-    $tagColor = ['red' => '#D93A31', 'orange' => '#B45309', 'gray' => '#64748B', 'green' => '#1F9D74', 'shipped' => '#BE185D', 'there' => '#047857', 'fat' => '#1479D7', 'pending' => '#475569'];
+    $tagColor = ['red' => '#D93A31', 'orange' => '#B45309', 'gray' => '#64748B', 'green' => '#1F9D74', 'shipped' => '#BE185D', 'there' => '#047857', 'fat' => '#1479D7', 'pending' => '#475569', 'tobill' => '#7c3aed', 'billed' => '#6d28d9', 'handed' => '#4c1d95'];
     $weekLink = fn (int $o) => route('dashboard', ['view' => 'exec', 'week' => $o]);
     $title = $w['offset'] === 0 ? 'ความคืบหน้าสัปดาห์นี้' : ($w['offset'] === -1 ? 'ความคืบหน้าสัปดาห์ที่แล้ว' : 'ความคืบหน้าย้อนหลัง '.abs($w['offset']).' สัปดาห์');
     $stats = [

@@ -104,6 +104,7 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
         Route::get('planning/classic', fn (Request $r) => redirect()->route('planning.board', $r->only('project')))->name('planning.spa');
         Route::get('planning/board', [PlanningController::class, 'board'])->name('planning.board');
         Route::get('planning/data', [PlanningController::class, 'data'])->name('planning.data');
+        Route::get('planning/projects/{project}', [PlanningController::class, 'project'])->whereNumber('project')->name('planning.project');
         Route::get('planning/cabinets/{cabinet}', [PlanningController::class, 'cabinet'])->name('planning.cabinet');
         Route::get('planning/work-order', [PlanningController::class, 'workOrder'])->name('planning.work-order');
         Route::post('planning/comment', [PlanningController::class, 'comment'])->middleware(['throttle:60,1', 'perm:data.comments'])->name('planning.comment');
@@ -154,11 +155,17 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
     Route::post('projects/{project}/fats', [ProjectFatController::class, 'store'])->name('projects.fats.store');
     Route::put('project-fats/{fat}', [ProjectFatController::class, 'update'])->name('project-fats.update');
     Route::delete('project-fats/{fat}', [ProjectFatController::class, 'destroy'])->name('project-fats.destroy');
+    Route::get('projects/{project}/fat-result', [ProjectFatController::class, 'resultForm'])->name('projects.fats.result-form');   // Planning's project window
+    Route::post('project-fats/{fat}/result', [ProjectFatController::class, 'result'])->name('project-fats.result');   // ผล FAT: QC too (edit.fat_result)
     // การจัดส่ง (Admin / PM, checked in the controller): PM sends a round to the delivery department; Planning opens the same window
     Route::get('projects/{project}/delivery', [ProjectDeliveryController::class, 'form'])->name('projects.deliveries.form');
     Route::post('projects/{project}/deliveries', [ProjectDeliveryController::class, 'store'])->name('projects.deliveries.store');
     Route::put('project-deliveries/{delivery}', [ProjectDeliveryController::class, 'update'])->name('project-deliveries.update');
     Route::delete('project-deliveries/{delivery}', [ProjectDeliveryController::class, 'destroy'])->name('project-deliveries.destroy');
+    // a round PM runs alone (ลูกค้ามารับเอง, ไม่มีการจัดส่ง): แจ้งเปิดบิล → ส่งมอบเสร็จสิ้น, a step back
+    Route::post('project-deliveries/{delivery}/bill', [ProjectDeliveryController::class, 'bill'])->name('project-deliveries.bill');
+    Route::post('project-deliveries/{delivery}/handover', [ProjectDeliveryController::class, 'handover'])->name('project-deliveries.handover');
+    Route::post('project-deliveries/{delivery}/back', [ProjectDeliveryController::class, 'back'])->name('project-deliveries.back');
     // ตารางงานคนขับ: the drivers' page (Settings > สิทธิ์การใช้งาน; who runs the deliveries has it too) - look only
     Route::get('driver-schedule', [DriverScheduleController::class, 'show'])->middleware('perm:page.driver_schedule')->name('driver.schedule');
     // งานจัดส่ง: the delivery department's page and its steps (App\Services\DeliveryFlow); รถขนส่ง is theirs to keep too

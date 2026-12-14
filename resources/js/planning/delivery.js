@@ -13,7 +13,8 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
         return 'ส่งแล้ว ' + this.delDone(t) + '/' + t.subtasks.length + ' ตู้' + (n ? ' · รอบถัดไป ' + this.fmtShort(n.date) + (n.time ? ' · ' + n.time : '') + ' · ' + (n.wait ? this.delState(n) : n.stepText) : '');
     },
     // wait = no vehicle on it yet (ร่าง / รอจัดรถ / ไม่รับงาน): drawn dashed on PM's day
-    delKey(d) { return d.status !== 'scheduled' ? d.status : ({ company: 'booked', external: 'external', pickup: 'pickup' }[d.method] || 'booked'); },
+    // own = a round PM runs alone (ลูกค้ามารับเอง, ไม่มีการจัดส่ง): รอแจ้งเปิดบิล → แจ้งเปิดบิลแล้ว → ส่งมอบแล้ว
+    delKey(d) { if (d.own && (d.status === 'scheduled' || d.status === 'delivered')) return d.status === 'delivered' ? 'handed' : (d.billed ? 'billed' : 'to_bill'); return d.status !== 'scheduled' ? d.status : ({ company: 'booked', external: 'external', pickup: 'pickup' }[d.method] || 'booked'); },
     delColor(d) { return this.evState('delivery', this.delKey(d)).color; },
     delState(d) { return d.pending ? 'รอฝ่ายขายแจ้งกำหนดส่ง' : this.evState('delivery', this.delKey(d)).name + (d.status === 'departed' && d.dep ? ' ' + d.dep : ''); },
     delCls() { return 'st-pill'; },
@@ -21,6 +22,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     // the four steps after the vehicles (ห่อ n/m → แจ้งเปิดบิล → ออกจากโรงงาน → ส่งถึง): [{ label, fill %, now, done }]
     delSteps(d) {
         const n = d.step || 0, all = d.cabs.length || 1;
+        if (d.own) return ['แจ้งเปิดบิล', 'ส่งมอบ'].map((label, i) => ({ label, fill: n > i ? 100 : 0, now: n === i, done: n > i }));
         return ['ห่อ ' + (d.packed || []).length + '/' + d.cabs.length, 'แจ้งเปิดบิล', 'ออกรถ', 'ส่งถึง'].map((label, i) => {
             const fill = i === 0 ? (n >= 1 ? 100 : Math.round(((d.packed || []).length / all) * 100)) : (n > i ? 100 : 0);
             return { label, fill, now: n === i, done: n > i };
@@ -40,7 +42,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     },
     delLabel(d) {
         if (d.pending) return 'ส่ง · รอกำหนดส่ง';   // waiting for sales: the day drawn is the old one
-        if (d.status === 'delivered') return this.evState('delivery', 'delivered').name + ' ' + this.delCabs(d);
+        if (d.status === 'delivered') return this.delState(d) + ' ' + this.delCabs(d);
         const days = d.end && d.end !== d.date ? ' ' + (diffDays(d.end, d.date) + 1) + ' วัน' : '';
         if (d.wait) return 'ส่ง' + days + (d.time ? ' ' + d.time : '') + ' · ' + this.delState(d);
         return 'ส่ง' + days + (d.time ? ' ' + d.time : '') + ' · ' + (d.status === 'scheduled' ? d.stepText : this.delState(d)) + ' · ' + (d.method === 'company' ? '🚚 ' : '') + d.car;
@@ -48,7 +50,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     // the short words of a round card / a timeline segment (the delivery department's view, calendar.js roundCards)
     delShort(d) {
         if (d.pending) return 'รอกำหนดส่ง';
-        if (d.status === 'delivered') return '✓ ' + this.evState('delivery', 'delivered').name + (d.at ? ' ' + d.at.slice(11) : '');
+        if (d.status === 'delivered') return '✓ ' + this.delState(d) + (d.at ? ' ' + d.at.slice(11) : '');
         if (d.wait) return this.delState(d) + (d.time ? ' · ' + d.time : '');
         return (d.time ? d.time + ' · ' : '') + (d.status === 'scheduled' ? d.stepText : d.status === 'departed' ? 'ออกรถแล้ว' : this.delState(d));
     },
@@ -104,7 +106,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     evHead(e) {
         if (e.kind === 'fat') return 'FAT' + (e.time ? ' ' + e.time : '') + (e.to !== e.from ? ' · ' + this.fatRange(e.f) + ' (' + (diffDays(e.to, e.from) + 1) + ' วัน)' : '');
         if (e.d.wait || e.d.pending) return this.delState(e.d) + (e.time ? ' · ' + e.time : '') + (e.to !== e.from ? ' · ' + this.delRange(e.d) : '');
-        return e.d.status === 'delivered' ? this.evState('delivery', 'delivered').name + (e.d.at ? ' ' + e.d.at.slice(11) : '') : 'ส่ง' + (e.time ? ' ' + e.time : '') + (e.to !== e.from ? ' · ' + this.delRange(e.d) : '');
+        return e.d.status === 'delivered' ? this.delState(e.d) + (e.d.at ? ' ' + e.d.at.slice(11) : '') : 'ส่ง' + (e.time ? ' ' + e.time : '') + (e.to !== e.from ? ' · ' + this.delRange(e.d) : '');
     },
     evMeta(e) {
         if (e.kind === 'fat') return (e.f.round > 1 ? 'รอบ ' + e.f.round + ' · ' : '') + (e.f.cabinets ? e.f.cabinets.length + ' ตู้' : 'ทุกตู้') + ' · ' + this.fatStatus(e.t) + (this.fatLate(e.t) ? ' · ' + this.evState('fat', 'late').name : '');

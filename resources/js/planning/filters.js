@@ -65,11 +65,21 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     items(t, deptId) { // checklist items of a task, optionally only one department's
         return t.subtasks.flatMap((c) => c.checklist.filter((i) => !deptId || i.deptId === deptId));
     },
-    progress(t, deptId) { const it = this.items(t, deptId); const done = it.filter((i) => i.done).length; return { done, total: it.length, pct: it.length ? Math.round(done / it.length * 100) : 0 }; },
+    progress(t, deptId) {
+        let done = 0, total = 0;
+        t.subtasks.forEach((c) => { const p = this.cabProgress(c, deptId); done += p.done; total += p.total; });
+        return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
+    },
     cabStatus(c) { return this.statuses.find((s) => s.id === c.statusId) || this.statuses[0]; },
     cabColor(c) { return this.cabStatus(c).color; },
     cabDone(c) { return !!this.cabStatus(c).isDone; },
-    cabProgress(c, deptId) { const it = c.checklist.filter((i) => !deptId || i.deptId === deptId); const done = it.filter((i) => i.done).length; return { done, total: it.length, pct: it.length ? Math.round(done / it.length * 100) : 0 }; },
+    // c.prog: the board's counts (PlanningBoard without items) - { deptKey: [done, total] } - until the project's items are loaded
+    cabProgress(c, deptId) {
+        let done = 0, total = 0;
+        if (c.prog) Object.entries(c.prog).forEach(([d, p]) => { if (!deptId || d === deptId) { done += p[0]; total += p[1]; } });
+        else c.checklist.forEach((i) => { if (!deptId || i.deptId === deptId) { total++; if (i.done) done++; } });
+        return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
+    },
 
     // =================================================== filtering
     // withDone: finished work counted too (the dashboard always; the "แสดงงานที่เสร็จแล้ว (n)" count)

@@ -8,6 +8,7 @@ use App\Models\ProjectDelivery;
 use App\Models\Vehicle;
 use App\Services\DeliveryFlow;
 use App\Services\DeliveryWindow;
+use App\Services\CommentAttachmentUploader;
 use App\Services\EventDates;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,7 @@ class ProjectDeliveryController extends Controller
         $data = $this->validated($request, $project, null, $send);
         $send ? $this->flow->send($project, $data, $request->user()) : $this->flow->draft($project, $data, $request->user());
 
-        return $this->done($request, $send ? 'ส่งให้แผนกจัดส่งแล้ว' : 'บันทึกร่างการจัดส่งแล้ว');
+        return $this->done($request, $send ? $this->sent($data) : 'บันทึกร่างการจัดส่งแล้ว');
     }
 
     public function update(Request $request, ProjectDelivery $delivery)
@@ -52,7 +53,7 @@ class ProjectDeliveryController extends Controller
         $this->flow->revise($delivery, $this->validated($request, $delivery->project, $delivery, $send), $request->user(), $draft && $send, $move);
 
         return $this->done($request, match (true) {
-            $draft => $send ? 'ส่งให้แผนกจัดส่งแล้ว' : 'บันทึกร่างการจัดส่งแล้ว',
+            $draft => $send ? $this->sent($request->only('method')) : 'บันทึกร่างการจัดส่งแล้ว',
             $delivery->getOriginal('status') === ProjectDelivery::REJECTED => 'ส่งให้แผนกจัดส่งอีกครั้งแล้ว',
             default => 'บันทึกการจัดส่งแล้ว',
         });
@@ -64,6 +65,67 @@ class ProjectDeliveryController extends Controller
         $this->flow->cancel($delivery, $request->user());
 
         return $this->done($request, 'ยกเลิกรอบส่งแล้ว');
+    }
+
+    /** แจ้งเปิดบิล of a round PM runs alone (ลูกค้ามารับเอง, ไม่มีการจัดส่ง). */
+    public function bill(Request $request, ProjectDelivery $delivery)
+    {
+        $this->authorizeEdit($request);
+
+        return $this->step($request, fn () => $this->flow->billOwn($delivery, $request->user()), 'แจ้งเปิดบิลแล้ว');
+    }
+
+    /** ส่งมอบเสร็จสิ้น of a round PM runs alone; again = a correction. */
+    public function handover(Request $request, ProjectDelivery $delivery)
+    {
+        $this->authorizeEdit($request);
+        $data = $request->validateWithBag('handover', [   // its own bag: the project page reopens its window, not the round's
+            'delivered_at' => ['required', 'date_format:Y-m-d H:i'],
+            'receiver' => ['nullable', 'string', 'max:100'],
+            'doc_no' => ['nullable', 'string', 'max:50'],
+            'invoice_no' => ['nullable', 'string', 'max:50'],
+            'issue' => ['nullable', 'string', 'max:500'],
+            'files' => ['nullable', 'array', 'max:'.ProjectDelivery::FILES_MAX],
+            'files.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
+        ], ['delivered_at.required' => 'ใส่วันที่และเวลาที่ส่งมอบ', 'delivered_at.date_format' => 'วันที่ / เวลาส่งมอบไม่ถูกต้อง', 'invoice_no.max' => 'เลข IV ยาวได้ไม่เกิน 50 ตัวอักษร',
+            'doc_no.max' => 'เลขใบส่งของยาวได้ไม่เกิน 50 ตัวอักษร', 'files.max' => 'แนบได้ครั้งละไม่เกิน '.ProjectDelivery::FILES_MAX.' ไฟล์', 'files.*.max' => 'ไฟล์ :attribute ใหญ่เกิน 20 MB',
+            'files.*.mimes' => 'แนบได้เฉพาะ PDF, Word, Excel, รูปภาพ (JPG / PNG), DWG / DXF', 'files.*.uploaded' => 'อัปโหลดไฟล์ไม่สำเร็จ (ไฟล์อาจใหญ่เกินไป)'],
+            ['files.*' => 'ที่แนบ']);
+        [$data['delivered_date'], $data['delivered_time']] = explode(' ', $data['delivered_at']);
+        $data['invoice_no'] ??= null;
+        $again = $delivery->status === ProjectDelivery::DELIVERED;
+
+        return $this->step($request, fn () => $this->flow->handOver($delivery, $data, $request->user(), $request->file('files', [])), $again ? 'แก้การส่งมอบแล้ว' : 'บันทึกส่งมอบแล้ว');
+    }
+
+    /** ย้อนขั้น of a round PM runs alone. */
+    public function back(Request $request, ProjectDelivery $delivery)
+    {
+        $this->authorizeEdit($request);
+
+        return $this->step($request, fn () => $this->flow->stepBackOwn($delivery, $request->user()), 'ย้อนขั้นแล้ว');
+    }
+
+    /** One of PM's own steps: refused, the page says why (a toast - not the round window's errors). */
+    private function step(Request $request, \Closure $run, string $message)
+    {
+        try {
+            $run();
+        } catch (ValidationException $e) {
+            if ($request->wantsJson()) {
+                throw $e;
+            }
+
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
+
+        return $this->done($request, $message);
+    }
+
+    /** What a sent round is told: past the delivery department, or to it. */
+    private function sent(array $data): string
+    {
+        return in_array($data['method'] ?? null, ProjectDelivery::PM_RUN, true) ? 'บันทึกรอบส่งมอบแล้ว' : 'ส่งให้แผนกจัดส่งแล้ว';
     }
 
     private function authorizeEdit(Request $request): void
@@ -143,7 +205,7 @@ class ProjectDeliveryController extends Controller
             'cabinet_ids' => $ids,
             'method' => $method,
             'vehicle_types' => $company ? ProjectDelivery::normaliseTypes($data['vehicle_types'] ?? []) : null,   // a kind once per vehicle
-            'crew_size' => $method !== ProjectDelivery::PICKUP && ! empty($data['crew_size']) ? (int) $data['crew_size'] : null,
+            'crew_size' => ! in_array($method, ProjectDelivery::PM_RUN, true) && ! empty($data['crew_size']) ? (int) $data['crew_size'] : null,
         ] + [
             'carrier' => $method === ProjectDelivery::EXTERNAL ? $text('carrier') : null,
             'site' => $text('site'), 'map_url' => ProjectDelivery::mapLink($data['map_url'] ?? '') ?: null, 'contact_name' => $text('contact_name'), 'contact_phone' => $text('contact_phone'), 'note' => $text('note'),

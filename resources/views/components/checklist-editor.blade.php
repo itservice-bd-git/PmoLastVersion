@@ -5,8 +5,10 @@
 --}}
 @props(['kind', 'owner', 'items', 'editable' => false, 'tickable' => false, 'dateLabel' => null, 'linked' => [], 'receivers' => []])
 
-<div x-data="checklistEditor(@js(['kind' => $kind, 'ownerId' => $owner->id, 'url' => route('checklist-editor.apply', [$kind, $owner->id]), 'items' => $items, 'editable' => (bool) $editable, 'tickable' => (bool) $tickable, 'dateLabel' => $dateLabel, 'linked' => $linked, 'receivers' => $receivers, 'deptId' => $kind === 'subtask' ? $owner->department_id : null]))"
-     {{ $attributes->merge(['class' => 'text-sm']) }} @keydown.escape.stop="paste = null; dialog = null; cancelEdit()">
+{{-- The editor's markup is the same for every list on the page: written once, each list takes a copy (x-html - Alpine
+     wires it to that list's own data). A cabinet with 27 Sub Tasks carried it 27 times (~45 KB each, 2026-12-14). --}}
+@once
+<template id="checklist-editor-markup">
 
     {{-- several selected: one bar of actions --}}
     <div x-show="editable && selected.length" x-cloak class="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs">
@@ -347,4 +349,8 @@
         </div>
     </template>
     </div></template>
-</div>
+</template>
+@endonce
+<div x-data="checklistEditor(@js(['kind' => $kind, 'ownerId' => $owner->id, 'url' => route('checklist-editor.apply', [$kind, $owner->id]), 'items' => $items, 'editable' => (bool) $editable, 'tickable' => (bool) $tickable, 'dateLabel' => $dateLabel, 'linked' => $linked, 'receivers' => $receivers, 'deptId' => $kind === 'subtask' ? $owner->department_id : null]))"
+     {{ $attributes->merge(['class' => 'text-sm']) }} @keydown.escape.stop="paste = null; dialog = null; cancelEdit()"
+     x-html="document.getElementById('checklist-editor-markup').innerHTML"></div>

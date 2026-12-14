@@ -147,6 +147,8 @@
         @endforelse
         @if ($hdrCanAppt)
             <button type="button" @click="$dispatch('pmo-fat', 'edit')" class="btn btn-secondary btn-sm mt-3 self-start {{ $fatLatest ? '' : 'border-dashed' }}">{{ $fatButton }}</button>
+        @elseif (($canFatResult ?? false) && $fatLatest && ! $fatLatest->date_pending_at && ! $fatLatest->fat_date->isAfter($today))
+            <button type="button" @click="$dispatch('pmo-fat', 'result')" class="btn {{ $fatLatest->status === PF::SCHEDULED ? 'btn-primary' : 'btn-secondary' }} btn-sm mt-3 self-start">{{ $fatLatest->status === PF::SCHEDULED ? 'บันทึกผล FAT' : 'แก้ผล FAT' }}</button>
         @endif
     </div>
 

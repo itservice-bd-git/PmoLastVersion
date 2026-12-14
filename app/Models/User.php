@@ -180,6 +180,12 @@ class User extends Authenticatable
         return $this->canViewOtherDepartments();
     }
 
+    /** ผ่าน / ไม่ผ่าน of the latest FAT round (QC: Settings > สิทธิ์การใช้งาน, edit.fat_result); PM sets the days. */
+    public function canRecordFat(): bool
+    {
+        return $this->canDispatchWork() || $this->allows('edit.fat_result');
+    }
+
     /** The trash page, restoring from it (Settings > สิทธิ์การใช้งาน: edit.trash). */
     public function canManageTrash(): bool
     {

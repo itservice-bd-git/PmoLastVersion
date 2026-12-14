@@ -44,18 +44,24 @@ class ProjectDelivery extends Model
 
     public const PICKUP = 'pickup';
 
-    public const METHOD_LABELS = [self::COMPANY => 'รถบริษัท', self::EXTERNAL => 'ขนส่งภายนอก', self::PICKUP => 'ลูกค้ามารับเอง'];
+    /** no vehicle at all (งานบริการหน้างาน, ผู้ขายส่งตรง): only แจ้งเปิดบิล and ส่งมอบ */
+    public const NONE = 'none';
+
+    public const METHOD_LABELS = [self::COMPANY => 'รถบริษัท', self::EXTERNAL => 'ขนส่งภายนอก', self::PICKUP => 'ลูกค้ามารับเอง', self::NONE => 'ไม่มีการจัดส่ง'];
+
+    /** the ways of sending PM runs alone, past the delivery department (pm_run): แจ้งเปิดบิล → ส่งมอบเสร็จสิ้น on the project page */
+    public const PM_RUN = [self::PICKUP, self::NONE];
 
     /** "ไม่รับงาน": the reasons offered when Settings > รถขนส่ง has none of its own (AppSetting 'delivery_reject_reasons') */
     public const REJECT_REASONS = ['รถไม่ว่างวันนั้น', 'คนไม่พอวันนั้น', 'ตู้ยังไม่พร้อม', 'รถเข้าที่ส่งไม่ได้'];
 
     protected $fillable = ['project_id', 'round', 'delivery_date', 'delivery_end_date', 'delivery_time', 'date_pending_at', 'status',
-        'cabinet_ids', 'packed', 'billed_at', 'billed_by', 'method', 'vehicle_types', 'crew_size', 'carrier', 'site', 'map_url', 'contact_name', 'contact_phone', 'note', 'departed_at', 'delivered_at', 'review_at',
+        'cabinet_ids', 'packed', 'billed_at', 'billed_by', 'method', 'pm_run', 'vehicle_types', 'crew_size', 'carrier', 'site', 'map_url', 'contact_name', 'contact_phone', 'note', 'departed_at', 'delivered_at', 'review_at',
         'receiver', 'doc_no', 'invoice_no', 'issue', 'sent_by', 'scheduled_by', 'scheduled_at', 'rejected_by', 'rejected_at', 'rejected_reason', 'rejected_note', 'created_by'];
 
     protected function casts(): array
     {
-        return ['delivery_date' => 'date', 'delivery_end_date' => 'date', 'review_at' => 'datetime', 'cabinet_ids' => 'array', 'packed' => 'array', 'vehicle_types' => 'array', 'crew_size' => 'integer',
+        return ['delivery_date' => 'date', 'delivery_end_date' => 'date', 'review_at' => 'datetime', 'cabinet_ids' => 'array', 'packed' => 'array', 'vehicle_types' => 'array', 'crew_size' => 'integer', 'pm_run' => 'boolean',
             'billed_at' => 'datetime', 'date_pending_at' => 'datetime', 'departed_at' => 'datetime', 'delivered_at' => 'datetime', 'scheduled_at' => 'datetime', 'rejected_at' => 'datetime'];
     }
 
@@ -148,6 +154,10 @@ class ProjectDelivery extends Model
     /** What the round shows (Settings > สถานะงาน, EventStatuses 'delivery'): draft / waiting / rejected / booked / external / pickup / departed / delivered. */
     public function stateKey(): string
     {
+        if ($this->pm_run && in_array($this->status, [self::SCHEDULED, self::DELIVERED], true)) {   // PM's own: รอแจ้งเปิดบิล → แจ้งเปิดบิลแล้ว → ส่งมอบแล้ว
+            return $this->status === self::DELIVERED ? 'handed' : ($this->billed_at ? 'billed' : 'to_bill');
+        }
+
         return $this->status === self::SCHEDULED ? (['company' => 'booked', 'external' => 'external', 'pickup' => 'pickup'][$this->method] ?? 'booked') : $this->status;
     }
 
@@ -194,7 +204,7 @@ class ProjectDelivery extends Model
     /** What PM asked for: "10 ล้อ + กระบะ · 5 คน" ('' = nothing) */
     public function request(): string
     {
-        return $this->method === self::PICKUP ? '' : collect([$this->method === self::COMPANY ? $this->typesText() : null, $this->crew_size ? $this->crew_size.' คน' : null])->filter()->implode(' · ');
+        return in_array($this->method, self::PM_RUN, true) ? '' : collect([$this->method === self::COMPANY ? $this->typesText() : null, $this->crew_size ? $this->crew_size.' คน' : null])->filter()->implode(' · ');
     }
 
     /** The kinds of the vehicles put on it that PM did not ask for ("4 ล้อ"); none asked = none other. */
@@ -213,13 +223,13 @@ class ProjectDelivery extends Model
     /** The people who go: each vehicle's driver, then its others. */
     public function people(): array
     {
-        return $this->method === self::PICKUP ? [] : $this->vehicles->flatMap->people()->unique()->values()->all();
+        return in_array($this->method, self::PM_RUN, true) ? [] : $this->vehicles->flatMap->people()->unique()->values()->all();
     }
 
     /** Fewer people on it than PM asked for. */
     public function shortOfPeople(): bool
     {
-        return $this->method !== self::PICKUP && $this->crew_size && ! $this->isOpen() && count($this->people()) < $this->crew_size;
+        return ! in_array($this->method, self::PM_RUN, true) && $this->crew_size && ! $this->isOpen() && count($this->people()) < $this->crew_size;
     }
 
     // ---- the steps after the vehicles: ห่อตู้ (each cabinet) → แจ้งเปิดบิล → ออกจากโรงงาน → ส่งถึงแล้ว ----
@@ -247,6 +257,12 @@ class ProjectDelivery extends Model
      */
     public function step(): array
     {
+        if ($this->pm_run) {   // PM's own round: 0 รอแจ้งเปิดบิล, 1 แจ้งเปิดบิลแล้ว, 2 ส่งมอบแล้ว
+            $n = $this->status === self::DELIVERED ? 2 : ($this->billed_at ? 1 : 0);
+
+            return ['n' => $n, 'text' => EventStatuses::name('delivery', ['to_bill', 'billed', 'handed'][$n])];
+        }
+
         return match (true) {
             $this->status === self::DELIVERED => ['n' => 4, 'text' => self::statusName(self::DELIVERED)],
             $this->status === self::DEPARTED => ['n' => 3, 'text' => self::statusName(self::DEPARTED)],

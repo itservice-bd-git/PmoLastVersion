@@ -35,6 +35,7 @@ class ProjectPage
             'sizes' => $project->cabinets()->whereNotNull('size')->where('size', '!=', '')->pluck('size')->countBy()->sortDesc(),
             'dates' => $this->dates->summary($project),
             'canDates' => $canAppt,
+            'canFatResult' => $user->canRecordFat() && ! $project->isLocked(),   // ผล FAT: QC too (edit.fat_result)
         ] + $this->fat($project, $fats, $canAppt)
             + $this->delivery($project, $canAppt)
             + $this->dateWindow($project, $canAppt);
@@ -71,6 +72,14 @@ class ProjectPage
                 ? ['new' => DeliveryWindow::form($project, null)] + $editable->mapWithKeys(fn ($d) => [$d->id => DeliveryWindow::form($project, $d)])->all()
                 : [],
             'dlMoves' => EventDates::history($project, EventDates::DELIVERY),
+            // a round PM runs alone: its Checklist items still open before แจ้งเปิดบิล, and the ส่งมอบ window's values
+            'ownLeft' => $rounds->filter(fn ($d) => $d->pm_run && $d->status === ProjectDelivery::SCHEDULED && ! $d->billed_at)
+                ->mapWithKeys(fn ($d) => [$d->id => array_sum(app(DeliveryChecklist::class)->remaining(array_map('intval', $d->cabinet_ids ?? [])))]),
+            'handovers' => $canDeliver ? $rounds->filter(fn ($d) => $d->pm_run && ($d->billed_at || $d->status === ProjectDelivery::DELIVERED))
+                ->mapWithKeys(fn ($d) => [$d->id => ['id' => $d->id, 'url' => route('project-deliveries.handover', $d), 'again' => $d->status === ProjectDelivery::DELIVERED,
+                    'title' => ($d->status === ProjectDelivery::DELIVERED ? 'แก้การส่งมอบรอบที่ ' : 'ส่งมอบรอบที่ ').$d->round,
+                    'at' => ($d->delivered_at ?? now())->format('Y-m-d H:i'), 'receiver' => (string) $d->receiver, 'doc_no' => (string) $d->doc_no,
+                    'invoice_no' => (string) $d->invoice_no, 'issue' => (string) $d->issue]])->all() : [],
         ];
     }
 

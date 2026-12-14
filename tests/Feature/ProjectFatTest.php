@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\AppSetting;
 use App\Models\Cabinet;
 use App\Models\Department;
 use App\Models\EventDateChange;
@@ -150,6 +151,50 @@ class ProjectFatTest extends TestCase
         $this->project->update(['status' => 'completed']);
         $this->actingAs($this->pm)->post(route('projects.fats.store', $this->project), $this->fatData());
         $this->assertSame(0, ProjectFat::count());
+    }
+
+    public function test_qc_records_the_result_from_the_fat_day_and_pm_hears_it(): void
+    {
+        $qc = Department::create(['name' => 'QC ตรวจสอบคุณภาพขาออก', 'code' => 'QC', 'is_active' => true, 'sees_all' => true]);
+        $inspector = User::forceCreate(['name' => 'สมศรี', 'email' => 'fat-qc', 'password' => 'secret-pass', 'role' => 'member', 'department_id' => $qc->id, 'is_active' => true]);
+        $this->project->forceFill(['project_manager_id' => $this->pm->id])->save();
+        $fat = ProjectFat::create(['project_id' => $this->project->id, 'round' => 1, 'fat_date' => today()->addDay(), 'status' => 'scheduled', 'created_by' => $this->pm->id]);
+
+        // without the permission: no button, refused
+        $this->actingAs($inspector)->get(route('projects.show', $this->project))->assertOk()->assertDontSee('บันทึกผล FAT');
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'passed'])->assertForbidden();
+
+        // Settings > สิทธิ์การใช้งาน: บันทึกผล FAT for QC - not before the FAT day
+        AppSetting::put('department_permissions', [(string) $qc->id => ['edit.fat_result' => true]]);
+        $this->actingAs($inspector)->get(route('projects.show', $this->project))->assertDontSee('บันทึกผล FAT');
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'passed'])->assertSessionHas('error');
+        $this->assertSame('scheduled', $fat->fresh()->status);
+
+        $fat->update(['fat_date' => today()]);
+        $this->actingAs($inspector)->get(route('projects.show', $this->project))->assertSee('บันทึกผล FAT')->assertDontSee('แก้วัน FAT');
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'scheduled'])->assertSessionHasErrors('status', null, 'fatResult');
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'failed', 'note' => 'แรงดันไม่ผ่าน'])->assertSessionHas('success');
+        $this->assertSame(['failed', 'แรงดันไม่ผ่าน'], [$fat->fresh()->status, $fat->fresh()->note]);
+        $this->assertSame('ผล FAT รอบที่ 1: ไม่ผ่าน — แรงดันไม่ผ่าน', ActivityLog::where('action', 'fat')->latest('id')->value('description'));
+        $notice = $this->pm->notifications()->first();
+        $this->assertSame(['fat_result', 'ผล FAT SO-1: ไม่ผ่าน'], [$notice->data['kind'], $notice->data['title']]);
+
+        // changed afterwards: said so; only the latest round; the days stay PM's
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'passed']);
+        $this->assertSame('ผล FAT รอบที่ 1: ไม่ผ่าน → ผ่าน', ActivityLog::where('action', 'fat')->latest('id')->value('description'));
+        ProjectFat::create(['project_id' => $this->project->id, 'round' => 2, 'fat_date' => today(), 'status' => 'scheduled', 'created_by' => $this->pm->id]);
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'failed'])->assertSessionHas('error', 'บันทึกผลได้เฉพาะรอบล่าสุด');
+        $this->actingAs($inspector)->put(route('project-fats.update', $fat), $this->fatData())->assertForbidden();
+
+        // Planning's project window: the same window, saved as JSON
+        $latest = $this->project->fats()->where('round', 2)->first();
+        $this->actingAs($inspector)->get(route('planning.board'))->assertOk()->assertSee('"canFatResult":true', false);
+        $this->actingAs($inspector)->get(route('projects.fats.result-form', $this->project))->assertOk()
+            ->assertSee(route('project-fats.result', $latest), false)->assertSee('บันทึกผล');
+        $this->actingAs($inspector)->postJson(route('project-fats.result', $latest), ['status' => 'passed'])->assertOk()->assertJson(['message' => 'บันทึกผล FAT แล้ว']);
+        $this->actingAs($inspector)->postJson(route('project-fats.result', $fat), ['status' => 'passed'])->assertStatus(422)->assertJson(['message' => 'บันทึกผลได้เฉพาะรอบล่าสุด']);
+        $this->assertSame('passed', $latest->fresh()->status);
+        $this->actingAs($this->member)->get(route('projects.fats.result-form', $this->project))->assertForbidden();
     }
 
     public function test_after_the_due_date_warns_and_planning_carries_the_latest_round(): void

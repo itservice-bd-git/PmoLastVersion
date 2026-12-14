@@ -8,6 +8,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     get clCab() { const t = this.clTask; return t ? (t.subtasks.find((c) => c.id === this.cl.cabId) || null) : null; },
     openChecklist(taskId, cabId, ev) {
         if (this.cl && this.cl.cabId === cabId && this.cl.taskId === taskId) { this.closeChecklist(); return; }
+        this.loadFull(taskId);
         const r = ev.currentTarget.getBoundingClientRect();
         this.stageDept = null; this.clDraft = ''; this.ckPick = null; this.ckFilter = [];
         let big = false;

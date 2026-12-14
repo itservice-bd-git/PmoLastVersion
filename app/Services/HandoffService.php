@@ -27,6 +27,12 @@ class HandoffService
 
     private ?array $targets = null;
 
+    /** linkedFor (Planning): the Sub Tasks read once for every cabinet (id => Sub Task), and their items' statuses; null = read each time */
+    private ?Collection $loaded = null;
+
+    private ?array $tags = null;
+
+
     /** The date a department fills in per item for the ones comparing with it ("วันของเข้า"), or null when it has none. */
     public function dateLabel(?int $deptId): ?string
     {
@@ -54,9 +60,48 @@ class HandoffService
         return $deptId ? ($this->targets[$deptId] ?? []) : [];
     }
 
+    /** @var array<string, string> */
+    private static array $norms = [];
+
+    /** linkedFor (Planning, read only): each receiving list's items indexed once, rather than searched per item (2026-12-11) */
+    private static ?\WeakMap $index = null;
+
+    /**
+     * A receiving list's items as received() / receivedAt() look them up: source => {done, at of the first ticked copy};
+     * name => whether one of that name is ticked; own (not a copy) name => when the first ticked one was; all ticked.
+     *
+     * @return array{source: array<int, array{done: bool, at: ?Carbon}>, name: array<string, bool>, own: array<string, ?Carbon>, all: bool}
+     */
+    private static function indexOf(Collection $items): array
+    {
+        if (isset(self::$index[$items])) {
+            return self::$index[$items];
+        }
+        $x = ['source' => [], 'name' => [], 'own' => [], 'all' => true];
+        foreach ($items as $r) {
+            $done = (bool) $r->is_completed;
+            $x['all'] = $x['all'] && $done;
+            $name = self::norm((string) $r->name);
+            $x['name'][$name] = ($x['name'][$name] ?? false) || $done;
+            if ($src = $r->source_checklist_id) {
+                $cur = $x['source'][$src] ?? ['done' => false, 'at' => null];
+                $x['source'][$src] = $cur['done'] ? $cur : ['done' => $done, 'at' => $done ? $r->completed_at : null];
+            } elseif ($done && ! array_key_exists($name, $x['own'])) {
+                $x['own'][$name] = $r->completed_at;
+            }
+        }
+
+        return self::$index[$items] = $x;
+    }
+
+    /** An item's name as compared: kept, since Planning compares the same names thousands of times (2026-12-11). */
     private static function norm(string $s): string
     {
-        return SubtaskPairs::norm($s);
+        if (count(self::$norms) > 20000) {
+            self::$norms = [];
+        }
+
+        return self::$norms[$s] ??= SubtaskPairs::norm($s);
     }
 
     /**
@@ -69,6 +114,11 @@ class HandoffService
     {
         if ($receiverItems->isEmpty()) {
             return false;
+        }
+        if (self::$index) {
+            $x = self::indexOf($receiverItems);
+
+            return $x['source'][$item->id]['done'] ?? $x['name'][self::norm($item->name)] ?? $x['all'];
         }
         $copies = $receiverItems->where('source_checklist_id', $item->id);
         if ($copies->isNotEmpty()) {
@@ -130,6 +180,18 @@ class HandoffService
     /** The Sub Tasks with their checklists as they are now (not deleted). @return Collection<int, CabinetSubtask> */
     private function load(Collection $ids): Collection
     {
+        if ($this->loaded !== null) {   // Planning: read once for the whole board (2026-12-11: a query set per Sub Task before)
+            $ids = $ids->map(fn ($id) => (int) $id)->unique()->values();
+            $this->loaded = $this->loaded->union($this->fetch($ids->diff($this->loaded->keys()))->keyBy('id'));
+
+            return $ids->map(fn ($id) => $this->loaded->get($id))->filter()->values();
+        }
+
+        return $this->fetch($ids);
+    }
+
+    private function fetch(Collection $ids): Collection
+    {
         return $ids->isEmpty() ? collect() : CabinetSubtask::whereIn('id', $ids->unique()->values())
             ->with('department:id,name', 'checklists', 'cabinetTask:id,cabinet_id,name,sequence')->get();
     }
@@ -171,7 +233,7 @@ class HandoffService
                 $s->checklists->loadMissing('sourceItem:id,cabinet_subtask_id,expected_date', 'sourceItem.subtask:id,department_id');
             }
             $ownName = (string) ($s->department?->name ?? $s->name);
-            $tags = app(ChecklistStatuses::class)->idsFor($s->checklists->pluck('id'));   // its statuses, shown beside its items (read only)
+            $tags = $this->tags ?? app(ChecklistStatuses::class)->idsFor($s->checklists->pluck('id'));   // its statuses, shown beside its items (read only)
             $items = $s->checklists->sortBy(fn ($c) => sprintf('%05d-%09d', $c->sequence ?? 0, $c->id))->map(function (CabinetChecklist $c) use ($mine, $watch, $own, $takers, $ownName, $tags) {
                 $row = ['id' => 'k'.$c->id, 'text' => $c->name, 'done' => (bool) $c->is_completed, 'remark' => (string) $c->remark,
                     'expected' => ($c->expected_date ?? ($watch || $own ? $c->sourceItem?->expected_date : null))?->format('Y-m-d')]
@@ -202,6 +264,11 @@ class HandoffService
     /** When the receiving side ticked this item (its copy, else one of the same name), for "รับแล้ว 03/11". */
     private static function receivedAt(CabinetChecklist $item, Collection $receiverItems): ?Carbon
     {
+        if (self::$index) {
+            $x = self::indexOf($receiverItems);
+
+            return array_key_exists($item->id, $x['source']) && $x['source'][$item->id]['done'] ? $x['source'][$item->id]['at'] : ($x['own'][self::norm($item->name)] ?? null);
+        }
         $copy = $receiverItems->where('source_checklist_id', $item->id)->firstWhere('is_completed', true)
             ?? $receiverItems->first(fn ($r) => $r->is_completed && ! $r->source_checklist_id && self::norm($r->name) === self::norm($item->name));
 
@@ -231,6 +298,36 @@ class HandoffService
     }
 
     /**
+     * The cabinet page: what linkedForSubtask / receiversOf read for its Sub Tasks, in a few queries for the whole cabinet
+     * (pairs live inside one cabinet). Its Sub Tasks as the page loaded them stand in for a fetch. 2026-12-14: 22 queries and
+     * most of the page's build time for a cabinet of 12 Sub Tasks / 333 items.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function forCabinet(int $cabinetId, Collection $subtasks, callable $work): mixed
+    {
+        $this->preload(collect([$cabinetId]));
+        $this->loaded = $subtasks->keyBy('id');
+        try {
+            $sources = $this->load($subtasks->flatMap(fn ($s) => $this->sourceIds($s)));
+            $this->load($sources->flatMap(fn ($s) => $this->receiverIds($s, 'take'))->merge($subtasks->flatMap(fn ($s) => $this->receiverIds($s))));
+            $sources->flatMap->checklists->pipe(fn ($items) => \Illuminate\Database\Eloquent\Collection::make($items->all()))
+                ->loadMissing('sourceItem:id,cabinet_subtask_id,expected_date', 'sourceItem.subtask:id,department_id');
+            $this->tags = app(ChecklistStatuses::class)->idsFor($sources->flatMap->checklists->pluck('id'));
+            self::$index = new \WeakMap;
+
+            return $work();
+        } finally {
+            $this->loaded = null;
+            $this->tags = null;
+            self::$index = null;
+        }
+    }
+
+    /**
      * Planning: per cabinet, the lists the user's department compares with (PMO roles already see every checklist):
      * cabinet id => [ { id, deptId, title, for, items: [ {id, text, done, remark, expected, received} ], done, total } ].
      */
@@ -240,12 +337,28 @@ class HandoffService
             return collect();
         }
         $this->preload($cabinetIds);
-        $receiverIds = $cabinetIds->flatMap(fn ($id) => $this->pairs[(int) $id]->pluck('to'))->unique()->values();
-        $mine = $this->load($receiverIds)->whereIn('department_id', $user->departmentIds());
+        $this->loaded = collect();
+        try {
+            $receiverIds = $cabinetIds->flatMap(fn ($id) => $this->pairs[(int) $id]->pluck('to'))->unique()->values();
+            $mine = $this->load($receiverIds)->whereIn('department_id', $user->departmentIds());
+            // what linkedForSubtask reads, in a few queries for the whole board: the lists compared with, the ones taking
+            // their items, the copies' sources and every item's statuses
+            $sources = $this->load($mine->flatMap(fn ($s) => $this->sourceIds($s)));
+            $this->load($sources->flatMap(fn ($s) => $this->receiverIds($s, 'take')));
+            $sources->flatMap->checklists->pipe(fn ($items) => \Illuminate\Database\Eloquent\Collection::make($items->all()))
+                ->loadMissing('sourceItem:id,cabinet_subtask_id,expected_date', 'sourceItem.subtask:id,department_id');
+            $this->tags = app(ChecklistStatuses::class)->idsFor($sources->flatMap->checklists->pluck('id'));
 
-        return $mine->groupBy(fn ($s) => $s->cabinetTask->cabinet_id)->map(fn (Collection $subs) => $subs->sortBy(fn ($s) => self::order($s))
-            ->flatMap(fn ($s) => array_map(fn ($l) => $l + ['for' => $s->name, 'forId' => 's'.$s->id], $this->linkedForSubtask($s)))
-            ->unique(fn ($l) => $l['id'].'>'.$l['forId'])->values()->all());
+            self::$index = new \WeakMap;   // the items are only read here: each list's matching kept (received())
+
+            return $mine->groupBy(fn ($s) => $s->cabinetTask->cabinet_id)->map(fn (Collection $subs) => $subs->sortBy(fn ($s) => self::order($s))
+                ->flatMap(fn ($s) => array_map(fn ($l) => $l + ['for' => $s->name, 'forId' => 's'.$s->id], $this->linkedForSubtask($s)))
+                ->unique(fn ($l) => $l['id'].'>'.$l['forId'])->values()->all());
+        } finally {
+            $this->loaded = null;
+            $this->tags = null;
+            self::$index = null;
+        }
     }
 
     /**

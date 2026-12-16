@@ -91,9 +91,10 @@ class DailyWorkController extends Controller
         }
 
         $scope = DepartmentDashboard::scopeFor($request->user());
-        // the same numbers again while nothing they come from changed (StampedCache): the page's poll every 15 s then builds nothing
+        // the same numbers again while nothing they come from changed (StampedCache): the page's poll every 15 s then builds nothing.
+        // DailyWork reads nothing of the person but the departments in $scope, so everyone with the same scope shares one copy.
         $data = StampedCache::remember('dailywork', $request->user(), [$scope, $firstDay->toDateString(), $lastDay->toDateString(), $by, $onlyProject],
-            fn () => $dailyWork->build($scope, $firstDay, $lastDay, by: $by, onlyProject: $onlyProject));
+            fn () => $dailyWork->build($scope, $firstDay, $lastDay, by: $by, onlyProject: $onlyProject), forEveryone: true, grace: StampedCache::REPORT_GRACE);
         $data['updatedAt'] = now()->format('H:i:s');   // when it was looked at, kept or not
 
         return $data;

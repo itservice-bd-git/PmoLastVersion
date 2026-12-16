@@ -81,7 +81,7 @@ class SubtaskAssignmentService
                 .($this->isInAssignedDepartment($subtask, $actor) ? '' : " (ทำแทนโดย {$actor->name})"), [
                     'department_id' => ['label' => 'แผนก', 'old' => (string) $department?->name, 'new' => '-'],
                 ]);
-            $this->notifications->rejected($locked, (string) $department?->name, $actor, $reason);
+            $this->afterSave(fn () => $this->notifications->rejected($locked, (string) $department?->name, $actor, $reason));
             $this->syncInstance($subtask, $locked);
 
             return $subtask;
@@ -143,7 +143,7 @@ class SubtaskAssignmentService
             $locked->load('department');
             // Admin / PM doing it for the department (Settings > กฎการทำงาน): said so in the log
             $this->log($locked, $actor, $action, $describe($locked).($this->isInAssignedDepartment($locked, $actor) ? '' : " (ทำแทนโดย {$actor->name})"));
-            $this->notifications->progressed($locked, $actor, $action);
+            $this->afterSave(fn () => $this->notifications->progressed($locked, $actor, $action));
             if (in_array($to, [CabinetSubtask::ASSIGNMENT_ACCEPTED, CabinetSubtask::ASSIGNMENT_IN_PROGRESS], true)) {
                 $this->startProject($locked, $actor);
             }
@@ -170,11 +170,11 @@ class SubtaskAssignmentService
     {
         return DB::transaction(function () use ($subtask, $actor) {
             $locked = CabinetSubtask::whereKey($subtask->id)->lockForUpdate()->first();
-            $total = $locked?->checklists()->count() ?? 0;
+            $total = $locked?->checklists()->sharedLock()->count() ?? 0;   // read with a lock: the latest even inside a longer save
             if ($total === 0) {
                 return false;
             }
-            $done = $locked->checklists()->where('is_completed', true)->count();
+            $done = $locked->checklists()->where('is_completed', true)->sharedLock()->count();
             $from = $locked->assignment_status;
 
             [$to, $fill, $action, $words] = match (true) {
@@ -204,7 +204,7 @@ class SubtaskAssignmentService
             $words ??= 'กลับเป็น'.CabinetSubtask::$assignmentStatuses[$to]." — Checklist ไม่ครบแล้ว ({$done}/{$total})";
             ActivityLog::record($locked->cabinetTask->cabinet->project_id, $actor?->id, $locked, $action, "งาน {$this->label($locked)} {$words}");
             if ($actor && $locked->department_id && $action !== 'reopened') {
-                $this->notifications->progressed($locked, $actor, $action);
+                $this->afterSave(fn () => $this->notifications->progressed($locked, $actor, $action));
                 $this->startProject($locked, $actor);
             }
             PlanningBoard::touch();
@@ -212,6 +212,16 @@ class SubtaskAssignmentService
 
             return true;
         });
+    }
+
+    /**
+     * A notice sent once the save is written (DB::afterCommit; at once outside one): no row of notifications is held while
+     * the work's row is - two ticks / steps sending to the same people no longer deadlock - and a notice that fails is
+     * logged, not undoing the step.
+     */
+    private function afterSave(\Closure $notice): void
+    {
+        DB::afterCommit(fn () => rescue($notice));
     }
 
     /** Where work no longer done really is: never handed out, handed out but never accepted, or being worked on. */

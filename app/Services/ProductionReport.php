@@ -7,6 +7,7 @@ use App\Models\CabinetSubtask;
 use App\Models\CabinetTask;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -18,13 +19,11 @@ use Illuminate\Support\Collection;
  * A cabinet's step is its first Task (by sequence) with work not done. "Produced, waiting for the customer" = every
  * Task done but the template's last one (e.g. "ส่งมอบ / ติดตั้ง Onsite"). Done follows CabinetSubtask::isDone().
  * A cabinet reads, worst first: ล่าช้า (past its due date) · ต้องเร่ง (due within 7 days, under 80% made) · เสี่ยง
- * (work inside it past its own due date, or made slower than the time used, as the dashboard's "เฝ้าระวัง") · ทัน.
+ * (work inside it past its own due date, as the dashboard's "เฝ้าระวัง") · ทัน. Only the dates set: no pace worked out from
+ * the time used (2026-12-16).
  */
 class ProductionReport
 {
-    /** Production may trail the time used by this many points before a cabinet reads "เสี่ยง" (as ExecutiveReport). */
-    private const PACE_POINTS = 10;
-
     /** Due within this many days and produced below RUSH_PROGRESS % = "ต้องเร่ง" (as Project::risk_level at_risk). */
     private const RUSH_DAYS = 7;
 
@@ -33,11 +32,7 @@ class ProductionReport
     /** Waiting this many days for the customer reads red. */
     public const WAIT_RED_DAYS = 7;
 
-    private const DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-
     private ReportFilter $filter;
-
-    private const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     /**
      * @param  list<int>  $projectIds  only these projects (the "เลือกโครงการ" filter); empty = all
@@ -60,7 +55,7 @@ class ProductionReport
 
         $late = $open->where('state', 'late')->sortBy('days')->values();
         $rush = $open->where('state', 'rush')->sortBy('days')->values();
-        $risk = $open->where('state', 'risk')->sortByDesc('gap')->values();
+        $risk = $open->where('state', 'risk')->sortByDesc('lateWork')->values();
         $ready = $rows->where('ready', true)->sortByDesc('waitDays')->values();
         $due = $open->filter(fn ($r) => $r['days'] !== null && $r['days'] >= 0 && $r['days'] <= 30)->sortBy('days')->values();
 
@@ -122,18 +117,15 @@ class ProductionReport
         $producedAt = $ready ? $tasks->slice(0, -1)->flatMap->subtasks->max('completed_at') : null;
 
         $due = $c->due_date ?? $p->due_date;
-        $start = $c->start_date ?? $p->start_date;
         $days = $due ? (int) $today->diffInDays($due, false) : null;
         $progress = (int) round((float) $c->progress);
-        $elapsed = ($start && $due && $due->gt($start)) ? (int) round(max(0, min(100, $start->diffInDays($today, false) / $start->diffInDays($due) * 100))) : null;
         $lateWork = $done ? collect() : $tasks->flatMap->subtasks->filter(fn (CabinetSubtask $s) => $s->isLateOn($today) && $this->filter->countsDepartment($s->department_id));
-        $slow = $elapsed !== null && $elapsed - $progress > self::PACE_POINTS;
         $state = match (true) {
             $done => 'done',
             $ready => 'ready',
             $days !== null && $days < 0 => 'late',
             $days !== null && $days <= self::RUSH_DAYS && $progress < self::RUSH_PROGRESS => 'rush',
-            $lateWork->isNotEmpty() || $slow => 'risk',
+            $lateWork->isNotEmpty() => 'risk',
             default => 'ok',
         };
         // who to chase: the departments holding its late work, else the ones on its current step
@@ -141,7 +133,7 @@ class ProductionReport
         $holders = $holding->map(fn ($s) => $s->department?->name ?? 'ยังไม่จ่ายแผนก')->countBy()->sortDesc()->keys()->values()->all();
 
         return [
-            'id' => $c->id, 'mo' => (string) $c->mo_no, 'name' => (string) $c->cabinet_name, 'qty' => max(1, (int) $c->quantity),
+            'id' => $c->id, 'mo' => $c->mo_label, 'name' => (string) $c->cabinet_name, 'qty' => max(1, (int) $c->quantity),
             'projectId' => $p->id, 'so' => (string) $p->project_no, 'customer' => (string) ($p->customer_name ?: $p->project_name),
             'url' => route('cabinets.show', $c),
             'done' => $done, 'ready' => $ready, 'state' => $state,
@@ -150,7 +142,7 @@ class ProductionReport
             'stagePos' => $current ? $tasks->search(fn ($t) => $t->is($current)) / max(1, $tasks->count() - 1) : 2,
             'isLastStage' => $ready,
             'holders' => $holders,
-            'progress' => $progress, 'elapsed' => $elapsed, 'gap' => $elapsed !== null ? $elapsed - $progress : 0,
+            'progress' => $progress,
             'due' => $due?->format('Y-m-d'), 'dueText' => $due ? $this->thaiDate($due, true) : '-', 'days' => $days,
             'producedText' => $producedAt ? $this->thaiDate(Carbon::parse($producedAt), false) : '-',
             'waitDays' => $producedAt ? (int) Carbon::parse($producedAt)->startOfDay()->diffInDays($today) : 0,
@@ -161,14 +153,12 @@ class ProductionReport
             'brief' => match (true) {
                 $state === 'late' => 'เลยวันส่ง '.abs((int) $days).' วัน',
                 $state === 'rush' => 'ต้องส่งใน '.$days.' วัน',
-                $state === 'risk' && $lateWork->isEmpty() => 'ผลิตช้ากว่าเวลา (ใช้เวลาไป '.$elapsed.'%)',
                 default => '',
             }.($lateWork->isNotEmpty() ? ($state === 'risk' ? '' : ' · ').'เลยกำหนด '.$lateWork->count().' งาน' : ''),
             'why' => match (true) {
                 $state === 'late' => 'เลยวันส่งมา '.abs((int) $days).' วัน · ผลิต '.$progress.'%',
                 $state === 'rush' => 'ต้องส่งใน '.$days.' วัน · ผลิตได้ '.$progress.'%',
-                $state === 'risk' && $lateWork->isNotEmpty() => 'งานย่อยเลยกำหนด '.$lateWork->count().' งาน · ผลิต '.$progress.'%',
-                $state === 'risk' => 'ผลิต '.$progress.'% แต่เวลาผ่านไป '.$elapsed.'%',
+                $state === 'risk' => 'งานย่อยเลยกำหนด '.$lateWork->count().' งาน · ผลิต '.$progress.'%',
                 default => '',
             },
         ];
@@ -264,6 +254,6 @@ class ProductionReport
 
     private function thaiDate(Carbon $d, bool $weekday): string
     {
-        return ($weekday ? self::DAYS[$d->dayOfWeek].' ' : '').$d->day.' '.self::MONTHS[$d->month - 1];
+        return ($weekday ? ThaiDate::day($d).' ' : '').ThaiDate::dayMonth($d);
     }
 }

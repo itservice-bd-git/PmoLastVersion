@@ -27,6 +27,8 @@ export default (cfg) => ({
     dragId: null,
     pendingLive: null,      // a fresh list from the page (checklists-live) that came while this one was being edited
     ticking: 0,             // ticks on their way: a list from the page meanwhile may be from before them (tick)
+    localAt: 0,             // when a change here last went out / came back: a list from the page asked for before it is older
+    saving: {},             // item id => its tick on its way (a second click meanwhile is not sent)
     // Settings > สีสถานะ Checklist (a cabinet's lists only): the statuses (the page sets window.pmoChecklistStatuses once)
     statuses: cfg.kind === 'subtask' ? (window.pmoChecklistStatuses || []) : [],
     deptId: cfg.deptId || null,   // the Sub Task's department: a status may be for some departments only
@@ -46,6 +48,8 @@ export default (cfg) => ({
         window.addEventListener('checklists-live', (e) => {
             const l = e.detail.lists && e.detail.lists[this.ownerId];
             if (!l) return;
+            // asked for before a tick / edit here was saved: it would put the box back ("กดแล้วเด้งหาย") - ask again instead
+            if (e.detail.asked && e.detail.asked <= this.localAt) { this.changed(true); return; }
             this.pendingLive = l;
             this.takeLive();
         });
@@ -60,7 +64,7 @@ export default (cfg) => ({
         this.watched = (l.linked || []).filter((x) => x.watch);
         this.selected = this.selected.filter((id) => this.items.some((i) => i.id === id));
     },
-    changed() { window.dispatchEvent(new CustomEvent('checklist-changed')); },
+    changed(whole = false) { window.dispatchEvent(new CustomEvent('checklist-changed', { detail: { whole } })); },
 
     // ---- statuses (Settings > สีสถานะ Checklist): coloured tags, several per item; a group's ones replace each other ----
     get tagOn() { return this.statuses.length > 0; },
@@ -152,6 +156,7 @@ export default (cfg) => ({
             window.showToast(e.message, 'error');
             return null;
         } finally {
+            this.localAt = Date.now();
             this.busy = false;
         }
     },
@@ -278,8 +283,15 @@ export default (cfg) => ({
     // ---- tick (a cabinet's list) ----
     // shown at once; a list the page brought in while it was on its way is dropped (it may be from before the tick and
     // would put the box back - "กดแล้วเด้ง"): changed() asks for the current one
-    async tick(item, done) {
+    async tick(item, done, box = null) {
+        if (this.saving[item.id]) {   // a quick second click (double tap) while the first is on its way: kept as it is
+            if (box) box.checked = item.done;
+            return;
+        }
+        this.saving[item.id] = true;
         item.done = done;
+        this.localAt = Date.now();
+        window.dispatchEvent(new CustomEvent('checklist-ticking'));   // the page cuts off an ask on its way (cabinet-page)
         this.ticking++;
         try {
             const res = await fetch(item.toggleUrl, {
@@ -296,6 +308,8 @@ export default (cfg) => ({
             item.done = !done;
             window.showToast(e.message, 'error');
         } finally {
+            delete this.saving[item.id];
+            this.localAt = Date.now();
             if (--this.ticking === 0) this.pendingLive = null;
         }
     },

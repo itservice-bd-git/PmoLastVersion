@@ -1,14 +1,12 @@
 // Constants and date helpers shared by every part of the Planning board (resources/js/planning/*).
 // Dates are YYYY-MM-DD strings; shown dd/mm/yyyy in พ.ศ.
-export const MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-export const WEEKDAYS = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.']; // Monday first
+// the Thai names (resources/js/thai-date.js) under the names the board uses: MONTHS long, WEEKDAYS Monday first, TH_DAYS as getDay()
+export { MONTHS_LONG as MONTHS, DAYS as WEEKDAYS, DAYS_LONG_SUN as TH_DAYS, MONTHS as TH_MON_SHORT } from '../thai-date';
 export const PRIORITIES = {
     none: { label: 'ไม่ระบุ', color: '#98a2b3' }, low: { label: 'ต่ำ', color: '#3b82f6' }, medium: { label: 'ปานกลาง', color: '#eab308' },
     high: { label: 'สูง', color: '#f97316' }, urgent: { label: 'ด่วน', color: '#ef4444' },
 };
-export const TH_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 export const PRIORITY_RANK = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 };
-export const TH_MON_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 export const AVATAR_COLORS = ['#2563eb', '#0e9384', '#d97706', '#db2777', '#0891b2', '#65a30d', '#dc2626', '#7c3aed'];
 export const MAX_LANES = 4; // bars per week before "+N"
 export const SHIP_COLOR = '#0f766e';   // งานขนส่ง bars (teal-700): not a project status, so never mistaken for one

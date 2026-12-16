@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cabinet;
 use App\Models\ProjectDelivery;
 use App\Models\User;
+use App\Services\CommentAttachmentUploader;
 use App\Services\DeliveryFlow;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
@@ -37,8 +38,8 @@ class DriverLinkController extends Controller
             'd' => $d,
             'state' => $this->state($d, $request),
             // what the driver checks against on the truck: the cabinet's name, its MO, what it is, how many
-            'cabinets' => Cabinet::whereIn('id', $d->cabinet_ids ?? [])->orderBy('id')->get(['id', 'mo_no', 'cabinet_name', 'cabinet_type', 'size', 'quantity'])
-                ->map(fn ($c) => ['name' => (string) ($c->cabinet_name ?: $c->mo_no), 'mo' => $c->cabinet_name ? (string) $c->mo_no : '',
+            'cabinets' => Cabinet::whereIn('id', $d->cabinet_ids ?? [])->orderBy('id')->get(['id', 'mo_no', 'unit_no', 'cabinet_name', 'cabinet_type', 'size', 'quantity'])
+                ->map(fn ($c) => ['name' => (string) ($c->cabinet_name ?: $c->mo_label), 'mo' => $c->cabinet_name ? $c->mo_label : '',
                     'detail' => collect([$c->cabinet_type, $c->size ? 'ขนาด '.$c->size : null])->filter()->implode(' · '), 'qty' => max(1, (int) $c->quantity)])->all(),
         ]);
     }
@@ -52,7 +53,7 @@ class DriverLinkController extends Controller
             'issue' => ['nullable', 'string', 'max:500'],
             // photos help the check (ใบส่งของที่เซ็นรับ, รูปหน้างาน) but are not required: a driver without a signal still reports it
             'files' => ['nullable', 'array', 'max:'.ProjectDelivery::FILES_MAX],
-            'files.*' => ['file', 'max:20480', 'mimes:jpg,jpeg,png,pdf'],
+            'files.*' => ['file', 'max:'.CommentAttachmentUploader::MAX_KB, 'mimes:jpg,jpeg,png,pdf'],
         ], ['files.max' => 'ส่งได้ครั้งละไม่เกิน '.ProjectDelivery::FILES_MAX.' รูป',
             'files.*.max' => 'รูป :attribute ใหญ่เกิน 20 MB', 'files.*.mimes' => 'ส่งได้เฉพาะรูป JPG / PNG หรือ PDF', 'files.*.uploaded' => 'อัปโหลดไม่สำเร็จ (รูปอาจใหญ่เกินไป)'],
             ['files.*' => 'ที่ส่ง']);

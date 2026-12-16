@@ -11,6 +11,7 @@ use App\Models\ProjectDelivery;
 use App\Models\ProjectFat;
 use App\Models\User;
 use App\Support\ProjectCopies;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -32,12 +33,6 @@ class PmWeek
     /** Work handed out this many days ago and still not accepted counts as stuck at that department. */
     public const WAIT_DAYS = 2;
 
-    private const DAY_NAMES = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
-
-    private const DAY_SHORT = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
-
-    private const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
     private Carbon $today;
 
     /** @var array<int, string> */
@@ -51,6 +46,18 @@ class PmWeek
 
     /** @var array<int, true> cabinets made: their Checklist has items and every one ticked, the delivery steps' own aside */
     private array $made = [];
+
+    /**
+     * roundCabinets() / roundOf() answers of this build, by project and round (or cabinet): both are asked for every card,
+     * cabinet and round again and again, and Collection::whereIn() over a project's cabinets each time was a quarter of the
+     * build (2026-12-16). Emptied at the start of every build.
+     *
+     * @var array<string, Collection>
+     */
+    private array $roundCabs = [];
+
+    /** @var array<string, array> */
+    private array $rounds = [];
 
     /** A work card's chip: where the project's work is (stageOf). key => its words; the colours are the view's (_pm.blade.php) */
     public const STAGES = [
@@ -74,11 +81,19 @@ class PmWeek
         return ProjectCopies::together(fn () => $this->buildNow($user, $mine, $now, $offset));   // the kept parts' fingerprints read once
     }
 
+    /** The person's own running projects (the "งานของฉัน" count): kept out of a board shared by everyone (DashboardController). */
+    public function myProjects(User $user): int
+    {
+        return Project::visibleTo($user)->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED])
+            ->where('project_manager_id', $user->id)->count();
+    }
+
     private function buildNow(User $user, bool $mine, ?Carbon $now, int $offset): array
     {
         $now ??= now();
         $this->today = $now->copy()->startOfDay();
         $this->colors = PlanningBoard::departmentColors();
+        $this->roundCabs = $this->rounds = [];
         $monday = $this->today->copy()->startOfWeek(Carbon::MONDAY)->addWeeks($offset);
         $week = [$monday, $monday->copy()->addDays(6)];
         $next = [$week[0]->copy()->addWeek(), $week[1]->copy()->addWeek()];
@@ -118,8 +133,7 @@ class PmWeek
             'board' => $board,
             'overview' => $this->overview($rows, $projects, $weekData, collect($stuck), $board),
             'stateCounts' => $projects->countBy($stateOf)->all() + ['late' => 0, 'watch' => 0, 'ok' => 0, 'close' => 0, 'notstarted' => 0],
-            'myProjects' => Project::visibleTo($user)->whereNotIn('status', [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED])
-                ->where('project_manager_id', $user->id)->count(),
+            'myProjects' => $this->myProjects($user),
             'projectCount' => $projects->count(),
             'week' => $weekData,
             'stuck' => $stuck,
@@ -142,7 +156,7 @@ class PmWeek
             $d = $from->copy()->addDays($i);
 
             return [
-                'date' => $d, 'name' => self::DAY_NAMES[$i], 'short' => self::DAY_SHORT[$i], 'label' => $d->day.' '.self::MONTHS[$d->month - 1],
+                'date' => $d, 'name' => ThaiDate::DAYS_LONG[$i], 'short' => ThaiDate::DAYS[$i], 'label' => ThaiDate::dayMonth($d),
                 'today' => $d->equalTo($this->today), 'past' => $d->lt($this->today),
                 'events' => $events->filter(fn ($e) => $e['date']->equalTo($d))->values()->all(),
             ];
@@ -268,7 +282,7 @@ class PmWeek
         $days = collect(range(0, 6))->map(function ($i) use ($from) {
             $d = $from->copy()->addDays($i);
 
-            return ['short' => self::DAY_SHORT[$i], 'name' => self::DAY_NAMES[$i], 'n' => $d->day, 'today' => $d->equalTo($this->today), 'past' => $d->lt($this->today), 'items' => []];
+            return ['short' => ThaiDate::DAYS[$i], 'name' => ThaiDate::DAYS_LONG[$i], 'n' => $d->day, 'today' => $d->equalTo($this->today), 'past' => $d->lt($this->today), 'items' => []];
         })->all();
 
         // what every card carries: the project, how it stands against plan, its cabinets (with their Tasks, for the panel)
@@ -282,12 +296,12 @@ class PmWeek
                 'jobType' => $p->jobType?->name,
                 'site' => null, 'map' => null,
                 'state' => $state, 'stateText' => $states[$state], 'rank' => $rank[$state],
-                // why it reads behind plan / late (ExecutiveReport's rule): its late Sub Tasks and where, or production behind the time used
+                // why it reads behind plan / late (ExecutiveReport's rule): its late Sub Tasks and where
                 'why' => $this->why($row),
-                'made' => (int) ($row['progress'] ?? $p->production_progress), 'plan' => $row['timeElapsed'] ?? null,
+                'made' => (int) ($row['progress'] ?? $p->production_progress),
                 'done' => $cabs->where('status', Cabinet::STATUS_COMPLETED)->count(), 'total' => $cabs->count(),
                 'cabinetList' => $cabs->sortBy('sequence')->values()->map(fn (Cabinet $c) => [
-                    'mo' => $c->mo_no ?: '-', 'name' => $c->cabinet_name, 'url' => route('cabinets.show', $c),
+                    'mo' => $c->mo_label ?: '-', 'name' => $c->cabinet_name, 'url' => route('cabinets.show', $c),
                     'progress' => (int) $c->progress, 'done' => $c->status === Cabinet::STATUS_COMPLETED,
                     // ห่อตู้ → แจ้งเปิดบิล → ออกจากโรงงาน → ส่งถึง, as its Checklist has them ticked (by งานจัดส่ง); none when it has no such items
                     ...$this->cabinetShipping($c->id),
@@ -300,7 +314,7 @@ class PmWeek
                         'ship' => $this->stepsOf($this->taskShip[$t->id] ?? []),
                     ])->all(),
                 ])->all(),
-                'when' => $e['when'] ?? self::DAY_SHORT[$date->dayOfWeekIso - 1].' '.$this->short($date),
+                'when' => $e['when'] ?? ThaiDate::day($date).' '.$this->short($date),
                 'issues' => $issues->get($p->id, collect())->map(fn ($s) => [
                     'place' => $s['place'], 'color' => $s['color'], 'what' => $s['what'], 'who' => $s['who'], 'late' => $s['kind'] === 'late',
                     'by' => $s['deadline'] ? $s['deadline']['text'].' · '.$s['deadline']['label'] : 'เลยทุกกำหนดแล้ว',
@@ -324,7 +338,7 @@ class PmWeek
                     default => $e['status'],
                 },
                 'tone' => $e['tone'],
-                'when' => self::DAY_SHORT[$date->dayOfWeekIso - 1].' '.$this->short($date).($e['until'] ? ' – '.$e['until'] : ''),
+                'when' => ThaiDate::day($date).' '.$this->short($date).($e['until'] ? ' – '.$e['until'] : ''),
             ], $p->cabinets->whereIn('id', $e['cabinetIds'] ?? []), $date);
             $days[$col($date)]['items'][] = $item;
         }
@@ -355,7 +369,7 @@ class PmWeek
             // date (no round yet, a round with no date, cabinets in no round) waits in รอแจ้งวันส่ง (the week of today only)
             $due = $p->due_date?->copy()->startOfDay();
             $left = $due ? (int) $this->today->diffInDays($due, false) : null;
-            $dueText = $due ? ' · จบโครงการ '.self::DAY_SHORT[$due->dayOfWeekIso - 1].' '.$this->short($due) : '';
+            $dueText = $due ? ' · จบโครงการ '.ThaiDate::day($due).' '.$this->short($due) : '';
             $dated = $p->deliveries->filter(fn (ProjectDelivery $d) => $d->delivery_date && ! $d->date_pending_at)->sortBy('round');
             $undated = $p->deliveries->reject(fn (ProjectDelivery $d) => $d->delivery_date && ! $d->date_pending_at)->sortBy('round');
             $inRound = $p->deliveries->flatMap(fn (ProjectDelivery $d) => $this->roundCabinets($p, $d->cabinet_ids)->pluck('id'))->unique();
@@ -390,7 +404,7 @@ class PmWeek
                     'ev' => in_array($tag, ['green', 'shipped', 'there', 'gray'], true) ? '' : $ev,
                     'own' => (bool) $d->pm_run,
                     'tone' => ['red' => 'red', 'orange' => 'amber', 'green' => 'green'][$tag] ?? null,
-                    'when' => 'ส่ง '.self::DAY_SHORT[$on->dayOfWeekIso - 1].' '.$this->short($on).$dueText,
+                    'when' => 'ส่ง '.ThaiDate::day($on).' '.$this->short($on).$dueText,
                     'ship' => $ship['text'], 'shipColor' => $ship['color'], 'noIv' => $ship['noIv'],
                     'evColor' => ['shipped' => '#15803d', 'tobill' => '#6d28d9', 'billed' => '#6d28d9', 'handed' => '#4c1d95'][$tag] ?? null,
                     // the round and its cabinets, on the card
@@ -432,7 +446,7 @@ class PmWeek
 
         // today, when it falls in the week shown: said beside the week's name
         $today = $this->today->betweenIncluded($from, $from->copy()->addDays(6))
-            ? self::DAY_NAMES[$this->today->dayOfWeekIso - 1].' '.$this->short($this->today) : null;
+            ? ThaiDate::dayLong($this->today).' '.$this->short($this->today) : null;
 
         return ['label' => $this->span($from, $from->copy()->addDays(6)), 'days' => $days, 'today' => $today, 'tags' => $tags, 'pending' => $pending];
     }
@@ -472,7 +486,7 @@ class PmWeek
     /**
      * A งานผลิต card's colour and words. Made / packed / gone out first; then what needs a hand: red - a Task past its due
      * date, the round's day gone by and not out of the factory, or the project past its due date (เลยวันส่ง); orange - a
-     * Task due within 2 days, or the project behind plan (ช้ากว่าแผน: late Sub Tasks, or production behind the time used);
+     * Task due within 2 days, or the project behind plan (ช้ากว่าแผน: late Sub Tasks);
      * else grey (on plan). (2026-12-08: behind plan and past the day were grey when no Task had a due date.)
      */
     private function workTag(Collection $cabs, bool $out, string $state = 'ok', bool $dayGone = false): array
@@ -504,7 +518,7 @@ class PmWeek
 
         return [
             'text' => $there ? $label.' '.$this->short($d->delivered_at).($d->delivered_at->format('H:i') !== '00:00' ? ' '.$d->delivered_at->format('H:i') : '').($d->invoice_no ? ' · IV '.$d->invoice_no : '')
-                : $label.' · '.self::DAY_SHORT[$d->firstDay()->dayOfWeekIso - 1].' '.$this->short($d->firstDay()),
+                : $label.' · '.ThaiDate::day($d->firstDay()).' '.$this->short($d->firstDay()),
             'noIv' => $there && ! $d->invoice_no,
             'color' => $d->status === ProjectDelivery::DRAFT ? '#64748b' : $d->stateColor(),
             'out' => in_array($d->status, [ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED], true),
@@ -594,6 +608,11 @@ class PmWeek
      */
     private function roundOf(Project $p, int $cabinetId): array
     {
+        return $this->rounds[$p->id.'|'.$cabinetId] ??= $this->roundOfNow($p, $cabinetId);
+    }
+
+    private function roundOfNow(Project $p, int $cabinetId): array
+    {
         $d = $p->deliveries->sortBy('round')->first(fn (ProjectDelivery $d) => $this->roundCabinets($p, $d->cabinet_ids)->contains('id', $cabinetId));
         if (! $d) {
             return ['round' => null, 'roundDraft' => false, 'roundShip' => []];
@@ -629,8 +648,7 @@ class PmWeek
     }
 
     /**
-     * The reason a project reads ช้ากว่าแผน / เลยวันส่ง: its late Sub Tasks and where; null otherwise (production behind the
-     * time used is not said - the card shows the production % itself).
+     * The reason a project reads ช้ากว่าแผน / เลยวันส่ง: its late Sub Tasks and where; null otherwise.
      */
     private function why(?array $row): ?string
     {
@@ -643,7 +661,7 @@ class PmWeek
 
     /**
      * The panel beside the board when no card is open: how many projects run and how they stand, this week's deliveries,
-     * the projects furthest behind the time used (production against plan), and the stuck work to chase first.
+     * the projects that need a hand first (late, then behind plan by their dates, the least made first), and the stuck work.
      */
     private function overview(Collection $rows, Collection $projects, array $week, Collection $stuck, array $board): array
     {
@@ -659,10 +677,10 @@ class PmWeek
             'watch' => $running->where('state', 'watch')->count(),
             'deliveries' => $deliveries->count(),
             'delivered' => $deliveries->where('done', true)->count(),
-            // furthest behind first: the time used minus what is produced
+            // only the dates set (2026-12-16): late first, then behind plan, then on plan - the least made first in each
             'progress' => $running->where('state', '!=', 'close')
-                ->sortByDesc(fn ($r) => ($r['timeElapsed'] ?? 0) - $r['progress'])->take(6)
-                ->map(fn ($r) => ['name' => $r['name'], 'url' => $r['url'], 'made' => (int) $r['progress'], 'plan' => $r['timeElapsed'], 'state' => $r['state']])
+                ->sortBy(fn ($r) => [['late' => 0, 'watch' => 1, 'ok' => 2][$r['state']] ?? 3, (int) $r['progress']])->take(6)
+                ->map(fn ($r) => ['name' => $r['name'], 'url' => $r['url'], 'made' => (int) $r['progress'], 'state' => $r['state']])
                 ->values()->all(),
             // the other projects being made: running, not on this week's board, not every cabinet delivered yet
             'others' => $this->others($running, $projects, $board),
@@ -759,7 +777,7 @@ class PmWeek
                         'rejected' => ($first->rejectedDepartment?->name ?? 'แผนก').' ไม่รับงาน '.$items->count().' งาน',
                     },
                     'tasks' => $items->pluck('name')->unique()->take(2)->implode(', ').($items->pluck('name')->unique()->count() > 2 ? ' และอีก '.($items->pluck('name')->unique()->count() - 2).' งาน' : ''),
-                    'cabinets' => $cabinets->take(2)->map(fn ($c) => ['mo' => $c->mo_no ?: $c->cabinet_name, 'url' => route('cabinets.show', $c)])->all(),
+                    'cabinets' => $cabinets->take(2)->map(fn ($c) => ['mo' => $c->mo_label ?: $c->cabinet_name, 'url' => route('cabinets.show', $c)])->all(),
                     'moreCabinets' => max(0, $cabinets->count() - 2),
                     'place' => $toPm ? 'PM (ยังไม่จ่ายงาน)' : ($dept?->name ?? 'ยังไม่จ่ายงาน'),
                     'color' => $toPm || ! $dept ? '#94a3b8' : ($this->colors[$dept->id] ?? '#94a3b8'),
@@ -869,7 +887,7 @@ class PmWeek
             : $d->stateLabel().(in_array($d->status, [ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED], true) && $d->firstDay()->lt($this->today) ? ' · เลยวันส่ง' : '');
 
         return [
-            'text' => $label.' · '.self::DAY_SHORT[$d->firstDay()->dayOfWeekIso - 1].' '.$this->short($d->firstDay()),
+            'text' => $label.' · '.ThaiDate::day($d->firstDay()).' '.$this->short($d->firstDay()),
             'color' => $d->status === ProjectDelivery::DRAFT ? '#64748b' : $d->stateColor(),
             'out' => $ids->diff($sent)->isEmpty(),
             'site' => trim((string) $d->site) ?: null, 'map' => $d->map_url ?: null,
@@ -896,7 +914,7 @@ class PmWeek
     {
         $ids = array_map('intval', (array) $ids);
 
-        return $ids ? $p->cabinets->whereIn('id', $ids)->values() : $p->cabinets;
+        return $this->roundCabs[$p->id.'|'.implode(',', $ids)] ??= ($ids ? $p->cabinets->whereIn('id', $ids)->values() : $p->cabinets);
     }
 
     /** Are a round's cabinets ready: every one finished (green), or how many are not, red when it is two days away or less. */
@@ -928,13 +946,13 @@ class PmWeek
 
     private function short(?Carbon $d): string
     {
-        return $d ? $d->day.' '.self::MONTHS[$d->month - 1] : '-';
+        return $d ? ThaiDate::dayMonth($d) : '-';
     }
 
     private function span(Carbon $from, Carbon $to): string
     {
         return $from->month === $to->month
-            ? $from->day.'–'.$to->day.' '.self::MONTHS[$to->month - 1].' '.($to->year + 543)
+            ? $from->day.'–'.ThaiDate::dayMonth($to).' '.($to->year + 543)
             : $this->short($from).' – '.$this->short($to).' '.($to->year + 543);
     }
 }

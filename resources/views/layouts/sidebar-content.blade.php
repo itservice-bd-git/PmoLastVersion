@@ -28,6 +28,7 @@
             ['route' => 'reports.projects', 'show' => $me?->allows('page.today'), 'label' => 'สรุปงานรายโครงการ', 'icon' => 'M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z'],
             ['route' => 'reports.year', 'show' => $me?->allows('page.today'), 'label' => 'สรุปรายปี', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
             ['route' => 'reports.today', 'show' => $me?->allows('page.today'), 'label' => 'สรุปงานรายแผนก', 'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
+            ['route' => 'reports.parts', 'show' => $me?->allows('page.today'), 'label' => 'สรุปอุปกรณ์', 'icon' => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
         ],
         'งานของฉัน' => [
             ['route' => 'planning.board', 'show' => $me?->allows('page.planning'), 'count' => $me?->allows('page.planning') ? $me->waitingWorkCount() : 0, 'label' => 'งานแผนกของฉัน', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
@@ -49,7 +50,7 @@
     ];
 @endphp
 
-<nav class="flex-1 overflow-y-auto py-3">
+<nav class="sidebar-scroll flex-1 overflow-y-auto py-3">
     @php $shown = 0; @endphp
     @foreach ($groups as $heading => $items)
         @php $items = array_filter($items, fn ($item) => $item['show']); @endphp

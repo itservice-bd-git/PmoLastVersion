@@ -134,7 +134,7 @@ class ProjectCopies
                 $put[$key($id)] = ['print' => $print, 'v' => array_slice($variants, -self::VARIANTS, null, true)];
             }
             if ($put) {
-                Cache::putMany($put, now()->addDay());
+                CacheWrite::many($put, now()->addDay());   // in batches MySQL takes; a failed write only loses the shortcut
             }
         }
 

@@ -4,6 +4,9 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\CabinetChecklistController;
 use App\Http\Controllers\CabinetController;
+use App\Http\Controllers\CabinetPartsController;
+use App\Http\Controllers\MoImportController;
+use App\Http\Controllers\PartsReportController;
 use App\Http\Controllers\CabinetSubtaskController;
 use App\Http\Controllers\CabinetTaskController;
 use App\Http\Controllers\CabinetTemplateController;
@@ -64,7 +67,7 @@ Route::middleware(['signed:relative', 'throttle:20,1'])->group(function () {
 // 'perm:…' = Settings > สิทธิ์การใช้งาน (App\Support\Access).
 Route::middleware(['auth', 'project.visible'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('perm:page.dashboard')->name('dashboard');
-    Route::redirect('reports/production', '/dashboard');   // รายงานการผลิต was taken out (2026-11-20): an old bookmark lands on the dashboard
+    Route::get('reports/production', fn () => redirect()->route('dashboard'));   // รายงานการผลิต was taken out (2026-11-20): an old bookmark lands on the dashboard
     Route::get('reports/ceo', [DashboardController::class, 'report'])->middleware('perm:page.dashboard')->name('reports.ceo');
     Route::middleware('perm:page.today')->group(function () {   // สรุปงาน: the page and the JSON it polls every few seconds
         Route::get('reports/today', [DailyWorkController::class, 'index'])->name('reports.today');
@@ -77,7 +80,8 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
         Route::get('reports/year', [YearSummaryController::class, 'index'])->name('reports.year');   // สรุปรายปี (from app/Test, 2026-12-11)
         Route::get('reports/year/project/{project}', [YearSummaryController::class, 'project'])->middleware('throttle:120,1')->name('reports.year.project');
         Route::get('reports/year/cabinet/{cabinet}', [YearSummaryController::class, 'cabinet'])->middleware('throttle:120,1')->name('reports.year.cabinet');
-        Route::redirect('test/year-summary', '/reports/year');   // the trial's old address
+        Route::get('test/year-summary', fn () => redirect()->route('reports.year'));   // the trial's old address
+        Route::get('reports/parts', [PartsReportController::class, 'index'])->name('reports.parts');   // สรุปอุปกรณ์ (PartsReport)
     });
 
     Route::get('projects/export', [ProjectController::class, 'export'])->middleware('perm:page.export')->name('projects.export');
@@ -97,7 +101,7 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
     // "งานแผนกของฉัน" and Planning are ONE page now: the Planning board. The old URL (bookmarks, old notices) lands there.
     Route::get('my-department', fn (Request $r) => redirect()->route('planning.board', $r->only('project')))->name('my-department.index');
     // Trial: the original Avatar Planning page running on PMO data (read-only) - see PlanningController.
-    Route::middleware(['gzip', 'perm:page.planning'])->group(function () {
+    Route::middleware(['perm:page.planning'])->group(function () {
         Route::get('planning', fn (Request $r) => redirect()->route('planning.board', $r->only('project')))->name('planning.index');
         // the original single-file page, kept only as a hidden fallback (not linked anywhere)
         // the old single-file Planning SPA was removed (2026-11): its address goes to the page that replaced it
@@ -195,9 +199,14 @@ Route::middleware(['auth', 'project.visible'])->group(function () {
     Route::delete('project-tasks/{projectTask}', [ProjectTaskController::class, 'destroy'])->middleware('pmo')->name('project-tasks.destroy');
 
     Route::post('projects/{project}/cabinets', [CabinetController::class, 'store'])->middleware('pmo')->name('cabinets.store');
+    // "สร้างตู้จาก MO": Odoo's MO export → the project's cabinets and their parts lists (MoImport)
+    Route::get('projects/{project}/mo-import', [MoImportController::class, 'show'])->middleware('pmo')->name('projects.mo-import');
+    Route::post('projects/{project}/mo-import/preview', [MoImportController::class, 'preview'])->middleware('pmo')->name('projects.mo-import.preview');
+    Route::post('projects/{project}/mo-import', [MoImportController::class, 'apply'])->middleware('pmo')->name('projects.mo-import.apply');
     Route::post('cabinets/{cabinet}/copy', [CabinetController::class, 'copy'])->middleware('pmo')->name('cabinets.copy');
     Route::get('cabinets/{cabinet}', [CabinetController::class, 'show'])->name('cabinets.show');
     Route::get('cabinets/{cabinet}/checklists-live', [ChecklistEditorController::class, 'live'])->name('cabinets.checklists-live');   // the cabinet page without reloads
+    Route::get('cabinets/{cabinet}/parts', [CabinetPartsController::class, 'show'])->name('cabinets.parts');   // the "อุปกรณ์" tab
     Route::get('cabinets/{cabinet}/edit', [CabinetController::class, 'edit'])->middleware('pmo')->name('cabinets.edit');
     Route::put('cabinets/{cabinet}', [CabinetController::class, 'update'])->middleware('pmo')->name('cabinets.update');
     Route::delete('cabinets/{cabinet}', [CabinetController::class, 'destroy'])->middleware('pmo')->name('cabinets.destroy');

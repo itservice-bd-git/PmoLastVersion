@@ -1,6 +1,7 @@
 // สรุปงานรายโครงการ (reports/projects): x-data="projectSummary({...})". The work-summary page's component (dates, live
 // refresh, cards / table, the feed), with a card per project instead of per department, and each project's production
 // line against its plan (App\Services\ProductionCurve). reports/today is not touched by this file.
+import { DAYS_SUN, MONTHS, MONTHS_LONG } from './thai-date';
 const SEEN_KEY = 'pmo_projects_seen';         // project id => { day, ticked, progress, at }: when this browser last opened its card
 const TEAM_KEY = 'pmo_projects_team';         // the team filter: a team's name, '-' (no team), or nothing (every team)
 const SORT_KEY = 'pmo_projects_sort';         // due | activity | progressLow | progressHigh | name
@@ -224,7 +225,7 @@ export default function registerProjectSummary() {
         },
 
         // the month shown: its projects are those due in it (monthRows), the numbers count its days (this month: so far)
-        THAI_MONTHS: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+        THAI_MONTHS: MONTHS_LONG,
         monthLabel(key) {
             return this.THAI_MONTHS[Number(key.slice(5, 7)) - 1] + ' ' + (Number(key.slice(0, 4)) + 543);
         },
@@ -266,7 +267,7 @@ export default function registerProjectSummary() {
             const lastDay = new Date(y, m, 0).getDate();
             const today = this.summary.today;
             const iso = (d) => this.monthKey + '-' + String(d).padStart(2, '0');
-            const short = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][m - 1];
+            const short = MONTHS[m - 1];
             const rows = this.shownRows();
             const weeks = [];
             let start = 1;
@@ -290,20 +291,19 @@ export default function registerProjectSummary() {
             if (!row.curve.due) return row.dueDate;
             const [y, m, d] = row.curve.due.split('-').map(Number);
             const date = new Date(y, m - 1, d);
-            return ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][date.getDay()] + ' ' + d + ' ' + ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][m - 1];
+            return DAYS_SUN[date.getDay()] + ' ' + d + ' ' + MONTHS[m - 1];
         },
         /**
          * A project's standing in one word, the same everywhere on the page: ผลิตครบ (100%), เลยวันส่ง (past its due date),
-         * ช้ากว่าแผน (behind the plan's line, curveTone), ตามแผน - with the pill's colours
+         * ช้ากว่าแผน (work inside past its own due date, as the dashboard), ตามแผน - with the pill's colours. Only the dates
+         * set (2026-12-16): no pace against the time used.
          */
         statusOf(row) {
-            const tone = this.curveTone(row);
-            const key = row.progress >= 100 ? 'done' : (row.daysLeft !== null && row.daysLeft < 0 ? 'late' : (['behind', 'slow'].includes(tone) ? 'behind' : 'ok'));
-            const gap = row.curve && row.curve.gap !== null && row.curve.gap < 0 ? ' ' + (-row.curve.gap) + '%' : '';
+            const key = row.progress >= 100 ? 'done' : (row.daysLeft !== null && row.daysLeft < 0 ? 'late' : (row.overdue > 0 ? 'behind' : 'ok'));
             return {
                 key,
                 word: { done: 'ผลิตครบ', late: 'เลยวันส่ง', behind: 'ช้ากว่าแผน', ok: 'ตามแผน' }[key],
-                text: { done: 'ผลิตครบ', late: 'เลยวันส่ง ' + (row.daysLeft !== null ? -row.daysLeft + ' วัน' : ''), behind: 'ช้ากว่าแผน' + gap, ok: 'ตามแผน' }[key].trim(),
+                text: { done: 'ผลิตครบ', late: 'เลยวันส่ง ' + (row.daysLeft !== null ? -row.daysLeft + ' วัน' : ''), behind: 'ช้ากว่าแผน · เลยกำหนด ' + row.overdue + ' งาน', ok: 'ตามแผน' }[key].trim(),
                 pill: {
                     done: 'bg-teal-50 text-teal-800 ring-teal-200', late: 'bg-red-50 text-red-700 ring-red-200',
                     behind: 'bg-orange-50 text-orange-800 ring-orange-200', ok: 'bg-slate-100 text-slate-700 ring-slate-200',
@@ -358,7 +358,7 @@ export default function registerProjectSummary() {
         groupedRows() {
             const rows = this.shownRows();
             if (this.groupBy !== 'month' || this.monthKey) return [{ key: 'all', label: '', rows, isCurrent: false, average: null }];   // a month at a time
-            const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            const months = MONTHS_LONG;
             const thisMonth = this.summary.today.slice(0, 7);
             const groups = {};
             rows.forEach((row) => {
@@ -602,9 +602,7 @@ export default function registerProjectSummary() {
         dateOn(curve, day) {
             const [y, m, d] = curve.start.split('-').map(Number);
             const date = new Date(y, m - 1, d + day);
-            const days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            return days[date.getDay()] + ' ' + date.getDate() + ' ' + months[date.getMonth()];
+            return DAYS_SUN[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()];
         },
         /**
          * The one date marked inside the axis (its ends are labelled already): today when the due date is still ahead, the
@@ -636,22 +634,15 @@ export default function registerProjectSummary() {
             }
             return points.length ? points[points.length - 1][1] : 0;
         },
-        /** the plan on a day: a straight line from 0 at the start to 100% on the due date; null without a due date */
-        planOn(curve, day) {
-            if (curve.dueDay === null) return null;
-            return curve.dueDay <= 0 ? 100 : Math.min(100, Math.round(day / curve.dueDay * 100));
-        },
         hoverAt(event, row, where) {
             const box = event.currentTarget.getBoundingClientRect();
             const across = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
             const curve = row.curve;
             const day = Math.round(across * curve.axisDays);
             const made = this.percentOn(curve, day);
-            const plan = this.planOn(curve, day);
             const bar = day <= curve.todayDay ? (curve.bars || [])[Math.floor(day / curve.barDays)] : null;
             const parts = [this.dateOn(curve, day) + (day === curve.todayDay ? ' (วันนี้)' : (day === curve.dueDay ? ' (วันส่ง)' : ''))];
             if (made !== null) parts.push('ผลิต ' + made + '%');
-            if (plan !== null) parts.push('แผน ' + plan + '%');
             if (bar !== null && bar !== undefined) parts.push('ติ๊ก ' + bar + ' ข้อ' + (curve.barDays > 1 ? ' (' + curve.barDays + ' วัน)' : ''));
             if (made === null) parts.push('ยังไม่ถึง');
             this.hover = { id: row.id, where, x: Math.round(across * 1000) / 10, text: parts.join(' · ') };
@@ -672,17 +663,11 @@ export default function registerProjectSummary() {
             const last = curve.actual[curve.actual.length - 1];
             return '0,' + this.chartY(0) + ' ' + this.actualPoints(curve) + ' ' + this.chartX(curve, last[0]) + ',' + this.chartY(0);
         },
-        planPoints(curve) {
-            if (curve.dueDay === null) return '';
-            const dueDay = Math.max(curve.dueDay, 0);
-            return '0,' + this.chartY(dueDay === 0 ? 100 : 0) + ' ' + this.chartX(curve, dueDay) + ',' + this.chartY(100);
-        },
-        /** ahead of / on / behind the plan: the line's colour and the words beside the % */
+        /** done / past its due date / work inside past its own date / on plan: the line's colour and the words beside the % */
         curveTone(row) {
             if (row.progress >= 100) return 'done';
-            if (row.curve.gap === null) return 'none';
-            if (row.curve.gap <= -20 || row.dueTone === 'late') return 'behind';
-            return row.curve.gap < -5 ? 'slow' : 'ok';
+            if (row.dueTone === 'late') return 'behind';
+            return row.overdue > 0 ? 'slow' : 'ok';
         },
         /**
          * The page's colours, one meaning each: navy = progress (the % line, the tree's bars), teal = done / up, grey = the
@@ -720,11 +705,9 @@ export default function registerProjectSummary() {
             return { done: c.done, behind: c.behind, slow: c.slow, ok: c.progress, none: c.progress }[this.curveTone(row)];
         },
         curveText(row) {
-            const gap = row.curve.gap;
             if (row.progress >= 100) return 'ผลิตครบแล้ว';
-            if (gap === null) return 'ยังไม่มีวันส่งให้เทียบแผน';
-            if (gap === 0) return 'ตรงตามแผน (' + row.curve.planToday + '%)';
-            return (gap < 0 ? 'ช้ากว่าแผน ' + (-gap) : 'เร็วกว่าแผน ' + gap) + '% · แผนวันนี้ ' + row.curve.planToday + '%';
+            if (row.dueTone === 'late') return 'เลยวันส่ง ' + -row.daysLeft + ' วัน';
+            return row.overdue > 0 ? 'ช้ากว่าแผน · งานย่อยเลยกำหนด ' + row.overdue + ' งาน' : 'ตามแผน';
         },
         curveDescription(row) {
             return 'ผลิต ' + row.progress + '% · ' + this.curveText(row) + ' · ส่ง ' + row.dueDate + ' · ' + this.barsText(row.curve);

@@ -3,8 +3,13 @@
 import { MONTHS, WEEKDAYS, PRIORITIES, TH_DAYS, PRIORITY_RANK, TH_MON_SHORT, AVATAR_COLORS, MAX_LANES, SHIP_COLOR, TL_DAY, pad, ymd, parse, addDays, diffDays, hexToRgba, beFormat, beParse, csrf } from './shared';
 
 export default ({ config, board, starKey, loadStars, t0 }) => ({
-    // ---- วัน FAT (the latest round of a project, set on the project page): a "FAT" tag on its day ----
-    fatOn(date) { return this.visible().filter((t) => t.fat && !t.fat.pending && t.fat.date <= date && date <= (t.fat.end || t.fat.date)); },
+    // ---- วัน FAT (set on the project page, in rounds of a few cabinets as the delivery): a "FAT" tag on each round's days ----
+    // t.fat = the round still to come (else the latest), t.fats = every round. The state / title helpers read t.fat, so a round
+    // other than that one is drawn as the project with that round in its place (fatFor).
+    fatRounds(t) { return (t.fats && t.fats.length ? t.fats : (t.fat ? [t.fat] : [])).filter((f) => !f.pending); },
+    fatFor(t, f) { return t.fat && t.fat.id === f.id ? t : { ...t, fat: f }; },
+    fatHolds(f, c) { return !c || !f.cabinets || f.cabinets.includes(c.id); },   // a cabinet's bar: only the rounds it is in
+    fatOn(date) { return this.visible().flatMap((t) => this.fatRounds(t).filter((f) => f.date <= date && date <= (f.end || f.date)).map((f) => this.fatFor(t, f))); },
     fatLate(t) { return t.fat.status !== 'passed' && !!t.date && (t.fat.end || t.fat.date) > t.date; },
     // the FAT / delivery states' names and colours (Settings > สถานะงาน): '--c' / '--fat' / '--del' on the element, app.css does the rest
     evState(group, key) { return (this.evs[group] || {})[key] || { name: key, color: '#64748b' }; },
@@ -23,17 +28,19 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     // the tab on every FAT line (month and timeline alike): the line sits on its days, so how many and the time
     fatLabel(f) { return f.pending ? 'FAT · รอกำหนดส่ง' : 'FAT' + (f.end && f.end !== f.date ? ' ' + (diffDays(f.end, f.date) + 1) + ' วัน' : '') + (f.time ? ' · ' + f.time : ''); },
     fatBandCls() { return 'fat-band'; },
-    // the FAT days as a striped band over a bar of the month (a cabinet's bar only when that cabinet is in the round)
-    fatBand(b) {
-        const f = b.t.fat;
-        if (!f || f.pending || b.t.ship || (b.c && f.cabinets && !f.cabinets.includes(b.c.id))) return null;
-        const from = f.date > b.cs ? f.date : b.cs, to = (f.end || f.date) < b.ce ? (f.end || f.date) : b.ce;
-        if (from > to) return null;
-        const days = diffDays(b.ce, b.cs) + 1, a = diffDays(from, b.cs), e = diffDays(to, b.cs) + 1;
-        return { left: (a / days) * 100, width: ((e - a) / days) * 100, cls: this.fatBandCls(b.t), color: this.fatColor(b.t), label: this.fatLabel(f) };
+    // the FAT days as striped bands over a bar of the month, one per round on it (a cabinet's bar: the rounds that cabinet is in)
+    fatBands(b) {
+        if (b.t.ship) return [];
+        const days = diffDays(b.ce, b.cs) + 1;
+        return this.fatRounds(b.t).filter((f) => this.fatHolds(f, b.c)).flatMap((f) => {
+            const from = f.date > b.cs ? f.date : b.cs, to = (f.end || f.date) < b.ce ? (f.end || f.date) : b.ce;
+            if (from > to) return [];
+            const a = diffDays(from, b.cs), e = diffDays(to, b.cs) + 1, r = this.fatFor(b.t, f);
+            return [{ id: f.id, left: (a / days) * 100, width: ((e - a) / days) * 100, cls: this.fatBandCls(r), color: this.fatColor(r), label: this.fatLabel(f), title: this.fatTitle(r) }];
+        });
     },
-    // "+n โครงการ": does a project hidden that day have its FAT on it
-    hiddenFat(week, date) { return this.weekBars(week).some((b) => b.lane >= MAX_LANES && b.cs <= date && date <= b.ce && this.fatBand({ ...b, cs: date, ce: date })); },
+    // "+n โครงการ": does a project hidden that day have a FAT on it
+    hiddenFat(week, date) { return this.weekBars(week).some((b) => b.lane >= MAX_LANES && b.cs <= date && date <= b.ce && this.fatBands({ ...b, cs: date, ce: date }).length); },
     // "เลื่อน n": a project / cabinet postponed n times (ProjectDates via PlanningBoard; null = never)
     resChip(res, long) { return long ? 'เลื่อน ' + res.rounds + ' ครั้ง' + (res.days ? ' · ' + (res.days > 0 ? '+' : '') + res.days + ' วัน' : '') + ' ›' : 'เลื่อน ' + res.rounds; },
     resDays(n) { return n ? ' (' + (n > 0 ? '+' : '') + n + ')' : ''; },
@@ -53,9 +60,10 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     canMoveDates(t) { return this.isPmo && !(t.warnings || {}).noDue; },   // as หน้าโครงการ: Admin / PM, once the project has a due date
     canFat(t) { return this.isPmo && !['completed', 'cancelled'].includes(t.pmoStatus); },   // Admin / PM, an open project
     openDates(t) { return this.openPmoWindow(t.pmoUrl + '/dates', 'project-dates', 'เลื่อนวัน'); },
-    openFat(t) { return this.openPmoWindow(t.pmoUrl + '/fat', 'project-fat', 'วัน FAT'); },
-    // ผล FAT on its own (QC, edit.fat_result): the latest round of an open project, from its first day (ProjectFatController@result)
-    canFatResult(t) { return this.canFatResultAll && !!t.fat && !t.fat.pending && t.fat.date <= this.today && !['completed', 'cancelled'].includes(t.pmoStatus); },
+    // which: a round's id (edit it), 'new' (a new round), nothing (the round still to come, or a new one)
+    openFat(t, which = null) { return this.openPmoWindow(t.pmoUrl + '/fat' + (which === 'new' ? '?new=1' : which ? '?fat=' + which : ''), 'project-fat', 'วัน FAT'); },
+    // ผล FAT on its own (QC, edit.fat_result): a round of an open project from its first day - the window takes the one waiting (ProjectFatController@result)
+    canFatResult(t) { return this.canFatResultAll && this.fatRounds(t).some((f) => f.date <= this.today) && !['completed', 'cancelled'].includes(t.pmoStatus); },
     openFatResult(t) { return this.openPmoWindow(t.pmoUrl + '/fat-result', 'project-fat-result', 'ผล FAT'); },
     // รอบส่ง (the delivery department): a งานขนส่ง bar or a round opens งานจัดส่ง's own card and steps for that project,
     // at that round (did); anything else on a bar opens the project as before
@@ -140,14 +148,16 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     hideRes() { if (this.resPop && !this.resPop.pinned) this.resPop = null; },
     fatTitle(t) {
         const f = t.fat;
-        return 'FAT' + (f.round > 1 ? ' รอบที่ ' + f.round : '') + ' · ' + t.so + ' ' + t.title + ' · ' + this.fmtBE(f.date) + (f.end && f.end !== f.date ? ' – ' + this.fmtBE(f.end) : '') + (f.time ? ' ' + f.time + ' น.' : '')
+        return 'FAT' + (f.round > 1 || (t.fats || []).length > 1 ? ' รอบที่ ' + f.round : '') + (f.cabinets ? ' (' + f.cabinets.length + ' ตู้)' : '') + ' · ' + t.so + ' ' + t.title + ' · ' + this.fmtBE(f.date) + (f.end && f.end !== f.date ? ' – ' + this.fmtBE(f.end) : '') + (f.time ? ' ' + f.time + ' น.' : '')
             + ' · ' + this.fatStatus(t) + (this.fatLate(t) ? ' · ' + this.evState('fat', 'late').name : '') + (f.note ? ' · ' + f.note : '');
     },
-    // the timeline: the day column of a row's FAT (a cabinet row only when that cabinet is in the round), else 0
-    tlFat(r) {
-        const f = r.t.fat, days = this.tlDays();
-        if (!f || r.t.ship || f.pending || (r.c && f.cabinets && !f.cabinets.includes(r.c.id))) return null;
-        const a = days.findIndex((d) => d.date >= f.date), z = days.findLastIndex((d) => d.date <= (f.end || f.date));
-        return a < 0 || z < a ? null : { col: a + 1, span: z - a + 1, label: this.fatLabel(f) };
+    // the timeline: the day columns of a row's FAT rounds (a cabinet row: the rounds that cabinet is in)
+    tlFats(r) {
+        if (r.t.ship) return [];
+        const days = this.tlDays();
+        return this.fatRounds(r.t).filter((f) => this.fatHolds(f, r.c)).flatMap((f) => {
+            const a = days.findIndex((d) => d.date >= f.date), z = days.findLastIndex((d) => d.date <= (f.end || f.date)), t = this.fatFor(r.t, f);
+            return a < 0 || z < a ? [] : [{ id: f.id, col: a + 1, span: z - a + 1, label: this.fatLabel(f), color: this.fatColor(t), cls: this.fatBandCls(t), title: this.fatTitle(t) }];
+        });
     },
 });

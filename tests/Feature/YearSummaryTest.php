@@ -38,7 +38,11 @@ class YearSummaryTest extends TestCase
         Carbon::setTestNow('2026-12-04 09:00');
         $this->project('SO-DONE', '2026-10-01', '2026-11-10', 100, 400000);
         $this->project('SO-LATE', '2026-10-01', '2026-11-20', 60, 300000);
-        $this->project('SO-BEHIND', '2026-11-04', '2026-12-04', 10, 200000);   // the day it is due, 10% made of the plan's 100%
+        $behind = $this->project('SO-BEHIND', '2026-11-04', '2026-12-04', 10, 200000);   // due today, with work inside past its own date
+        $task = CabinetTask::forceCreate(['cabinet_id' => $behind->cabinets()->value('id'), 'name' => 'ประกอบ', 'status' => 'in_progress', 'progress' => 10]);
+        CabinetSubtask::forceCreate(['cabinet_task_id' => $task->id, 'name' => 'Busbar', 'status' => 'in_progress', 'progress' => 10, 'due_date' => '2026-12-01',
+            'assignment_status' => CabinetSubtask::ASSIGNMENT_IN_PROGRESS]);
+        $this->project('SO-SLOW', '2026-11-04', '2026-12-30', 5);   // 5% made, half the time gone, no date passed: on plan (only the dates set)
         $this->project('SO-OK', '2026-12-01', '2026-12-31', 20);
         $this->project('SO-NEXT', '2026-12-01', '2027-02-01', 0);
         $this->project('SO-DRAFT', '2026-12-01', '2026-12-20', 0, null, 'draft');
@@ -46,9 +50,9 @@ class YearSummaryTest extends TestCase
         $data = app(YearSummary::class)->build($this->admin(), 2026, today());
         $by = collect($data['rows'])->keyBy('so');
 
-        $this->assertSame(['SO-DONE', 'SO-LATE', 'SO-BEHIND', 'SO-OK'], $by->keys()->all(), 'due in 2026, a draft left out, in due order');
-        $this->assertSame(['done', 'late', 'behind', 'ok'], $by->pluck('key')->values()->all());
-        $this->assertSame([11, 11, 12, 12], $by->pluck('month')->values()->all());
+        $this->assertSame(['SO-DONE', 'SO-LATE', 'SO-BEHIND', 'SO-SLOW', 'SO-OK'], $by->keys()->all(), 'due in 2026, a draft left out, in due order');
+        $this->assertSame(['done', 'late', 'behind', 'ok', 'ok'], $by->pluck('key')->values()->all());
+        $this->assertSame([11, 11, 12, 12, 12], $by->pluck('month')->values()->all());
         $this->assertSame(14, $by['SO-LATE']['lateDays']);
         $this->assertSame(400000.0, $by['SO-DONE']['value']);
         $this->assertSame([2026, 2027], $data['years']);

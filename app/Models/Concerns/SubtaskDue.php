@@ -7,6 +7,8 @@ use Illuminate\Support\Carbon;
 /** CabinetSubtask: done, late and days left. */
 trait SubtaskDue
 {
+    use DaysToDue;
+
     /**
      * Finished: its checklist is complete, or its department pressed "เสร็จงาน". The one rule every count uses (late work,
      * done counts, reminders, Planning), so the dashboard, the project page and Planning agree (PRODUCT.md "one number").
@@ -31,17 +33,5 @@ trait SubtaskDue
     public function getIsOverdueAttribute(): bool
     {
         return $this->isLateOn();
-    }
-
-    /**
-     * Calendar days left until due_date (negative = overdue by that many days).
-     */
-    public function getDaysRemainingAttribute(): ?int
-    {
-        if (! $this->due_date) {
-            return null;
-        }
-
-        return (int) now()->startOfDay()->diffInDays($this->due_date, false);
     }
 }

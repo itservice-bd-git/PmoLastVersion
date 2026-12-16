@@ -2,14 +2,12 @@ import Alpine from 'alpinejs';
 import flatpickr from 'flatpickr';
 import Sortable from 'sortablejs';
 import checklistEditor from './checklist-editor';
-import registerPlanningBoard from './planning';
-import registerDeliveriesPage from './deliveries';
 import registerActivityTree from './activity-tree';
 import registerAssignment from './assignment';
-import registerWorkSummary from './work-summary';
-import registerProjectSummary from './project-summary';
 import registerTemplateEditor from './template-editor';
 import registerCabinetPage from './cabinet-page';
+import cabinetParts from './cabinet-parts';
+import moImport from './mo-import';
 import pmoBell from './bell';
 import statusReport from './status-report';
 import pmoProjectInfo from './project-info';
@@ -30,6 +28,8 @@ window.pmoProjectDates = pmoProjectDates;   // x-data of "เลื่อน / �
 window.flatpickr = flatpickr; // for date fields created after page load (e.g. the project modal on My Department)
 
 Alpine.data('checklistEditor', checklistEditor);   // x-checklist-editor (cabinet + template pages)
+Alpine.data('cabinetParts', cabinetParts);         // cabinets/show, the "อุปกรณ์" tab
+Alpine.data('moImport', moImport);                 // projects/mo-import, "สร้างตู้จาก MO"
 // Settings > สีสถานะ Checklist: every list of the cabinet page puts its items' statuses here (ownerId => [{ id, done, tags }]),
 // so "สถานะในตู้นี้" and the Task headers add them up as they change
 Alpine.store('checklistTags', {
@@ -43,12 +43,8 @@ Alpine.store('checklistTags', {
         return (window.pmoChecklistStatuses || []).filter((s) => n[s.id]).map((s) => ({ ...s, ...n[s.id] }));
     },
 });
-registerPlanningBoard();                           // /planning/board's x-data="planningBoard(...)" 
-registerDeliveriesPage();                          // /deliveries' x-data="deliveriesPage(...)"
 registerActivityTree();                             // x-activity-tree
 registerAssignment();                               // cabinet / project / dispatch: handing work to departments
-registerWorkSummary();                              // reports/today
-registerProjectSummary();                           // reports/projects (builds on workSummary)
 registerTemplateEditor();                           // cabinet-templates/show
 registerCabinetPage();                              // cabinets/show
 Alpine.data('pmoBell', pmoBell);                    // the top bar's bell (layouts/app)
@@ -63,7 +59,20 @@ watchSession();                                    // logged out (left open too 
 registerConfirmSheet();                             // every page: "are you sure?" as a sheet from the bottom (data-confirm / pmoConfirm)
 pageLoader();                                       // every page: the orange line along the top (and "กำลังโหลด…" when slow) while the next page comes
 pmWeek();                                           // dashboard สัปดาห์นี้: change the week without loading the whole page
-Alpine.start();
+// One page's own script is fetched only on that page (the rest stop carrying ~1/3 of the bundle), before Alpine starts so its
+// components exist when the page's x-data asks for them.
+const PAGE_SCRIPTS = [
+    ['[x-data^="planningBoard"]', () => import('./planning').then((m) => m.default())],          // /planning/board
+    ['[x-data^="deliveriesPage"]', () => import('./deliveries').then((m) => m.default())],       // /deliveries
+    // reports/today (workSummary), reports/projects (projectSummary, built on workSummary), the dashboard's project panel
+    ['[x-data^="workSummary"], [x-data^="projectSummary"], [x-data^="projectPanelHost"]', async () => {
+        (await import('./work-summary')).default();
+        (await import('./project-summary')).default();
+    }],
+];
+Promise.all(PAGE_SCRIPTS.filter(([sel]) => document.querySelector(sel)).map(([, load]) => load()))
+    .catch((e) => console.error(e))
+    .finally(() => Alpine.start());
 
 /**
  * Dates are shown dd/mm/yyyy in พ.ศ. everywhere (e.g. 15/09/2569); the value a form sends / a page stores stays

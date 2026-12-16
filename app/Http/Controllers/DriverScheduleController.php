@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProjectDelivery;
+use App\Support\ThaiDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -17,10 +18,6 @@ class DriverScheduleController extends Controller
 {
     /** the states shown: the vehicles are on it */
     public const STATES = [ProjectDelivery::SCHEDULED, ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED];
-
-    private const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-
-    private const DAYS = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 
     public function show(Request $request)
     {
@@ -62,7 +59,7 @@ class DriverScheduleController extends Controller
             $days[] = [
                 'date' => $key, 'n' => $d->day, 'inMonth' => $d->month === $first->month, 'today' => $d->equalTo($today), 'past' => $d->lt($today),
                 'weekend' => $d->dayOfWeekIso > 5,
-                'label' => 'วัน'.self::DAYS[$d->dayOfWeekIso - 1].' '.$d->day.' '.self::MONTHS[$d->month - 1].' '.($d->year + 543),
+                'label' => 'วัน'.ThaiDate::dayLong($d).' '.$d->day.' '.ThaiDate::monthLong($d).' '.($d->year + 543),
                 'jobs' => $jobs->filter(fn ($j) => in_array($key, $j['days'], true))->keys()->values()->all(),
             ];
         }
@@ -73,7 +70,7 @@ class DriverScheduleController extends Controller
             : (collect($days)->first(fn ($d) => $d['inMonth'] && $d['jobs'])['date'] ?? $first->format('Y-m-d'));
 
         return view('driver.schedule', [
-            'title' => self::MONTHS[$first->month - 1].' '.($first->year + 543),
+            'title' => ThaiDate::monthLong($first).' '.($first->year + 543),
             'month' => $first->format('Y-m'), 'prev' => $shift(-1), 'next' => $shift(1), 'thisMonth' => $today->format('Y-m'),
             'days' => $days, 'jobs' => $jobs->all(), 'open' => $open,
             // the names to pick: everyone on a vehicle this month, A to Z

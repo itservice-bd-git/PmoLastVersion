@@ -71,7 +71,7 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     evAll(kind) {
         const out = [];
         this.visible().forEach((t) => {
-            if (kind === 'fat' && t.fat && !t.fat.pending) out.push({ key: 'f' + t.id, kind, from: t.fat.date, to: t.fat.end || t.fat.date, time: t.fat.time, t, f: t.fat });
+            if (kind === 'fat') this.fatRounds(t).forEach((f) => out.push({ key: 'f' + f.id, kind, from: f.date, to: f.end || f.date, time: f.time, t: this.fatFor(t, f), f }));
             if (kind === 'del') this.dels(t).filter((d) => !d.pending).forEach((d) => out.push({ key: 'd' + d.id, kind, from: d.date, to: d.end || d.date, time: d.time, t, d }));
         });
         return out;

@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
 /**
  * สรุปรายปี (YearSummaryController): every project the viewer sees that is due in the year, one row each, for the page to add up by month
  * (cards, table, calendar). Status as สรุปงานรายโครงการ words it (project-summary.js statusOf): ผลิตครบ at 100%, เลยวันส่ง past
- * the due date, ช้ากว่าแผน more than 5% under the straight line from the start to the due date (ProductionCurve's plan),
- * otherwise ตามแผน. Money (before VAT) only for data.finance; null for everyone else.
+ * the due date, ช้ากว่าแผน work inside past its own due date (only the dates set, 2026-12-16 - no pace against the time
+ * used), otherwise ตามแผน. Money (before VAT) only for data.finance; null for everyone else.
  */
 class YearSummary
 {
@@ -35,7 +35,8 @@ class YearSummary
             ->get();
 
         $photos = $this->photos($projects->pluck('id')->all(), 1)->map(fn ($list) => $list[0] ?? null);
-        $rows = $projects->map(function (Project $p) use ($today, $money, $photos) {
+        $lateWork = $this->lateWork($projects->modelKeys(), $today);
+        $rows = $projects->map(function (Project $p) use ($today, $money, $photos, $lateWork) {
             $progress = min(100, $p->production_progress);
             $due = $p->due_date->copy()->startOfDay();
             $rounds = $p->deliveries->where('status', '!=', ProjectDelivery::DRAFT);
@@ -62,7 +63,7 @@ class YearSummary
                 'billed' => $rounds->whereNotNull('billed_at')->count(),
                 'deliveredRounds' => $rounds->where('status', ProjectDelivery::DELIVERED)->count(),
                 'photo' => $photos[$p->id]['url'] ?? null,
-                'key' => $this->status($p, $progress, $due, $today),
+                'key' => $this->status($p, $progress, $due, $today, $lateWork[$p->id] ?? 0),
                 'lateDays' => $progress < 100 && $due->lt($today) ? (int) $due->diffInDays($today) : 0,
                 'value' => $money && $p->contract_value !== null ? (float) $p->contract_value : null,
                 'margin' => $money && $p->margin !== null ? (float) $p->margin : null,
@@ -168,8 +169,7 @@ class YearSummary
             'due' => $due?->format('Y-m-d'),
             'duePending' => $project->isDuePending(),
             'progress' => $progress,
-            'plan' => $this->plan($project, $due, $today),
-            'key' => $due ? $this->status($project, $progress, $due, $today) : 'ok',
+            'key' => $due ? $this->status($project, $progress, $due, $today, $this->lateWork([$project->id], $today)[$project->id] ?? 0) : 'ok',
             'lateDays' => $due && $progress < 100 && $due->lt($today) ? (int) $due->diffInDays($today) : 0,
             'value' => $money && $project->contract_value !== null ? (float) $project->contract_value : null,
             'margin' => $money && $project->margin !== null ? (float) $project->margin : null,
@@ -246,20 +246,26 @@ class YearSummary
             ])->values()->all());
     }
 
-    /** % the straight line from the start to the due date says by today (null: no due date) */
-    private function plan(Project $p, ?Carbon $due, Carbon $today): ?int
+    /**
+     * Sub Tasks past their own due date and not done (CabinetSubtask::isLateOn), per project.
+     *
+     * @param  list<int>  $projectIds
+     * @return array<int, int>
+     */
+    private function lateWork(array $projectIds, Carbon $today): array
     {
-        if (! $due) {
-            return null;
-        }
-        $start = ($p->start_date ?? $p->created_at ?? $today)->copy()->startOfDay()->min($today);
-        $span = (int) $start->diffInDays($due, false);
-
-        return $span <= 0 ? 100 : (int) round(min(1, $start->diffInDays($today) / $span) * 100);
+        return $projectIds ? CabinetSubtask::query()   // not done, as CabinetSubtask::scopeNotDone (columns named: tasks / cabinets have a status too)
+            ->where('cabinet_subtasks.status', '!=', CabinetSubtask::STATUS_COMPLETED)->where('cabinet_subtasks.assignment_status', '!=', CabinetSubtask::ASSIGNMENT_COMPLETED)
+            ->whereNotNull('cabinet_subtasks.due_date')->where('cabinet_subtasks.due_date', '<', $today->toDateString())
+            ->join('cabinet_tasks', 'cabinet_tasks.id', '=', 'cabinet_subtasks.cabinet_task_id')->whereNull('cabinet_tasks.deleted_at')
+            ->join('cabinets', 'cabinets.id', '=', 'cabinet_tasks.cabinet_id')->whereNull('cabinets.deleted_at')
+            ->whereIn('cabinets.project_id', $projectIds)
+            ->groupBy('cabinets.project_id')->selectRaw('cabinets.project_id as project_id, count(*) as n')
+            ->pluck('n', 'project_id')->map(fn ($n) => (int) $n)->all() : [];
     }
 
     /** done | late | behind | ok */
-    private function status(Project $p, int $progress, Carbon $due, Carbon $today): string
+    private function status(Project $p, int $progress, Carbon $due, Carbon $today, int $lateWork): string
     {
         if ($progress >= 100) {
             return 'done';
@@ -271,6 +277,6 @@ class YearSummary
             return 'late';
         }
 
-        return $progress - $this->plan($p, $due, $today) < -5 ? 'behind' : 'ok';
+        return $lateWork > 0 ? 'behind' : 'ok';
     }
 }

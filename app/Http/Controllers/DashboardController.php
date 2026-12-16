@@ -37,15 +37,25 @@ class DashboardController extends Controller
         $tabs = [];   // no tabs: one view each
         // สัปดาห์นี้ and ภาพรวมผู้บริหาร need only their own report: the department tab's numbers below are not worked out for them
         if ($view !== 'dept') {
+            // kept while nothing they come from changed (StampedCache): the page after sign-in, opened again and again. Both
+            // views are only for people who see every project (exec: canSeeAllWork, pm: canDispatchWork), so the copies are
+            // one for all of them - the person's own parts kept apart: the contract values (data.finance) in $what, and
+            // the "mine" board and its count of my projects per person
+            $mine = $request->boolean('mine');
+            $week = max(-8, min(8, $request->integer('week')));
+            $grace = StampedCache::REPORT_GRACE;
+            $pm = $view === 'pm' ? StampedCache::remember('pm-week', $user, [$mine, $week], fn () => $pmWeek->build($user, $mine, null, $week), forEveryone: ! $mine, grace: $grace) : null;
+            if ($pm !== null && ! $mine) {
+                $pm['myProjects'] = $pmWeek->myProjects($user);
+            }
+
             return view('dashboard', [
                 'view' => $view, 'tabs' => $tabs,
-                // kept while nothing they come from changed (StampedCache): the page after sign-in, opened again and again
-                'exec' => $view === 'exec' ? StampedCache::remember('exec', $user, [], fn () => $executive->build($user)) : null,
+                'exec' => $view === 'exec' ? StampedCache::remember('exec', $user, [$user->allows('data.finance')], fn () => $executive->build($user), forEveryone: true, grace: $grace) : null,
                 // ภาพรวมผู้บริหาร's "ความคืบหน้าสัปดาห์นี้": the projects on the สัปดาห์นี้ board and how far each moved (‹ › = earlier weeks)
-                'weekProgress' => $view === 'exec' ? StampedCache::remember('week-progress', $user, [$request->integer('week')], fn () => $weekProgress->build($user, $request->integer('week'))) : null,
+                'weekProgress' => $view === 'exec' ? StampedCache::remember('week-progress', $user, [$request->integer('week')], fn () => $weekProgress->build($user, $request->integer('week')), forEveryone: true, grace: $grace) : null,
                 'ceo' => $view === 'ceo' ? $ceoOverview->build($user) : null,
-                'pm' => $view === 'pm' ? StampedCache::remember('pm-week', $user, [$request->boolean('mine'), max(-8, min(8, $request->integer('week')))],
-                    fn () => $pmWeek->build($user, $request->boolean('mine'), null, max(-8, min(8, $request->integer('week'))))) : null,
+                'pm' => $pm,
             ]);
         }
 
@@ -123,9 +133,11 @@ class DashboardController extends Controller
             ->orderBy('project_no')->get(['id', 'project_no', 'project_name', 'customer_name']);
 
         // kept while nothing they come from changed (StampedCache), per filter: the report opened again / printed
-        $what = [$filter->projects, $filter->departments, $filter->period, $filter->from?->toDateString(), $filter->to?->toDateString(), $filter->cabinetIds];
-        $r = StampedCache::remember('ceo-exec', $request->user(), $what, fn () => $executive->build($request->user(), filter: $filter));
-        $p = StampedCache::remember('ceo-production', $request->user(), $what, fn () => $production->build($request->user(), filter: $filter));
+        // one copy for everyone who sees every project (the reports read nothing else of the person but data.finance, in $what)
+        $what = [$filter->projects, $filter->departments, $filter->period, $filter->from?->toDateString(), $filter->to?->toDateString(), $filter->cabinetIds, $request->user()->allows('data.finance')];
+        $all = $request->user()->canSeeAllWork();
+        $r = StampedCache::remember('ceo-exec', $request->user(), $what, fn () => $executive->build($request->user(), filter: $filter), forEveryone: $all, grace: StampedCache::REPORT_GRACE);
+        $p = StampedCache::remember('ceo-production', $request->user(), $what, fn () => $production->build($request->user(), filter: $filter), forEveryone: $all, grace: StampedCache::REPORT_GRACE);
         $by = $request->query('by') === 'cabinet' ? 'cabinet' : 'project';
 
         return view('reports.ceo', [

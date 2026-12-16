@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\Cabinet;
-use App\Models\CabinetSubtask;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Copies an existing Cabinet's Task/SubTask/Checklist tree into another
@@ -21,56 +19,24 @@ class CabinetCopyService
 {
     public function copyFrom(Cabinet $source, Cabinet $target): void
     {
-        $counts = ['tasks' => 0, 'subtasks' => 0, 'checklists' => 0, 'assigned' => 0];
-        $made = [];   // source sub task id => the copy's, for the pairs that compare checklists
-
-        // Suppressed: logging every copied row would bury the timeline in
-        // boilerplate noise. One consolidated entry below instead.
-        Model::withoutEvents(function () use ($source, $target, &$counts, &$made) {
-            foreach ($source->tasks as $sourceTask) {
-                $task = $target->tasks()->create([
-                    'cabinet_task_template_id' => $sourceTask->cabinet_task_template_id,
-                    'name' => $sourceTask->name,
-                    'description' => $sourceTask->description,
-                    'weight' => $sourceTask->weight,
-                    'sequence' => $sourceTask->sequence,
-                    'start_date' => $sourceTask->start_date,
-                    'due_date' => $sourceTask->due_date,
-                    // completed_date is deliberately left out - the copy hasn't done any of this work yet.
-                    'status' => 'not_started',
-                    'progress' => 0,
-                ]);
-                $counts['tasks']++;
-
-                foreach ($sourceTask->subtasks as $sourceSubtask) {
-                    $subtask = $task->subtasks()->create([
-                        'cabinet_subtask_template_id' => $sourceSubtask->cabinet_subtask_template_id,
-                        'name' => $sourceSubtask->name,
-                        'description' => $sourceSubtask->description,
-                        'sequence' => $sourceSubtask->sequence,
-                        'start_date' => $sourceSubtask->start_date,
-                        'due_date' => $sourceSubtask->due_date,
-                        // completed_date is deliberately left out - the copy hasn't done any of this work yet.
-                        'status' => 'not_started',
-                        'progress' => 0,
-                    ] + CabinetSubtask::initialAssignment($sourceSubtask->department_id));
-                    $made[$sourceSubtask->id] = $subtask->id;
-                    $counts['subtasks']++;
-                    $counts['assigned'] += $subtask->department_id ? 1 : 0;
-
-                    foreach ($sourceSubtask->checklists as $sourceChecklist) {
-                        $subtask->checklists()->create([
-                            'checklist_template_id' => $sourceChecklist->checklist_template_id,
-                            'name' => $sourceChecklist->name,
-                            'description' => $sourceChecklist->description,
-                            'sequence' => $sourceChecklist->sequence,
-                            'is_completed' => false,
-                        ]);
-                        $counts['checklists']++;
-                    }
-                }
-            }
-        });
+        $tasks = $source->tasks->map(fn ($t) => [
+            'fields' => [
+                'cabinet_task_template_id' => $t->cabinet_task_template_id, 'name' => $t->name, 'description' => $t->description,
+                'weight' => $t->weight, 'sequence' => $t->sequence, 'start_date' => $t->start_date, 'due_date' => $t->due_date,
+                // completed_date is deliberately left out - the copy hasn't done any of this work yet.
+            ],
+            'subtasks' => $t->subtasks->map(fn ($s) => [
+                'key' => $s->id, 'department_id' => $s->department_id,
+                'fields' => [
+                    'cabinet_subtask_template_id' => $s->cabinet_subtask_template_id, 'name' => $s->name, 'description' => $s->description,
+                    'sequence' => $s->sequence, 'start_date' => $s->start_date, 'due_date' => $s->due_date,
+                ],
+                'checklists' => $s->checklists->map(fn ($c) => [
+                    'checklist_template_id' => $c->checklist_template_id, 'name' => $c->name, 'description' => $c->description, 'sequence' => $c->sequence,
+                ]),
+            ]),
+        ]);
+        ['counts' => $counts, 'made' => $made] = app(CabinetTree::class)->build($target, $tasks);   // made: source sub task id => the copy's, for the pairs that compare checklists
 
         app(SubtaskPairs::class)->copyFromCabinet($made);
 

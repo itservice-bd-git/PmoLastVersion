@@ -11,28 +11,36 @@ export default function registerCabinetPage() {
         const url = cfg.liveUrl;
         let version = cfg.version;
         let asking = false, again = false;
+        let ctrl = null;   // the ask on its way: a tick here cuts it off (its answer would be from before the tick)
         async function check() {
             if (document.hidden) return;
             if (asking) { again = true; return; }
             asking = true;
+            const asked = Date.now();   // a list asked for before a change here finished is older than it (checklist-editor)
+            ctrl = new AbortController();
             try {
-                const res = await fetch(url + '?v=' + encodeURIComponent(version), { headers: { 'Accept': 'application/json' } });
+                const res = await fetch(url + '?v=' + encodeURIComponent(version), { headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
                 if (!res.ok) return;
                 const d = await res.json();
                 const moved = d.version !== version && d.lists;
                 version = d.version;
                 if (!moved) return;
-                window.dispatchEvent(new CustomEvent('checklists-live', { detail: d }));
+                window.dispatchEvent(new CustomEvent('checklists-live', { detail: { ...d, asked } }));
                 (d.progress || []).forEach((p) => window.dispatchEvent(new CustomEvent('checklist-progress', { detail: p })));
-            } catch (e) { /* offline for a moment: the next round tries again */ }
+            } catch (e) { /* cut off by a tick, or offline for a moment: the next round tries again */ }
             finally {
+                ctrl = null;
                 asking = false;
                 if (again) { again = false; check(); }
             }
         }
         setInterval(check, 15000);
         document.addEventListener('visibilitychange', check);
-        window.addEventListener('checklist-changed', () => setTimeout(check, 200));
+        window.addEventListener('checklist-ticking', () => { if (ctrl) ctrl.abort(); });
+        window.addEventListener('checklist-changed', (e) => {
+            if (e.detail && e.detail.whole) version = '';   // a list was not taken (older than a change there): every list again
+            setTimeout(check, 200);
+        });
     })();
 
     // one Sub Task (x-data): a link to it opens it. #subtask-{id} goes straight there (the browser's own jump);

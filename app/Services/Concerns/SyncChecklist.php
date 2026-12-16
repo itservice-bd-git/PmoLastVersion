@@ -50,7 +50,8 @@ trait SyncChecklist
             $this->notes[] = 'รับงาน "'.$subtask->name.'" ให้แล้ว (ติ๊ก Checklist ของงานที่รอรับ)';
         }
 
-        $this->progress->toggleChecklist($item, $done, $user);
+        $this->progress->toggleChecklist($item, $done, $user, fn (CabinetSubtask $now) => $now->isChecklistEditableBy($user)   // again, under the lock
+            || throw new PlanningRejected('ติ๊ก Checklist ได้เฉพาะแผนกที่รับงานแล้ว — ต้อง "รับงาน" ก่อน'));
         if ($done) {
             $this->automation->afterChecklistTicked($subtask->fresh(), $user);
         }

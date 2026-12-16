@@ -27,7 +27,7 @@
     </x-slot>
 
     <div class="{{ $embed ? 'mx-auto max-w-6xl' : '-mx-2 sm:-mx-3 lg:-mx-4' }} space-y-4"
-         x-data="deliveriesPage(@js(['tab' => $tab, 'busy' => (object) $busy, 'vehicles' => $vehicles, 'reasons' => $reasons, 'people' => $people, 'filesMax' => \App\Models\ProjectDelivery::FILES_MAX]))">
+         x-data="deliveriesPage(@js(['tab' => $tab, 'busy' => (object) $busy, 'vehicles' => $vehicles, 'reasons' => $reasons, 'people' => $people, 'filesMax' => \App\Models\ProjectDelivery::FILES_MAX, 'rows' => (object) collect($rows)->keyBy('id')->all()]))">
 
         @if ($errors->any())
             <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $errors->first() }}</p>
@@ -83,11 +83,20 @@
                     $before = in_array($row['status'], ['waiting', 'rejected', 'scheduled'], true);   // packing / แจ้งเปิดบิล may happen
                     $packable = $before && ! $row['billed'];
                 @endphp
-                <article class="grid gap-x-4 gap-y-3 break-words border-t border-slate-100 px-4 py-3 first:border-t-0 {{ $embed ? 'md:grid-cols-2' : 'md:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto]' }} {{ $round === $row['id'] ? 'bg-teal-50/70 ring-2 ring-inset ring-teal-600' : '' }}"
+                @php
+                    // ไม่รับงาน / หมายเหตุตอนส่งถึง / หมายเหตุจาก PM sit under the first three columns (on a phone: before the buttons), right under what they are about,
+                    // and the buttons run down beside them - not a row of their own under the buttons, which left a gap as tall as the
+                    // buttons in every card; the last row takes whatever height the buttons need
+                    $extras = (int) (bool) $row['rejected'] + (int) (bool) $row['issue'] + (int) (bool) $row['note'];
+                    $rowsCls = $embed ? '' : ['', 'md:grid-rows-[auto_1fr]', 'md:grid-rows-[auto_auto_1fr]', 'md:grid-rows-[auto_auto_auto_1fr]'][$extras];
+                    $btnSpan = $embed ? '' : ['', 'md:row-span-2', 'md:row-span-3', 'md:row-span-4'][$extras];
+                    $extraSpan = $embed ? 'md:col-span-2' : 'md:col-span-3 md:self-start';
+                @endphp
+                <article class="grid {{ $rowsCls }} gap-x-4 gap-y-3 break-words border-t border-slate-100 px-4 py-3 first:border-t-0 {{ $embed ? 'md:grid-cols-2' : 'md:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto]' }} {{ $round === $row['id'] ? 'bg-teal-50/70 ring-2 ring-inset ring-teal-600' : '' }}"
                          id="round-{{ $row['id'] }}" @if ($round === $row['id']) data-picked @endif
                          {{-- after the whole page is up: the ส่งถึงแล้ว window (further down) listens by then --}}
-                         @if ($round === $row['id'] && $edit === '1' && $row['method'] !== 'pickup' && in_array($row['status'], ['scheduled', 'departed', 'delivered'], true)) x-init="setTimeout(() => openAssign({{ \Illuminate\Support\Js::from($row) }}))"
-                         @elseif ($round === $row['id'] && $edit === 'arrival' && $row['status'] === 'delivered') x-init="setTimeout(() => openDeliver({{ \Illuminate\Support\Js::from($row) }}))" @endif>
+                         @if ($round === $row['id'] && $edit === '1' && $row['method'] !== 'pickup' && in_array($row['status'], ['scheduled', 'departed', 'delivered'], true)) x-init="setTimeout(() => openAssign(rows[{{ $row['id'] }}]))"
+                         @elseif ($round === $row['id'] && $edit === 'arrival' && $row['status'] === 'delivered') x-init="setTimeout(() => openDeliver(rows[{{ $row['id'] }}]))" @endif>
                     @php
                         $toBill = $packable && $row['allPacked'] && $row['status'] !== 'rejected';
                         $cabLabel = $packable && ! $row['allPacked'] ? 'ห่อตู้ '.$row['packedCount'].'/'.count($row['cabinets']) : ($toBill ? 'แจ้งเปิดบิล' : 'รายการตู้ ('.count($row['cabinets']).')');
@@ -103,7 +112,7 @@
                         <p class="flex min-w-0 text-xs text-slate-600"><span class="shrink-0">รอบ {{ $row['round'] }} · {{ count($row['cabinets']) }} ตู้</span>@if ($row['site'])<span class="truncate" title="{{ $row['site'] }}">&nbsp;· {{ $row['site'] }}</span>@endif</p>
                         <p class="mt-1.5 flex items-baseline gap-1.5 text-xs">
                             <span class="line-clamp-2 min-w-0 text-slate-700" title="{{ $cabTitles->implode(', ') }}">{{ $cabTitles->take(8)->implode(', ') }}</span>
-                            @if ($cabTitles->count() > 2)<button type="button" @click="openCabs(@js($row))" class="-my-3 shrink-0 px-1 py-3 font-semibold text-teal-700 hover:underline">ดูทั้งหมด</button>@endif
+                            @if ($cabTitles->count() > 2)<button type="button" @click="openCabs(rows[{{ $row['id'] }}])" class="-my-3 shrink-0 px-1 py-3 font-semibold text-teal-700 hover:underline">ดูทั้งหมด</button>@endif
                         </p>
                         {{-- the four steps --}}
                         <ol class="mt-2.5 grid max-w-md grid-cols-4 gap-1.5" aria-label="ขั้น: {{ $row['step']['text'] }}">
@@ -147,7 +156,7 @@
                                         <li><x-file-tile :file="$f" class="h-11 w-11" /></li>
                                     @endforeach
                                     @if ($nFiles > count($tiles))
-                                        <li><button type="button" @click="openDeliver(@js($row))" aria-label="ดูไฟล์ทั้งหมด {{ $nFiles }} ไฟล์"
+                                        <li><button type="button" @click="openDeliver(rows[{{ $row['id'] }}])" aria-label="ดูไฟล์ทั้งหมด {{ $nFiles }} ไฟล์"
                                                     class="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold tabular-nums text-slate-700 ring-1 ring-slate-900/10 hover:ring-2 hover:ring-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">+{{ $nFiles - count($tiles) }}</button></li>
                                     @endif
                                 </ul>
@@ -169,60 +178,60 @@
                         @if ($row['review'])<span class="badge mt-1 bg-amber-100 text-amber-900" title="คนขับแจ้งส่งถึงทางลิงก์ · ยังไม่ได้แจ้ง PM">รอตรวจ</span>@endif
                     </div>
                     {{-- one main button, always first: what is next for this round; then the others, same width, same order --}}
-                    <div class="order-3 grid grid-cols-2 content-start gap-2 md:order-none md:w-48 md:grid-cols-1">
+                    <div class="order-4 grid grid-cols-2 content-start gap-2 md:order-none md:w-48 md:grid-cols-1 {{ $btnSpan }}">
                         @if ($row['pending'])
-                            <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
+                            <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
                         @elseif ($row['status'] === 'waiting')
                             @if ($row['method'] === 'pickup')
                                 <x-round-button main x-on:click="quick({{ \Illuminate\Support\Js::from($row['urls']['assign']) }})">รับงาน</x-round-button>
                             @else
-                                <x-round-button main x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">จัดรถ / คน</x-round-button>
+                                <x-round-button main x-on:click="openAssign(rows[{{ $row['id'] }}])">จัดรถ / คน</x-round-button>
                             @endif
-                            <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
-                            <x-round-button icon="refuse" x-on:click="openReject({{ \Illuminate\Support\Js::from($row) }})">ไม่รับงาน</x-round-button>
+                            <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
+                            <x-round-button icon="refuse" x-on:click="openReject(rows[{{ $row['id'] }}])">ไม่รับงาน</x-round-button>
                         @elseif ($row['status'] === 'scheduled')
                             @if ($cabLeads)
-                                <x-round-button main icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
+                                <x-round-button main icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
                             @elseif ($row['billed'])
                                 <x-round-button main x-on:click="quick({{ \Illuminate\Support\Js::from($row['urls']['depart']) }})">{{ \App\Models\ProjectDelivery::statusName('departed') }}</x-round-button>
-                                <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
+                                <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
                             @else
-                                <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
+                                <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
                             @endif
-                            @if ($row['brief'])<x-round-button icon="message" x-on:click="openBrief({{ \Illuminate\Support\Js::from($row) }})">ข้อความส่งงาน</x-round-button>@endif
+                            @if ($row['brief'])<x-round-button icon="message" x-on:click="openBrief(rows[{{ $row['id'] }}])">ข้อความส่งงาน</x-round-button>@endif
                             @if ($row['method'] !== 'pickup')
-                                <x-round-button icon="edit" x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">แก้รถ / คน</x-round-button>
+                                <x-round-button icon="edit" x-on:click="openAssign(rows[{{ $row['id'] }}])">แก้รถ / คน</x-round-button>
                             @endif
                         @elseif ($row['status'] === 'departed')
-                            <x-round-button main x-on:click="openDeliver({{ \Illuminate\Support\Js::from($row) }})">{{ \App\Models\ProjectDelivery::statusName('delivered') }}</x-round-button>
-                            <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
-                            @if ($row['brief'])<x-round-button icon="message" x-on:click="openBrief({{ \Illuminate\Support\Js::from($row) }})">ข้อความส่งงาน</x-round-button>@endif
+                            <x-round-button main x-on:click="openDeliver(rows[{{ $row['id'] }}])">{{ \App\Models\ProjectDelivery::statusName('delivered') }}</x-round-button>
+                            <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
+                            @if ($row['brief'])<x-round-button icon="message" x-on:click="openBrief(rows[{{ $row['id'] }}])">ข้อความส่งงาน</x-round-button>@endif
                             {{-- รถ / คน put right after it left (2026-12-03): the step stays where it is --}}
-                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">แก้รถ / คน</x-round-button>@endif
+                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign(rows[{{ $row['id'] }}])">แก้รถ / คน</x-round-button>@endif
                         @elseif ($row['status'] === 'delivered')
                             @if ($row['review'])
-                                <x-round-button main x-on:click="askReview({{ \Illuminate\Support\Js::from($row) }})">ตรวจแล้ว · แจ้ง PM</x-round-button>
+                                <x-round-button main x-on:click="askReview(rows[{{ $row['id'] }}])">ตรวจแล้ว · แจ้ง PM</x-round-button>
                             @endif
-                            <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
-                            <x-round-button icon="edit" x-on:click="openDeliver({{ \Illuminate\Support\Js::from($row) }})">แก้ข้อมูลส่งถึง</x-round-button>
-                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign({{ \Illuminate\Support\Js::from($row) }})">แก้รถ / คน</x-round-button>@endif
+                            <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
+                            <x-round-button icon="edit" x-on:click="openDeliver(rows[{{ $row['id'] }}])">แก้ข้อมูลส่งถึง</x-round-button>
+                            @if ($row['method'] !== 'pickup')<x-round-button icon="edit" x-on:click="openAssign(rows[{{ $row['id'] }}])">แก้รถ / คน</x-round-button>@endif
                         @else
                             <span class="col-span-2 text-sm text-slate-500 md:col-span-1">รอ PM เลือกวันใหม่แล้วส่งมาอีกครั้ง</span>
-                            <x-round-button icon="cabinets" x-on:click="openCabs({{ \Illuminate\Support\Js::from($row) }})">{{ $cabLabel }}</x-round-button>
+                            <x-round-button icon="cabinets" x-on:click="openCabs(rows[{{ $row['id'] }}])">{{ $cabLabel }}</x-round-button>
                         @endif
                     </div>
                     @if ($row['rejected'])
-                        <p class="order-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">ไม่รับงาน · {{ $row['rejected'] }}</p>
+                        <p class="order-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 md:order-none {{ $extraSpan }}">ไม่รับงาน · {{ $row['rejected'] }}</p>
                     @endif
                     @if ($row['issue'])
                         {{-- หมายเหตุ said at arrival (the driver's or the department's), on its own row; PM gets it with ส่งถึงแล้ว --}}
-                        <div class="order-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">
+                        <div class="order-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 md:order-none {{ $extraSpan }}">
                             <p class="text-xs font-bold text-slate-600">หมายเหตุตอนส่งถึง</p>
                             <p class="whitespace-pre-line break-words">{{ $row['issue'] }}</p>
                         </div>
                     @endif
                     @if ($row['note'])
-                        <p class="order-4 text-xs text-slate-600 md:order-none {{ $embed ? 'md:col-span-2' : 'md:col-span-4' }}">หมายเหตุจาก PM: {{ $row['note'] }}</p>
+                        <p class="order-3 text-xs text-slate-600 md:order-none {{ $extraSpan }}">หมายเหตุจาก PM: {{ $row['note'] }}</p>
                     @endif
                 </article>
             @empty

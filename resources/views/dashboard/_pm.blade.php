@@ -277,7 +277,7 @@
                 </div>
 
                 <div>
-                    <h4 class="mb-2 flex items-baseline justify-between text-xs font-semibold text-slate-700">ความคืบหน้าโครงการ <span class="text-xs font-normal text-slate-500">ขีด = ควรได้ตามเวลา</span></h4>
+                    <h4 class="mb-2 flex items-baseline justify-between text-xs font-semibold text-slate-700">ความคืบหน้าโครงการ</h4>
                     <ul class="flex flex-col gap-2.5">
                         @forelse ($o['progress'] as $p)
                             @php [$pText, $pClass, $pBar] = $states[$p['state']]; @endphp
@@ -286,9 +286,8 @@
                                     <span class="min-w-0 truncate font-semibold">{{ $p['name'] }}</span>
                                     <span class="shrink-0 text-xs text-slate-500">{{ $p['made'] }}% · <span class="font-medium {{ $pClass }}">{{ $pText }}</span></span>
                                 </a>
-                                <span class="relative mt-1.5 block h-1 rounded-full bg-slate-100" role="img" aria-label="ผลิตแล้ว {{ $p['made'] }}%{{ $p['plan'] !== null ? ' ควรได้ '.$p['plan'].'%' : '' }}">
+                                <span class="relative mt-1.5 block h-1 rounded-full bg-slate-100" role="img" aria-label="ผลิตแล้ว {{ $p['made'] }}%">
                                     <span class="block h-full rounded-full {{ $pBar }}" style="width: {{ max(0, min(100, $p['made'])) }}%"></span>
-                                    @if ($p['plan'] !== null)<span class="absolute -top-[3px] h-2.5 w-0.5 rounded bg-slate-700" style="left: calc({{ $p['plan'] }}% - 1px)"></span>@endif
                                 </span>
                             </li>
                         @empty

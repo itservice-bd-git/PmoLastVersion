@@ -185,20 +185,22 @@
                                 <span class="text-sm tabular-nums text-slate-500" x-text="group.rows.length + ' โครงการ' + (group.average !== null ? ' · ผลิตเฉลี่ย ' + group.average + '%' : '')"></span>
                                 <span class="ml-2 h-px flex-1 bg-slate-200" aria-hidden="true"></span>
                             </button>
-                <div x-show="!isFolded(group.key)" class="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]">
+                <div x-show="!isFolded(group.key)" class="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]">
                     <template x-for="(department, index) in group.rows" :key="department.id">
-                        <div class="min-w-0" :style="'--i:' + index">
+                        <div class="flex min-w-0" :style="'--i:' + index">
                             <div :id="'project-chip-' + department.id" :data-chip-id="department.id" data-project-chip @click="toggleExpanded(department.id)" @keydown.enter.prevent="toggleExpanded(department.id)" @keydown.space.prevent="toggleExpanded(department.id)"
                                  role="button" tabindex="0" :aria-expanded="isExpanded(department.id)" aria-controls="project-panel" :aria-label="department.projectNo + ' ' + department.name + ' — กดเพื่อดูรายละเอียด'"
-                                 class="relative flex cursor-pointer flex-col rounded-xl border bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 motion-reduce:hover:translate-y-0"
+                                 class="relative flex w-full cursor-pointer flex-col rounded-xl border bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 motion-reduce:hover:translate-y-0"
                                  :class="[isExpanded(department.id) ? 'border-blue-600 ring-2 ring-blue-600' : 'border-slate-200 hover:border-slate-300', highlightedDepartments[department.id] ? 'bg-blue-50' : '', department.isQuiet && !isExpanded(department.id) ? 'opacity-75' : '']">
-                                {{-- name (and the live dot), then how far and how it stands in one word, then when --}}
+                                {{-- name (and the live dot), then how far and how it stands in one word, then when. The name always takes two lines' room,
+                                     the customer and the SO line one each, so % and the chart start at one height in every card of a row;
+                                     the dates go to the card's foot (mt-auto), and the cards of a row are one height --}}
                                 <div class="flex items-start gap-2">
                                     <span class="min-w-0 flex-1">
-                                        <span class="line-clamp-2 text-base font-semibold leading-snug text-ae-navy" :title="department.name" x-text="department.name"></span>
-                                        <span x-show="department.customer" class="mt-0.5 block truncate text-xs text-slate-600" :title="department.customer" x-text="department.customer"></span>
+                                        <span class="line-clamp-2 min-h-[2.75rem] text-base font-semibold leading-snug text-ae-navy" :title="department.name" x-text="department.name"></span>
+                                        <span class="mt-0.5 block h-5 truncate text-xs text-slate-600" :title="department.customer" x-text="department.customer || ''"></span>
                                         {{-- SO, ประเภทงาน, ทีม: as on the dashboard's card --}}
-                                        <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                                        <span class="mt-0.5 flex min-w-0 items-center gap-x-1.5 overflow-hidden text-xs text-slate-500">
                                             <span class="shrink-0 tabular-nums" x-text="department.projectNo"></span>
                                             <span x-show="department.jobType" class="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" x-text="department.jobType"></span>
                                             <span x-show="department.team" class="truncate rounded-full bg-[#eef2ff] px-1.5 font-medium text-[#3730a3] ring-1 ring-inset ring-[#c7d2fe]" x-text="department.team"></span>
@@ -228,7 +230,6 @@
                                     <line x1="0" :x2="CHART_W" :y1="chartY(0)" :y2="chartY(0)" stroke="#cbd5e1" vector-effect="non-scaling-stroke"/>
                                     <line x-show="department.curve.dueDay !== null && department.curve.dueDay > 0" :x1="chartX(department.curve, department.curve.dueDay || 0)" :x2="chartX(department.curve, department.curve.dueDay || 0)" y1="0" :y2="CHART_H" stroke="#94a3b8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
                                     <path class="bars-rise" :d="barsPath(department.curve, 'past')" :fill="tickColor(department)" fill-opacity="0.35"/><path class="bars-rise" :d="barsPath(department.curve, 'today')" :fill="tickColor(department)" fill-opacity="0.85"/>
-                                    <polyline x-show="department.curve.dueDay !== null" class="curve-plan" :points="planPoints(department.curve)" fill="none" style="stroke: var(--pj-plan)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
                                     <g class="curve-run">
                                         <polyline :points="actualPoints(department.curve)" fill="none" :stroke="curveColor(department)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
                                     </g>
@@ -249,7 +250,7 @@
                                     <span class="absolute right-0 font-semibold text-slate-700" x-text="department.curve.endLabel"></span>
                                 </div>
                                 </div>
-                                <div class="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm tabular-nums">
+                                <div class="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pt-2 text-sm tabular-nums">
                                     <p :class="{ late: 'font-semibold text-red-700', soon: 'font-semibold text-orange-700', none: 'text-slate-600' }[department.dueTone]"
                                        x-text="'ส่ง ' + dueShort(department) + (department.daysLeft === null ? '' : (department.daysLeft < 0 ? ' · เลย ' + (-department.daysLeft) + ' วัน' : (department.daysLeft === 0 ? ' · วันนี้' : ' · อีก ' + department.daysLeft + ' วัน')))"></p>
                                     <p x-show="department.cabinetsTotal" class="whitespace-nowrap text-slate-500">ตู้เสร็จ <b class="font-semibold" :class="department.cabinetsDone >= department.cabinetsTotal ? 'text-[#047857]' : 'text-slate-900'" x-text="department.cabinetsDone + '/' + department.cabinetsTotal"></b></p>

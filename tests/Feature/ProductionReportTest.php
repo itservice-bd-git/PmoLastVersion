@@ -65,7 +65,7 @@ class ProductionReportTest extends TestCase
         $a = $this->project('SO-A', value: 1_000_000);
         $this->cabinet($a, 'LATE', '2026-10-15', 60);                    // past due
         $this->cabinet($a, 'RUSH', '2026-10-25', 40);                    // due in 4 days, under 80%
-        $this->cabinet($a, 'RISK', '2026-11-20', 10, start: '2026-10-01');   // ~38% of the time used, 10% made
+        $this->cabinet($a, 'RISK', '2026-11-20', 10, start: '2026-10-01');   // ~38% of the time used, 10% made: no late work, so on plan
         $this->cabinet($a, 'OK', '2026-11-05', 90, start: '2026-10-01');
         $b = $this->project('SO-B');
         $this->cabinet($b, 'READY', '2026-11-30', 95, 'ship');           // produced, the hand-over left
@@ -80,7 +80,7 @@ class ProductionReportTest extends TestCase
         $this->assertSame([1_000_000.0, 1], [$r['value'], $r['valueMissing']]);
         $this->assertSame(['LATE'], array_column($r['late'], 'mo'));
         $this->assertSame(['RUSH'], array_column($r['rush'], 'mo'));
-        $this->assertSame(['RISK'], array_column($r['risk'], 'mo'));
+        $this->assertSame([], array_column($r['risk'], 'mo'), 'only the dates set: made slower than the time used is not เสี่ยง');
         $this->assertSame(['Production', 'จัดส่งสินค้า'], $r['late'][0]['holders'], 'who to chase: the departments with late work in it');
         $this->assertSame(['READY'], array_column($r['ready'], 'mo'));
         $this->assertSame([9, 'ส่งมอบ / ติดตั้ง'], [$r['ready'][0]['waitDays'], $r['ready'][0]['stage']]);

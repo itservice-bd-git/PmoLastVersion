@@ -63,7 +63,7 @@
                             </template>
                             <template x-if="!b.rd">
                                 <div class="contents">
-                                <template x-if="fatBand(b)"><span :class="fatBand(b).cls" :style="'left:' + fatBand(b).left + '%;width:' + fatBand(b).width + '%;--fat:' + fatBand(b).color"><span x-text="fatBand(b).label"></span></span></template>
+                                <template x-for="fb in fatBands(b)" :key="'fb' + fb.id"><span :class="fb.cls" :style="'left:' + fb.left + '%;width:' + fb.width + '%;--fat:' + fb.color" :title="fb.title"><span x-text="fb.label"></span></span></template>
                                 <template x-for="g in delBands(b)" :key="g.id"><span :class="g.cls" :style="'left:' + g.left + '%;width:' + g.width + '%;--del:' + g.color + (shipUrl ? ';pointer-events:auto;cursor:pointer' : '')" @click.stop="barGo(b.t, g.id)" :title="shipUrl ? g.title + ' — คลิกเพื่อเปิดรอบนี้' : null"><span x-text="g.label"></span></span></template>
                                 <span class="relative z-[2] truncate text-xs font-medium leading-tight" :class="b.done ? 'line-through text-slate-500' : 'text-slate-800'"
                                       x-text="barLabel(b)"></span>

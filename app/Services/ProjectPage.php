@@ -26,7 +26,7 @@ class ProjectPage
         $canAppt = $user->canDispatchWork() && ! $project->isLocked();
 
         return [
-            'hdrFat' => $fats->last(),
+            'hdrFat' => ProjectFat::current($fats),
             'hdrRounds' => $project->deliveries()->with('vehicles.vehicle')
                 ->when(! DeliveryFlow::canBook($user), fn ($q) => $q->where('status', '!=', ProjectDelivery::DRAFT))->get(),
             'hdrCanAppt' => $canAppt,
@@ -44,14 +44,17 @@ class ProjectPage
     /** วัน FAT (_fat): its rounds, the cabinets to pick, the move history, and (Admin / PM) the window's starting values. */
     public function fat(Project $project, Collection $fats, bool $canFat): array
     {
-        $fat = $fats->last();
+        $cabinets = $project->cabinets()->orderBy('sequence')->orderBy('id')->get(['id', 'mo_no', 'cabinet_name']);
+        $ids = $cabinets->pluck('id')->all();
 
         return [
             'fats' => $fats,
             'canFat' => $canFat,
-            'fatCabinets' => $project->cabinets()->orderBy('sequence')->orderBy('id')->get(['id', 'mo_no', 'cabinet_name']),
-            // edit the latest round, or book a new one ('new'): the only two the panel opens
-            'fatForms' => $canFat ? ['new' => ProjectFat::formData($project, null, $fat)] + ($fat ? [$fat->id => ProjectFat::formData($project, $fat, $fat)] : []) : [],
+            'fatCabinets' => $cabinets,
+            // a new round ('new'), each round to edit, and each failed round booked again ('again{id}')
+            'fatForms' => $canFat ? ['new' => ProjectFat::formData($project, null, $fats, $ids)]
+                + $fats->mapWithKeys(fn ($f) => [$f->id => ProjectFat::formData($project, $f, $fats, $ids)])->all()
+                + $fats->where('status', ProjectFat::FAILED)->mapWithKeys(fn ($f) => ['again'.$f->id => ProjectFat::formData($project, null, $fats, $ids, $f)])->all() : [],
             'fatMoves' => EventDates::history($project, EventDates::FAT),
         ];
     }

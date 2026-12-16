@@ -2,6 +2,7 @@
 
 namespace App\Services\Concerns;
 
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 
 /** DailyWork: the chart of the days around the one asked, and the Thai day / month labels. */
@@ -15,16 +16,15 @@ trait DailyWorkChart
      */
     private function chartBars(Carbon $rangeStart, Carbon $rangeEnd, int $dayCount): array
     {
-        $dayAndMonth = fn (Carbon $date) => $date->day.' '.self::SHORT_MONTH_NAMES[$date->month - 1];
         if ($dayCount === 1) {
-            return array_map(function ($index) use ($rangeStart, $dayAndMonth) {
+            return array_map(function ($index) use ($rangeStart) {
                 $day = $rangeStart->copy()->subDays(self::CHART_DAYS_FOR_ONE_DAY - 1 - $index);
 
                 return [
                     'start' => $day,
                     'end' => $day->copy()->endOfDay(),
-                    'shortLabel' => self::SHORT_DAY_NAMES[$day->dayOfWeek],
-                    'label' => self::SHORT_DAY_NAMES[$day->dayOfWeek].' '.$dayAndMonth($day),
+                    'shortLabel' => ThaiDate::day($day),
+                    'label' => ThaiDate::day($day).' '.ThaiDate::dayMonth($day),
                     'isHighlighted' => $index === self::CHART_DAYS_FOR_ONE_DAY - 1,
                     'unit' => 'day',
                 ];
@@ -43,14 +43,14 @@ trait DailyWorkChart
                 'start' => $barStart->copy(),
                 'end' => $barEnd->copy(),
                 'shortLabel' => match ($unit) {
-                    'day' => $dayCount <= 7 ? self::SHORT_DAY_NAMES[$barStart->dayOfWeek] : (string) $barStart->day,
-                    'week' => $dayAndMonth($barStart),
-                    'month' => self::SHORT_MONTH_NAMES[$barStart->month - 1],
+                    'day' => $dayCount <= 7 ? ThaiDate::day($barStart) : (string) $barStart->day,
+                    'week' => ThaiDate::dayMonth($barStart),
+                    'month' => ThaiDate::month($barStart),
                 },
                 'label' => match ($unit) {
-                    'day' => self::SHORT_DAY_NAMES[$barStart->dayOfWeek].' '.$dayAndMonth($barStart),
-                    'week' => $dayAndMonth($barStart).' – '.$dayAndMonth($barEnd),
-                    'month' => self::SHORT_MONTH_NAMES[$barStart->month - 1].' '.($barStart->year + 543),
+                    'day' => ThaiDate::day($barStart).' '.ThaiDate::dayMonth($barStart),
+                    'week' => ThaiDate::dayMonth($barStart).' – '.ThaiDate::dayMonth($barEnd),
+                    'month' => ThaiDate::month($barStart).' '.($barStart->year + 543),
                 },
                 'isHighlighted' => true,
                 'unit' => $unit,
@@ -74,20 +74,19 @@ trait DailyWorkChart
     private function rangeLabel(Carbon $firstDay, Carbon $lastDay): string
     {
         $buddhistYear = fn (Carbon $date) => ' '.($date->year + 543);
-        $dayAndMonth = fn (Carbon $date) => $date->day.' '.self::SHORT_MONTH_NAMES[$date->month - 1];
         if ($firstDay->isSameDay($lastDay)) {
-            return 'วัน'.self::DAY_NAMES[$firstDay->dayOfWeek].'ที่ '.$dayAndMonth($firstDay).$buddhistYear($firstDay);
+            return 'วัน'.ThaiDate::dayLong($firstDay).'ที่ '.ThaiDate::dayMonth($firstDay).$buddhistYear($firstDay);
         }
         if ($firstDay->year !== $lastDay->year) {
-            return $dayAndMonth($firstDay).$buddhistYear($firstDay).' – '.$dayAndMonth($lastDay).$buddhistYear($lastDay);
+            return ThaiDate::dayMonth($firstDay).$buddhistYear($firstDay).' – '.ThaiDate::dayMonth($lastDay).$buddhistYear($lastDay);
         }
-        $start = $firstDay->month === $lastDay->month ? $firstDay->day : $dayAndMonth($firstDay);
+        $start = $firstDay->month === $lastDay->month ? $firstDay->day : ThaiDate::dayMonth($firstDay);
 
-        return $start.' – '.$dayAndMonth($lastDay).$buddhistYear($lastDay);
+        return $start.' – '.ThaiDate::dayMonth($lastDay).$buddhistYear($lastDay);
     }
 
     private function dayAndMonth(Carbon $date): string
     {
-        return $date->day.' '.self::SHORT_MONTH_NAMES[$date->month - 1];
+        return ThaiDate::dayMonth($date);
     }
 }

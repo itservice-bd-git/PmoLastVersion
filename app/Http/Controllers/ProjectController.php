@@ -16,12 +16,12 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\CabinetExport;
 use App\Services\CommentAttachmentUploader;
+use App\Services\CommentReads;
 use App\Services\NewProjectAppointments;
 use App\Services\NotificationService;
 use App\Services\ProjectFollowers;
 use App\Services\ProjectList;
 use App\Services\ProjectOverview;
-use App\Services\CommentReads;
 use App\Services\ProjectPage;
 use App\Services\SubtaskAssignmentService;
 use App\Support\Csv;
@@ -33,7 +33,7 @@ class ProjectController extends Controller
     public function index(Request $request, ProjectList $list)
     {
         $projects = $list->ordered($list->query($request))
-            ->with('latestFat', 'jobType:id,name', 'team:id,name')   // วัน FAT column (the latest round), ประเภทงาน column
+            ->with('fats', 'jobType:id,name', 'team:id,name')   // วัน FAT column (ProjectFat::current of its rounds), ประเภทงาน column
             ->paginate(15)
             ->withQueryString();
 
@@ -202,17 +202,9 @@ class ProjectController extends Controller
      */
     public function storeNote(Request $request, Project $project, CommentAttachmentUploader $uploader)
     {
-        $data = $request->validate([
-            'note' => ['required', 'string', 'max:2000'],
-            'attachments' => ['nullable', 'array', 'max:5'],
-            'attachments.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
-        ]);
+        $data = $request->validate(CommentAttachmentUploader::noteRules());
 
-        $log = ActivityLog::record($project->id, auth()->id(), $project, 'note', $data['note']);
-
-        foreach ($request->file('attachments', []) as $file) {
-            $uploader->store($log, $file, auth()->id());
-        }
+        $log = $uploader->note($project->id, $project, $data['note'], $request->file('attachments', []), auth()->id());
         app(NotificationService::class)->commented($project, $request->user(), $log);   // the people following the project hear it
 
         // Comment tab is client-side (Alpine) state, not reflected in the URL -

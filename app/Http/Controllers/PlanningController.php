@@ -253,7 +253,7 @@ class PlanningController extends Controller
             'mentions' => ['nullable', 'array'],
             'replyTo' => ['nullable', 'string'],
             'files' => ['required', 'array', 'min:1', 'max:5'],
-            'files.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
+            'files.*' => CommentAttachmentUploader::fileRule(),
         ]);
         $user = $request->user();
 

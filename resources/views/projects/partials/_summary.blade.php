@@ -4,10 +4,11 @@
      on a laptop, one under another on a phone. Needs $overview, $fats, $fatCabinets, $hdrRounds, $hdrCanAppt (ProjectPage). --}}
 @use('App\Models\ProjectDelivery', 'PD')
 @use('App\Models\ProjectFat', 'PF')
+@use('App\Support\ThaiDate')
 @php
     $s = $overview['summary'];
     $today = today();
-    $dShort = fn ($d) => $d ? $d->format('j').' '.['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][$d->month]
+    $dShort = fn ($d) => $d ? ThaiDate::dayMonth($d)
         .($d->year !== $today->year ? ' '.substr((string) ($d->year + 543), 2) : '') : '';
     $span = fn ($a, $b) => $dShort($a).($b && $b->gt($a) ? ' – '.$dShort($b) : '');
     $closed = $project->status === 'completed';
@@ -24,27 +25,19 @@
     $leftSub = $project->due_date && ! $project->isDuePending()
         ? 'ครบกำหนด '.$dShort($project->due_date).($s['workingDaysLeft'] !== null && ! $closed ? ' · ทำงาน '.$s['workingDaysLeft'].' วัน' : '')
         : ($project->isDuePending() ? \App\Models\Project::PENDING_LABEL : 'ยังไม่มีวันครบกำหนด');
-    $pace = ['on_track' => ['ทันตามเวลา', 'text-emerald-700'], 'watch' => ['เฝ้าระวัง', 'text-orange-700'], 'behind' => ['ช้ากว่าเวลา', 'text-red-700']][$s['pace'] ?? ''] ?? null;
     $lateTasks = collect($overview['rows'])->sum('lateTasks');
-    // the tube: its fill = the work done, the dark tick = how far the time has gone (start → due); the blue short of the
-    // tick = the work behind the time. No tick once closed or with no dates to count from.
+    // the tube: its fill = the work done (no tick for the time used: only the dates set say late, 2026-12-16)
     $work = max(0, min(100, (int) $s['progress']));
-    $time = $closed || $s['timeElapsed'] === null ? null : max(0, min(100, (int) $s['timeElapsed']));
-    $tickAlign = $time === null ? '' : ($time < 15 ? 'left-0' : ($time > 85 ? 'right-0' : 'left-1/2 -translate-x-1/2'));
 
     // ---- FAT ----
-    $fatLatest = $fats->last();
+    $fatLatest = PF::current($fats);   // FAT in rounds of a few cabinets (as the delivery): the round still to come, else the latest
+    $fatShown = $fats->where('status', PF::SCHEDULED)->sortBy(fn ($f) => ($f->date_pending_at ? '1' : '0').$f->fat_date->format('Ymd').sprintf('%04d', $f->round))
+        ->concat($fats->where('status', '!=', PF::SCHEDULED)->sortByDesc('round'))->take(2);
     $passedAll = $fats->where('status', PF::PASSED)->contains(fn ($f) => ! $f->cabinet_ids);
     $passedCount = $passedAll ? $s['total'] : $fats->where('status', PF::PASSED)->flatMap(fn ($f) => array_map('intval', $f->cabinet_ids ?? []))->unique()->count();
     $cabNames = $fatCabinets->mapWithKeys(fn ($c) => [$c->id => $c->mo_no ?: $c->cabinet_name]);
     $fatCabs = fn (PF $f) => ! $f->cabinet_ids ? 'ทุกตู้'
         : (count($f->cabinet_ids) <= 3 ? collect($f->cabinet_ids)->map(fn ($id) => $cabNames[(int) $id] ?? null)->filter()->implode(', ') : count($f->cabinet_ids).' ตู้');
-    $fatButton = match (true) {
-        ! $fatLatest => '+ ลงวัน FAT',
-        $fatLatest->status === PF::FAILED => 'นัด FAT รอบใหม่',
-        $fatLatest->status === PF::SCHEDULED && ! $fatLatest->date_pending_at && $fatLatest->daysTo() < 0 => 'บันทึกผล FAT',
-        default => 'แก้วัน FAT',
-    };
 
     // ---- การจัดส่ง: the next round to go first, then the latest gone ----
     $toGo = $hdrRounds->where('status', '!=', PD::DELIVERED)->sortBy(fn ($d) => ($d->date_pending_at ? '9' : '0').($d->delivery_date ? $d->firstDay()->format('Ymd') : '99999999').$d->round)->values();
@@ -58,7 +51,7 @@
         $closed => 5,
         ! $project->start_date || $project->start_date->gt($today) => 0,
         $s['progress'] < 100 => 1,
-        $fats->isNotEmpty() && $fatLatest->status !== PF::PASSED => 2,
+        $fats->isNotEmpty() && ($fats->contains('status', PF::SCHEDULED) || $passedCount < $s['total']) => 2,
         $hdrRounds->isEmpty() || $toGo->isNotEmpty() => 3,
         default => 4,
     };
@@ -80,22 +73,15 @@
                 <p class="text-2xl font-bold leading-tight tabular-nums text-slate-900">{{ $s['progress'] }}<span class="text-sm font-semibold text-slate-500">%</span></p>
                 @if ($work >= 100)
                     <p class="text-xs font-semibold text-emerald-700">ผลิตครบทุกตู้</p>
-                @elseif ($pace)
-                    <p class="text-xs font-semibold {{ $pace[1] }}">{{ $pace[0] }}</p>
                 @endif
             </div>
         </div>
-        <div class="relative {{ $time === null ? 'mt-3' : 'mt-8' }}" role="img" aria-label="งานเสร็จ {{ $work }}%{{ $time !== null ? ' เวลาผ่านไป '.$time.'%' : '' }}">
+        <div class="relative mt-3" role="img" aria-label="งานเสร็จ {{ $work }}%">
             <div class="h-5 overflow-hidden rounded-full bg-slate-100">
                 <div class="flex h-full items-center justify-end rounded-full pr-1.5 {{ $work >= 100 ? 'bg-emerald-600' : 'bg-blue-600' }}" style="width: {{ $work }}%">
                     @if ($work >= 18)<span class="text-xs font-semibold leading-none text-white tabular-nums">{{ $work }}%</span>@endif
                 </div>
             </div>
-            @if ($time !== null)
-                <span class="absolute -top-1 h-7 w-[3px] -translate-x-1/2 rounded-sm bg-slate-900" style="left: {{ $time }}%" aria-hidden="true">
-                    <span class="absolute bottom-8 {{ $tickAlign }} whitespace-nowrap text-xs font-semibold text-slate-900">วันนี้ · เวลา {{ $time }}%</span>
-                </span>
-            @endif
         </div>
         @if ($project->start_date || ($project->due_date && ! $project->isDuePending()))
             <p class="mt-1 flex justify-between text-xs text-slate-500">
@@ -124,7 +110,7 @@
                 <button type="button" @click="$dispatch('pmo-fat', 'show')" class="ml-auto inline-flex min-h-9 items-center text-xs font-semibold text-blue-700 hover:underline">รายละเอียด</button>
             @endif
         </div>
-        @forelse ($fats->reverse()->take(2) as $f)
+        @forelse ($fatShown as $f)
             @php
                 $d = $f->date_pending_at ? null : $f->daysTo();
                 $when = $f->date_pending_at ? 'รอกำหนดส่ง' : $span($f->fat_date, $f->fat_end_date).($f->fat_time ? ' · '.$f->fat_time.' น.' : '');
@@ -135,7 +121,7 @@
                     default => ['อีก '.$d.' วัน', ''],
                 };
             @endphp
-            <button type="button" @click="$dispatch('pmo-fat', 'show')" class="{{ $roundBox }} {{ $loop->first ? '' : 'bg-slate-50' }}">
+            <button type="button" @click="$dispatch('pmo-fat', {{ $f->id }})" class="{{ $roundBox }} {{ $loop->first ? '' : 'bg-slate-50' }}">
                 <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <b class="text-slate-900">รอบ {{ $f->round }}</b><span class="tabular-nums text-slate-700">{{ $when }}</span>
                     <span class="badge st-pill ml-auto" style="--c: {{ $f->stateColor($project) }}">{{ $f->statusLabel() }}</span>
@@ -145,8 +131,14 @@
         @empty
             <p class="mt-2 text-sm text-slate-500">ยังไม่ได้นัด FAT</p>
         @endforelse
+        {{-- as การจัดส่ง: the button books a round (a few cabinets or all); a round is changed from its line, in the panel --}}
         @if ($hdrCanAppt)
-            <button type="button" @click="$dispatch('pmo-fat', 'edit')" class="btn btn-secondary btn-sm mt-3 self-start {{ $fatLatest ? '' : 'border-dashed' }}">{{ $fatButton }}</button>
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button type="button" @click="$dispatch('pmo-fat', 'new')" class="btn btn-primary btn-sm">ลงวัน FAT</button>
+                @if ($fats->count() > $fatShown->count())
+                    <button type="button" @click="$dispatch('pmo-fat', 'show')" class="inline-flex min-h-9 items-center text-xs font-semibold text-blue-700 hover:underline">ดูทุกรอบ ({{ $fats->count() }} รอบ)</button>
+                @endif
+            </div>
         @elseif (($canFatResult ?? false) && $fatLatest && ! $fatLatest->date_pending_at && ! $fatLatest->fat_date->isAfter($today))
             <button type="button" @click="$dispatch('pmo-fat', 'result')" class="btn {{ $fatLatest->status === PF::SCHEDULED ? 'btn-primary' : 'btn-secondary' }} btn-sm mt-3 self-start">{{ $fatLatest->status === PF::SCHEDULED ? 'บันทึกผล FAT' : 'แก้ผล FAT' }}</button>
         @endif

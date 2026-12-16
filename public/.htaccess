@@ -36,3 +36,8 @@
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>
+
+# the sign-in photo (login-factory.webp): some Apache setups have no type for .webp
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+</IfModule>

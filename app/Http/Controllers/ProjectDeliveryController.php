@@ -6,9 +6,9 @@ use App\Models\Cabinet;
 use App\Models\Project;
 use App\Models\ProjectDelivery;
 use App\Models\Vehicle;
+use App\Services\CommentAttachmentUploader;
 use App\Services\DeliveryFlow;
 use App\Services\DeliveryWindow;
-use App\Services\CommentAttachmentUploader;
 use App\Services\EventDates;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -86,10 +86,10 @@ class ProjectDeliveryController extends Controller
             'invoice_no' => ['nullable', 'string', 'max:50'],
             'issue' => ['nullable', 'string', 'max:500'],
             'files' => ['nullable', 'array', 'max:'.ProjectDelivery::FILES_MAX],
-            'files.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
+            'files.*' => CommentAttachmentUploader::fileRule(),
         ], ['delivered_at.required' => 'ใส่วันที่และเวลาที่ส่งมอบ', 'delivered_at.date_format' => 'วันที่ / เวลาส่งมอบไม่ถูกต้อง', 'invoice_no.max' => 'เลข IV ยาวได้ไม่เกิน 50 ตัวอักษร',
-            'doc_no.max' => 'เลขใบส่งของยาวได้ไม่เกิน 50 ตัวอักษร', 'files.max' => 'แนบได้ครั้งละไม่เกิน '.ProjectDelivery::FILES_MAX.' ไฟล์', 'files.*.max' => 'ไฟล์ :attribute ใหญ่เกิน 20 MB',
-            'files.*.mimes' => 'แนบได้เฉพาะ PDF, Word, Excel, รูปภาพ (JPG / PNG), DWG / DXF', 'files.*.uploaded' => 'อัปโหลดไฟล์ไม่สำเร็จ (ไฟล์อาจใหญ่เกินไป)'],
+            'doc_no.max' => 'เลขใบส่งของยาวได้ไม่เกิน 50 ตัวอักษร']
+            + CommentAttachmentUploader::fileMessages(ProjectDelivery::FILES_MAX),
             ['files.*' => 'ที่แนบ']);
         [$data['delivered_date'], $data['delivered_time']] = explode(' ', $data['delivered_at']);
         $data['invoice_no'] ??= null;

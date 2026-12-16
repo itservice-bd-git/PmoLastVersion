@@ -48,7 +48,7 @@
                                                   x-text="department.daysLeft < 0 ? 'เลย ' + (-department.daysLeft) + ' วัน' : (department.daysLeft === 0 ? 'ครบกำหนดวันนี้' : 'อีก ' + department.daysLeft + ' วัน')"></span>
                                         </p>
                                     </div>
-                                    {{-- against the plan: a word as well as a colour --}}
+                                    {{-- where it stands by its dates: a word as well as a colour --}}
                                     <p class="mt-2 inline-flex rounded-full px-2.5 py-0.5 text-sm font-medium"
                                        :class="{ done: 'bg-teal-50 text-teal-800', behind: 'bg-red-50 text-red-700', slow: 'bg-orange-50 text-orange-800', ok: 'bg-[#eef2f7] text-ae-navy', none: 'bg-slate-100 text-slate-600' }[curveTone(department)]" x-text="curveText(department)"></p>
                                     <div class="relative mt-2" @mousemove="hoverAt($event, department, 'panel')" @mouseleave="hover = null">
@@ -59,7 +59,6 @@
                                         <line x1="0" :x2="CHART_W" :y1="chartY(0)" :y2="chartY(0)" stroke="#cbd5e1" vector-effect="non-scaling-stroke"/>
                                         <line x-show="department.curve.dueDay !== null && department.curve.dueDay > 0" :x1="chartX(department.curve, department.curve.dueDay || 0)" :x2="chartX(department.curve, department.curve.dueDay || 0)" y1="0" :y2="CHART_H" stroke="#94a3b8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
                                         <path class="bars-rise" :d="barsPath(department.curve, 'past')" :fill="tickColor(department)" fill-opacity="0.35"/><path class="bars-rise" :d="barsPath(department.curve, 'today')" :fill="tickColor(department)" fill-opacity="0.85"/>
-                                        <polyline x-show="department.curve.dueDay !== null" class="curve-plan" :points="planPoints(department.curve)" fill="none" style="stroke: var(--pj-plan)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
                                         <g class="curve-run">
                                             <polyline :points="actualPoints(department.curve)" fill="none" :stroke="panelLineColor(department)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
                                         </g>

@@ -150,7 +150,7 @@ class PmWeekTest extends TestCase
         // no delivery date: no round yet, and a round with no date - both wait in รอแจ้งวันส่ง
         $due('NOROUND', '2026-11-19');
         ProjectDelivery::forceCreate(['project_id' => $due('NODATE', '2026-11-19')->project_id, 'round' => 1, 'delivery_date' => '2026-11-19', 'date_pending_at' => '2026-11-15 10:00', 'status' => ProjectDelivery::WAITING, 'cabinet_ids' => []]);
-        $round($due('BEHIND', '2026-11-28'), '2026-11-20');   // delivers Friday, behind its time but no Task due: orange (ช้ากว่าแผน, 2026-12-08)
+        $round($due('BEHIND', '2026-11-28'), '2026-11-20');   // delivers Friday, behind its time but no date passed: on plan (only the dates set, 2026-12-16)
         $round($due('MADE', '2026-11-24', 'completed'), '2026-11-17');   // all done (built and packed): pink
         $round($due('OUT', '2026-11-16', 'completed'), '2026-11-17', ProjectDelivery::DEPARTED);   // gone out of the factory: pink
         $round($due('GONE', '2026-11-12'), '2026-11-12', ProjectDelivery::DEPARTED);   // went out last week, its cabinets not ticked done: not carried to today
@@ -170,12 +170,12 @@ class PmWeekTest extends TestCase
         $this->assertSame([['READY', 'green', 'พร้อมห่อ', ''], ['OUT', 'shipped', 'ออกจากโรงงานแล้ว', ''], ['MADE', 'shipped', 'พร้อมส่ง', '']], $cards(1));
         $this->assertSame([['OLD', 'red', 'กำลังผลิต', 'เกินกำหนด'], ['TODAY', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(2));
         $this->assertSame([['SOON', 'orange', 'กำลังผลิต', 'ใกล้ครบกำหนด']], $cards(3), 'the first of its two rounds');
-        $this->assertSame([['BEHIND', 'orange', 'กำลังผลิต', 'ช้ากว่าแผน']], $cards(4), 'behind plan with no Task due: orange, said');
+        $this->assertSame([['BEHIND', 'gray', 'กำลังผลิต', '']], $cards(4), 'made slower than the time used, no date passed: grey, no pace worked out');
         $this->assertSame([['LATER', 'gray', 'กำลังผลิต', '']], $cards(5), 'Saturday has its own column');
         $this->assertSame(['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'], array_column($board['days'], 'short'));
         $this->assertSame([null, null], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'why'), 'behind the time used is not said: the card shows the production %');
         $this->assertSame([20, 20], array_column([...$board['days'][4]['items'], ...$board['days'][5]['items']], 'made'));
-        $this->assertEquals(['red' => 1, 'orange' => 3, 'fat' => 0, 'gray' => 1, 'green' => 1, 'shipped' => 2, 'there' => 0, 'tobill' => 0, 'billed' => 0, 'handed' => 0], $board['tags']);
+        $this->assertEquals(['red' => 1, 'orange' => 2, 'fat' => 0, 'gray' => 2, 'green' => 1, 'shipped' => 2, 'there' => 0, 'tobill' => 0, 'billed' => 0, 'handed' => 0], $board['tags']);
 
         $s = $board['days'][3]['items'][0];
         // each cabinet says which round it is in (its first) and where that round stands for it: waiting, nothing done yet
@@ -198,8 +198,8 @@ class PmWeekTest extends TestCase
         $this->assertSame([], app(PmWeek::class)->build($this->pm, offset: -1)['board']['pending'], 'only the week of today lists it');
         $this->assertSame(['OLD'], array_column(app(PmWeek::class)->build($this->pm, offset: -1)['board']['days'][1]['items'], 'no'), 'last week shown: on its own day');
         $next = app(PmWeek::class)->build($this->pm, offset: 1)['board']['days'];
-        $this->assertSame([['F', 'fat'], ['NEXT', 'orange', 'ช้ากว่าแผน']], [[$next[0]['items'][0]['no'], $next[0]['items'][0]['tag']], [$next[3]['items'][0]['no'], $next[3]['items'][0]['tag'], $next[3]['items'][0]['ev']]],
-            'FAT keeps its card; NEXT is on its delivery day, orange: no Task is due but the project, ending tomorrow, is behind plan');
+        $this->assertSame([['F', 'fat'], ['NEXT', 'gray', '']], [[$next[0]['items'][0]['no'], $next[0]['items'][0]['tag']], [$next[3]['items'][0]['no'], $next[3]['items'][0]['tag'], $next[3]['items'][0]['ev']]],
+            'FAT keeps its card; NEXT is on its delivery day, grey: no Task is due and no date has passed (no pace against the time used)');
     }
 
     public function test_a_slipped_fat_and_a_sent_back_delivery_wait_on_the_pm(): void

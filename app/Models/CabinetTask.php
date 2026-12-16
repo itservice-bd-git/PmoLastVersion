@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\CascadesSoftDeletes;
+use App\Models\Concerns\DaysToDue;
 use App\Models\Concerns\GuardsClosedProject;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CabinetTask extends Model
 {
-    use CascadesSoftDeletes, GuardsClosedProject, HasFactory, LogsActivity, SoftDeletes;
+    use CascadesSoftDeletes, DaysToDue, GuardsClosedProject, HasFactory, LogsActivity, SoftDeletes;
 
     const STATUS_NOT_STARTED = 'not_started';
 
@@ -82,18 +83,6 @@ class CabinetTask extends Model
         }
 
         return ['completed' => $completed, 'total' => $total];
-    }
-
-    /**
-     * Calendar days left until due_date (negative = overdue by that many days).
-     */
-    public function getDaysRemainingAttribute(): ?int
-    {
-        if (! $this->due_date) {
-            return null;
-        }
-
-        return (int) now()->startOfDay()->diffInDays($this->due_date, false);
     }
 
     protected function activityProjectId(): ?int

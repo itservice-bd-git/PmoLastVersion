@@ -107,7 +107,7 @@
                 <h3 id="ov-follow" class="text-lg font-semibold text-[#1C1D21]">โครงการที่ควรติดตาม</h3>
                 <p class="text-sm text-slate-600"><span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Priority projects</span>
                     · <strong class="font-semibold text-[#C42B22]">ล่าช้า</strong> = เลยวันส่งแล้ว
-                    · <strong class="font-semibold text-[#B3400B]">เฝ้าระวัง</strong> = มีงานย่อยเลยกำหนด หรือผลิตช้ากว่าเวลาที่ผ่านไปเกิน 10%</p>
+                    · <strong class="font-semibold text-[#B3400B]">เฝ้าระวัง</strong> = มีงานย่อยเลยกำหนด</p>
             </div>
             @if ($follow->count() > $shown->count())
                 <p class="text-sm text-slate-600">แสดง {{ $shown->count() }} จาก {{ $follow->count() }} โครงการ · <a href="{{ $list(['due' => 'late']) }}" class="font-semibold text-[#1479D7] hover:underline">ดูโครงการล่าช้าทั้งหมด</a></p>
@@ -129,7 +129,7 @@
                             <span class="mt-1 block text-sm font-medium {{ $text }}">{{ $p['issue'] }}</span>
                             <span class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                                 <span>ส่ง {{ $p['due'] }} <span class="{{ $p['tag'] === 'late' ? 'font-semibold text-[#C42B22]' : '' }}">({{ $p['dueNote'] }})</span></span>
-                                <span>ผลิตแล้ว <strong class="tabular-nums text-slate-800">{{ $p['progress'] }}%</strong>@if ($p['timeElapsed'] !== null) · เวลาผ่านไป {{ $p['timeElapsed'] }}%@endif</span>
+                                <span>ผลิตแล้ว <strong class="tabular-nums text-slate-800">{{ $p['progress'] }}%</strong></span>
                                 @if ($p['pm'])<span>PM {{ $p['pm'] }}</span>@endif
                             </span>
                         </a>
@@ -142,7 +142,7 @@
                 <table class="w-full text-base">
                     <thead>
                         <tr class="bg-[#26282E] text-left text-white">
-                            @foreach (array_filter([['เลขที่ SO', 'SO'], ['โครงการ / ลูกค้า', 'Project'], $hasPm ? ['ผู้จัดการโครงการ', 'PM'] : null, ['กำหนดส่ง', 'Due date'], ['ผลิตแล้ว เทียบเวลา', 'Progress vs time'], ['สถานะ', 'Status']]) as [$th, $en])
+                            @foreach (array_filter([['เลขที่ SO', 'SO'], ['โครงการ / ลูกค้า', 'Project'], $hasPm ? ['ผู้จัดการโครงการ', 'PM'] : null, ['กำหนดส่ง', 'Due date'], ['ผลิตแล้ว', 'Progress'], ['สถานะ', 'Status']]) as [$th, $en])
                                 <th scope="col" class="whitespace-nowrap px-4 py-2.5 align-bottom font-semibold {{ $loop->first ? 'rounded-l-lg' : '' }} {{ $loop->last ? 'rounded-r-lg' : '' }}">
                                     {{ $th }}<span class="block text-xs font-medium uppercase tracking-wider text-slate-400">{{ $en }}</span>
                                 </th>
@@ -161,16 +161,10 @@
                                 @if ($hasPm)<td class="px-4 py-3 text-slate-700">{{ $p['pm'] ?: 'ยังไม่ระบุ' }}</td>@endif
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-800">{{ $p['due'] }}<span class="block text-sm {{ $p['tag'] === 'late' ? 'font-semibold text-[#C42B22]' : 'text-slate-600' }}">{{ $p['dueNote'] }}</span></td>
                                 <td class="w-44 px-4 py-3">
-                                    {{-- production against the share of the start → due span already used (the dark tick) --}}
                                     <span class="font-semibold tabular-nums text-slate-800">{{ $p['progress'] }}%</span>
-                                    <span class="relative mt-1.5 block h-2 rounded-full bg-slate-200" role="img"
-                                          aria-label="ผลิตแล้ว {{ $p['progress'] }}%{{ $p['timeElapsed'] !== null ? ' เวลาผ่านไป '.$p['timeElapsed'].'%' : '' }}">
-                                        <span class="block h-full rounded-full {{ $p['timeElapsed'] !== null && $p['progress'] < $p['timeElapsed'] ? 'bg-[#C2410C]' : 'bg-[#1479D7]' }}" style="width: {{ min(100, $p['progress']) }}%"></span>
-                                        @if ($p['timeElapsed'] !== null)
-                                            <span class="absolute -top-1 h-4 w-0.5 rounded bg-[#1C1D21]" style="left: calc({{ $p['timeElapsed'] }}% - 1px)"></span>
-                                        @endif
+                                    <span class="relative mt-1.5 block h-2 rounded-full bg-slate-200" role="img" aria-label="ผลิตแล้ว {{ $p['progress'] }}%">
+                                        <span class="block h-full rounded-full bg-[#1479D7]" style="width: {{ min(100, $p['progress']) }}%"></span>
                                     </span>
-                                    @if ($p['timeElapsed'] !== null)<span class="mt-1 block text-sm text-slate-600">เวลาผ่านไป {{ $p['timeElapsed'] }}%</span>@endif
                                 </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center gap-1.5 font-bold {{ $text }}"><span class="h-2 w-2 rounded-full {{ $dot }}"></span>{{ $th }}</span>

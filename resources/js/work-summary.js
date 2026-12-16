@@ -1,4 +1,5 @@
 // รายงานวันนี้ (reports/today): x-data="workSummary({...})" - set on window before Alpine starts (app.js).
+import { DAYS_LONG_SUN, MONTHS, MONTHS_LONG } from './thai-date';
 export default function registerWorkSummary() {
     window.workSummary = (config) => ({
         NEW_CABINET: 'new_cabinet',   // DailyWork::EVENT_NEW_CABINET: the feed type, and the filter of the "ตู้/อุปกรณ์เข้าใหม่" tile
@@ -100,10 +101,10 @@ export default function registerWorkSummary() {
                     onReady: (selectedDates, dateText, picker) => picker.calendarContainer.classList.add('work-summary-calendar'),
                     locale: {
                         firstDayOfWeek: 1, rangeSeparator: ' ถึง ',
-                        weekdays: { shorthand: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], longhand: ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'] },
+                        weekdays: { shorthand: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], longhand: DAYS_LONG_SUN },
                         months: {
-                            shorthand: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
-                            longhand: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+                            shorthand: MONTHS,
+                            longhand: MONTHS_LONG,
                         },
                     },
                     onClose: (selectedDates) => {

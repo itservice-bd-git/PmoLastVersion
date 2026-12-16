@@ -223,7 +223,9 @@ class CabinetChecklistController extends Controller
         }
         $checklist->setRelation('subtask', $checklist->subtask->fresh());
 
-        $progressService->toggleChecklist($checklist, $data['is_completed'], $request->user());
+        // asked again under the lock, on the Sub Task as it is now: a department changed since the check above refuses it too
+        $progressService->toggleChecklist($checklist, $data['is_completed'], $request->user(), fn (CabinetSubtask $now) => $now->isChecklistEditableBy($request->user())
+            || abort(403, 'ติ๊ก Checklist ได้เฉพาะแผนกที่รับงานแล้ว — ต้อง "รับงาน" ก่อน'));
 
         // Admin-defined rules (Settings > Automation) may start/close the Sub Task now. Ticking only -
         // un-ticking never reverts a workflow step.

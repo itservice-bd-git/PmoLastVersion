@@ -21,9 +21,6 @@ class ProjectOverview
     /** How many entries an alert's popover lists before "ดูทั้งหมด". */
     private const ALERT_LIMIT = 8;
 
-    /** How far (percentage points) production may trail the time used before the pace reads "ช้ากว่าเวลา" instead of "เฝ้าระวัง". */
-    public const PACE_WATCH_POINTS = 10;
-
     /** @var array<int, string> department id => colour, for this build */
     private array $colors = [];
 
@@ -59,7 +56,7 @@ class ProjectOverview
             'canDispatch' => $user->canDispatchWork() && ! $project->isLocked(),
             'readyToClose' => $user->canDispatchWork() && ! $project->isLocked() ? $this->readyToClose($project, $cabinets) : null,
             'ticked' => $user->canDispatchWork() && ! $project->isLocked() ? self::tickedNotClosed($project)->map(fn (CabinetSubtask $s) => [
-                'name' => $s->name, 'mo' => $s->cabinetTask->cabinet->mo_no, 'dept' => (string) $s->department?->name,
+                'name' => $s->name, 'mo' => $s->cabinetTask->cabinet->mo_label, 'dept' => (string) $s->department?->name,
                 'state' => $s->assignment_status_label,
             ])->all() : [],
         ];
@@ -88,7 +85,7 @@ class ProjectOverview
         if ($all->whereIn('assignment_status', $open)->isNotEmpty() || $all->where('assignment_status', CabinetSubtask::ASSIGNMENT_COMPLETED)->isEmpty()) {
             return null;
         }
-        $fat = $project->latestFat()->first();
+        $fat = ProjectFat::current($project->fats()->get());
 
         return [
             'done' => $all->where('assignment_status', CabinetSubtask::ASSIGNMENT_COMPLETED)->count(),
@@ -102,17 +99,9 @@ class ProjectOverview
     {
         $counts = $project->cabinet_summary;   // the model's own count by status
         $progress = $project->production_progress;
-        $elapsed = $this->timeElapsed($project, $today);
 
         return [
-            'progress' => $progress,
-            // production against the share of the project's time already used (start → due); null when there is nothing to compare
-            'timeElapsed' => $elapsed,
-            'pace' => $elapsed === null ? null : match (true) {
-                $progress >= $elapsed => 'on_track',
-                $elapsed - $progress <= self::PACE_WATCH_POINTS => 'watch',
-                default => 'behind',
-            },
+            'progress' => $progress,   // no pace against the time used (2026-12-16): only the dates set say late
             'total' => $counts['total'],
             'completed' => $counts['completed'],
             'inProgress' => $counts['in_progress'],
@@ -124,19 +113,6 @@ class ProjectOverview
                 ? ($project->due_date->lt($today) ? 0 : app(WorkingDaysCalculator::class)->countWorkingDays($today, $project->due_date))
                 : null,
         ];
-    }
-
-    /** % of the start → due span used by today (0-100), or null for a closed project or one without both dates. */
-    private function timeElapsed(Project $project, Carbon $today): ?int
-    {
-        if ($project->isLocked() || ! $project->start_date || ! $project->due_date || ! $project->due_date->gt($project->start_date)) {
-            return null;
-        }
-
-        $span = $project->start_date->diffInDays($project->due_date);
-        $used = $project->start_date->diffInDays($today, false);
-
-        return (int) round(max(0, min(100, $used / $span * 100)));
     }
 
     /**
@@ -215,7 +191,8 @@ class ProjectOverview
                 // one line per department, with "ทวงถาม" for Admin / PM
                 'departments' => $waiting->groupBy('department_id')->map(fn ($list, $dept) => [
                     'name' => $list->first()->department?->name ?? '-', 'color' => $this->colors[$dept] ?? '#94a3b8', 'count' => $list->count(),
-                    'days' => (int) $list->max(fn ($s) => $s->assigned_at ? (int) $s->assigned_at->diffInDays(now()) : 0),
+                    // the longest wait = the earliest assigned_at, read once (not a date per Sub Task: ~1,000 on a big project)
+                    'days' => ($since = $list->map(fn ($s) => $s->getAttributes()['assigned_at'] ?? null)->filter()->min()) ? (int) Carbon::parse($since)->diffInDays(now()) : 0,
                     'ids' => $list->pluck('id')->values()->all(),
                 ])->sortByDesc('days')->values()->all(),
                 'items' => [],
@@ -263,7 +240,8 @@ class ProjectOverview
 
         return [
             'id' => $c->id, 'url' => route('cabinets.show', $c),
-            'mo' => $c->mo_no, 'model' => $c->cabinet_name, 'type' => $c->cabinet_type,
+            'mo' => $c->mo_label, 'model' => $c->cabinet_name, 'type' => $c->cabinet_type,
+            'moNo' => $c->mo_no, 'unit' => $c->getAttributes()['unit_no'] ?? null,   // one MO's cabinets (#1, #2 …) fold into one row
             'progress' => (int) $c->progress,
             'current' => $current ? $current['label'] : 'ครบทุกขั้นตอน',
             'currentColor' => $current['color'] ?? '#cbd5e1',

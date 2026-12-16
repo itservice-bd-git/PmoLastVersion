@@ -37,7 +37,8 @@
         'งานจัดส่ง' => 'M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM13 16V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10h2m8 0H9m4 0h2m4 0h2v-5l-3-4h-5',
         'อื่น ๆ' => 'M5 12h.01M12 12h.01M19 12h.01',
     ];
-    // a line under the names that sound alike (2026-12-03), from what each page says of itself
+    // what the names that sound alike do (2026-12-03): on pointing (title) and found by the search, not a line under the name -
+    // every item one height, as in the other groups (2026-12-15)
     $hints = [
         'สถานะงาน' => 'ชื่อและสีสถานะบน Planning, FAT และจัดส่ง',
         'สีสถานะ Checklist' => 'ป้ายสีที่ติดให้รายการ Checklist',
@@ -91,9 +92,9 @@
                 <div class="ml-4 flex flex-col gap-px border-l-2 border-slate-200 pl-2">
                 @foreach ($list as [, $label, $url, $pattern, $words])
                     @php $on = request()->routeIs($pattern); @endphp
-                    <a href="{{ $url }}" data-find="{{ $label }} {{ $group }} {{ $words }}" x-show="hit($el)" @if ($on) aria-current="page" @endif
+                    <a href="{{ $url }}" data-find="{{ $label }} {{ $group }} {{ $words }} {{ $hints[$label] ?? '' }}" @isset($hints[$label]) title="{{ $hints[$label] }}" @endisset x-show="hit($el)" @if ($on) aria-current="page" @endif
                        :class="first($el) && {{ $on ? 'false' : 'true' }} ? 'bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200' : ''"
-                       class="flex min-h-[2.25rem] w-full items-center rounded-lg px-3 xl:min-h-8 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 {{ $on ? 'bg-slate-100 font-semibold text-slate-900 shadow-[inset_2px_0_0_theme(colors.blue.600)]' : 'font-normal text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">@if (isset($hints[$label]))<span class="min-w-0 py-1"><span class="block">{{ $label }}</span><span class="block text-xs font-normal leading-snug text-slate-500">{{ $hints[$label] }}</span></span>@else{{ $label }}@endif</a>
+                       class="flex min-h-[2.25rem] w-full items-center rounded-lg px-3 xl:min-h-8 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 {{ $on ? 'bg-slate-100 font-semibold text-slate-900 shadow-[inset_2px_0_0_theme(colors.blue.600)]' : 'font-normal text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">{{ $label }}</a>
                 @endforeach
                 </div>
             </div>

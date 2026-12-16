@@ -27,7 +27,14 @@ class NotificationController extends Controller
     /** What the bell in the top bar shows; every page asks again every 15 seconds (so new notices appear without a reload). */
     public function feed(Request $request)
     {
-        return response()->json(NotificationFeed::for($request->user()));
+        // unchanged since the page's last ask → a bare 304 (bell.js sends the tag it got), not the whole list again
+        $json = json_encode(NotificationFeed::for($request->user()));
+        $tag = '"'.md5($json).'"';
+        if ($request->header('If-None-Match') === $tag) {
+            return response('', 304)->header('ETag', $tag);
+        }
+
+        return response($json, 200, ['Content-Type' => 'application/json', 'ETag' => $tag]);
     }
 
     /** The bell was opened: the red number resets (NotificationService::seen). */

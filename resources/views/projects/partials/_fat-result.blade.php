@@ -1,14 +1,16 @@
-{{-- ผล FAT of the latest round (ProjectFatController::result): QC and anyone with edit.fat_result, from its first day. On the project
-     page (_fat) and fetched into Planning's project window (resultForm, saved there as JSON). Needs $project and $fat. --}}
+{{-- ผล FAT of a round (ProjectFatController::result): QC and anyone with edit.fat_result, from its first day. On the project page
+     (_fat: one per round, $modal = project-fat-result-{id}) and fetched into Planning's project window (resultForm, saved there as
+     JSON). Needs $project and $fat. --}}
 @php($bag = $errors->getBag('fatResult'))
 <div>
-<x-modal panel name="project-fat-result" maxWidth="md">
+<x-modal panel :name="$modal ?? 'project-fat-result'" maxWidth="md">
     <form method="POST" action="{{ route('project-fats.result', $fat) }}" class="space-y-4 p-6"
-          x-data="{ status: @js(old('status', $fat->status === 'scheduled' ? '' : $fat->status)) }">
+          x-data="{ status: @js((int) old('_fat') === $fat->id ? old('status') : ($fat->status === 'scheduled' ? '' : $fat->status)) }">
         @csrf
-        <h3 class="text-base font-semibold text-slate-900">ผล FAT{{ $fat->round > 1 ? ' รอบที่ '.$fat->round : '' }} · {{ $project->project_no }}</h3>
+        <input type="hidden" name="_fat" value="{{ $fat->id }}">
+        <h3 class="text-base font-semibold text-slate-900">ผล FAT{{ $fat->round > 1 || $fat->cabinet_ids ? ' รอบที่ '.$fat->round : '' }} · {{ $project->project_no }}</h3>
         <p class="text-sm tabular-nums text-slate-700">{{ $fat->when() }}</p>
-        @if ($bag->any())
+        @if ($bag->any() && (! old('_fat') || (int) old('_fat') === $fat->id))
             <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ $bag->first() }}</p>
         @endif
         <fieldset>
@@ -25,10 +27,10 @@
             </div>
         </fieldset>
         <label class="block text-sm font-semibold text-slate-800">หมายเหตุ
-            <textarea name="note" rows="3" maxlength="500" placeholder="เช่น เหตุผลที่ไม่ผ่าน" class="mt-1 block w-full rounded-lg border-slate-300 text-sm font-normal">{{ old('note', $fat->note) }}</textarea>
+            <textarea name="note" rows="3" maxlength="500" placeholder="เช่น เหตุผลที่ไม่ผ่าน" class="mt-1 block w-full rounded-lg border-slate-300 text-sm font-normal">{{ (int) old('_fat') === $fat->id ? old('note') : $fat->note }}</textarea>
         </label>
         <div class="panel-foot flex items-center gap-2">
-            <button type="button" @click="$dispatch('close-modal', 'project-fat-result')" class="btn btn-ghost ml-auto text-slate-600">ยกเลิก</button>
+            <button type="button" @click="$dispatch('close-modal', @js($modal ?? 'project-fat-result'))" class="btn btn-ghost ml-auto text-slate-600">ยกเลิก</button>
             <button type="submit" class="btn btn-primary" :disabled="! status">บันทึกผล</button>
         </div>
     </form>

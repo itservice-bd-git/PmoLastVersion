@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\Cabinet;
-use App\Models\CabinetSubtask;
 use App\Models\CabinetTemplate;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Copies a CabinetTemplate's Task/SubTask/Checklist definitions into a
@@ -20,50 +18,17 @@ class CabinetTemplateService
         $cabinet->cabinet_template_id = $template->id;
         $cabinet->save();
 
-        $counts = ['tasks' => 0, 'subtasks' => 0, 'checklists' => 0, 'assigned' => 0];
-        $made = [];   // template sub task id => the cabinet's, for the pairs that compare checklists
-
-        // Suppressed: logging every copied row would bury the timeline in
-        // template-boilerplate noise. One consolidated entry below instead.
-        Model::withoutEvents(function () use ($cabinet, $template, &$counts, &$made) {
-            foreach ($template->taskTemplates as $taskTemplate) {
-                $task = $cabinet->tasks()->create([
-                    'cabinet_task_template_id' => $taskTemplate->id,
-                    'name' => $taskTemplate->name,
-                    'description' => $taskTemplate->description,
-                    'weight' => $taskTemplate->weight,
-                    'sequence' => $taskTemplate->sequence,
-                    'status' => 'not_started',
-                    'progress' => 0,
-                ]);
-                $counts['tasks']++;
-
-                foreach ($taskTemplate->subtaskTemplates as $subtaskTemplate) {
-                    $subtask = $task->subtasks()->create([
-                        'cabinet_subtask_template_id' => $subtaskTemplate->id,
-                        'name' => $subtaskTemplate->name,
-                        'description' => $subtaskTemplate->description,
-                        'sequence' => $subtaskTemplate->sequence,
-                        'status' => 'not_started',
-                        'progress' => 0,
-                    ] + CabinetSubtask::initialAssignment($subtaskTemplate->department_id));
-                    $made[$subtaskTemplate->id] = $subtask->id;
-                    $counts['subtasks']++;
-                    $counts['assigned'] += $subtask->department_id ? 1 : 0;
-
-                    foreach ($subtaskTemplate->checklistTemplates as $checklistTemplate) {
-                        $subtask->checklists()->create([
-                            'checklist_template_id' => $checklistTemplate->id,
-                            'name' => $checklistTemplate->name,
-                            'description' => $checklistTemplate->description,
-                            'sequence' => $checklistTemplate->sequence,
-                            'is_completed' => false,
-                        ]);
-                        $counts['checklists']++;
-                    }
-                }
-            }
-        });
+        $tasks = $template->taskTemplates->map(fn ($t) => [
+            'fields' => ['cabinet_task_template_id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'weight' => $t->weight, 'sequence' => $t->sequence],
+            'subtasks' => $t->subtaskTemplates->map(fn ($s) => [
+                'key' => $s->id, 'department_id' => $s->department_id,
+                'fields' => ['cabinet_subtask_template_id' => $s->id, 'name' => $s->name, 'description' => $s->description, 'sequence' => $s->sequence],
+                'checklists' => $s->checklistTemplates->map(fn ($c) => [
+                    'checklist_template_id' => $c->id, 'name' => $c->name, 'description' => $c->description, 'sequence' => $c->sequence,
+                ]),
+            ]),
+        ]);
+        ['counts' => $counts, 'made' => $made] = app(CabinetTree::class)->build($cabinet, $tasks);   // made: template sub task id => the cabinet's, for the pairs that compare checklists
 
         app(SubtaskPairs::class)->copyFromTemplate($made);
 

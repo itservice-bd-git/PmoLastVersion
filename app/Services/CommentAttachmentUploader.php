@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\CommentAttachment;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,48 @@ class CommentAttachmentUploader
     private const UPLOAD_DIR = 'uploads/comment-attachments';
 
     public const ALLOWED_MIMES = 'pdf,doc,docx,xls,xlsx,jpg,jpeg,png,dwg,dxf';
+
+    /** the largest file taken (KB): 20 MB */
+    public const MAX_KB = 20480;
+
+    /** the rule for each file attached anywhere in the app (a comment, a delivery, a task's chat) */
+    public static function fileRule(): array
+    {
+        return ['file', 'max:'.self::MAX_KB, 'mimes:'.self::ALLOWED_MIMES];
+    }
+
+    /** the rules of a Comment tab's post (Project / Cabinet): the note and up to 5 files */
+    public static function noteRules(): array
+    {
+        return [
+            'note' => ['required', 'string', 'max:2000'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => self::fileRule(),
+        ];
+    }
+
+    /** the Thai messages of a "files" field holding up to $max files (the delivery windows) */
+    public static function fileMessages(int $max): array
+    {
+        return ['files.max' => 'แนบได้ครั้งละไม่เกิน '.$max.' ไฟล์', 'files.*.max' => 'ไฟล์ :attribute ใหญ่เกิน 20 MB',
+            'files.*.mimes' => 'แนบได้เฉพาะ PDF, Word, Excel, รูปภาพ (JPG / PNG), DWG / DXF', 'files.*.uploaded' => 'อัปโหลดไฟล์ไม่สำเร็จ (ไฟล์อาจใหญ่เกินไป)'];
+    }
+
+    /**
+     * A Comment tab's post (Project / Cabinet): the note in the timeline with its files.
+     *
+     * @param  list<UploadedFile>  $files
+     */
+    public function note(int $projectId, Model $subject, string $note, array $files, ?int $userId): ActivityLog
+    {
+        $log = ActivityLog::record($projectId, $userId, $subject, 'note', $note);
+
+        foreach ($files as $file) {
+            $this->store($log, $file, $userId);
+        }
+
+        return $log;
+    }
 
     /**
      * The folder is there and the web server may write to it (with its .htaccess). Asked before anything is saved where a

@@ -86,14 +86,14 @@ class UiConsistencyTest extends TestCase
             ->assertSee('ผลิตครบ · รอปิดโครงการ')->assertDontSee('เลยกำหนด 5 วัน')->assertSee('เลยกำหนด 3 วัน');
     }
 
-    public function test_the_project_head_says_its_pace_in_the_cards_words_with_following_top_right(): void
+    public function test_the_project_head_says_no_pace_with_following_top_right(): void
     {
         $this->project->forceFill(['start_date' => today()->subDays(90), 'due_date' => today()->addDays(10)])->save();
         Cabinet::forceCreate(['project_id' => $this->project->id, 'mo_no' => 'MO-P', 'cabinet_name' => 'A', 'quantity' => 1, 'status' => 'in_progress', 'progress' => 20]);
         $this->project->followers()->attach($this->admin->id);
 
         $html = $this->actingAs($this->admin)->get(route('projects.show', $this->project))->assertOk()
-            ->assertDontSee('ความเสี่ยง : ')->assertSee('ช้ากว่าเวลา')                 // one set of words for the pace
+            ->assertDontSee('ความเสี่ยง : ')->assertDontSee('ช้ากว่าเวลา')->assertDontSee('ทันตามเวลา')   // no pace against the time used
             ->assertDontSee('ประเภทงาน : ')                                             // job type: in the info card only
             ->assertSee('title="ผู้ติดตาม: A · กดเพื่อเลิกติดตาม"', false)->assertSee('1 คน')
             ->getContent();
@@ -113,7 +113,7 @@ class UiConsistencyTest extends TestCase
     public function test_the_menu_puts_the_overviews_first_and_leaves_the_trash_to_settings(): void
     {
         $html = $this->actingAs($this->admin)->get(route('projects.index'))->assertOk()->getContent();
-        $menu = substr($html, strpos($html, '<nav class="flex-1 overflow-y-auto py-3">'), 12000);
+        $menu = substr($html, strpos($html, '<nav class="sidebar-scroll flex-1 overflow-y-auto py-3">'), 12000);
         $this->assertMatchesRegularExpression('/ภาพรวม.*แดชบอร์ด.*สรุปงานรายโครงการ.*สรุปงานรายแผนก.*งานของฉัน.*ข้อมูล.*ระบบ.*ตั้งค่า/s', $menu);
         $this->assertStringNotContainsString('href="'.route('trash.index').'"', $menu);
         $this->actingAs($this->admin)->get(route('reports.today'))->assertOk()->assertSee('สรุปงานรายแผนก');

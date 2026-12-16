@@ -6,6 +6,7 @@
               x-data="{ get moved() { return !!f.was && [f.fat_date, f.fat_end_date && f.fat_end_date !== f.fat_date ? f.fat_end_date : '', f.fat_time || ''].join('|') !== f.was; } }">
             @csrf
             <input type="hidden" name="_method" :value="f.method">
+            <input type="hidden" name="_form" :value="f.key || 'new'">
             <h3 class="text-base font-semibold text-slate-900" x-text="f.title + ' · {{ $project->project_no }}'"></h3>
             @if ($errors->hasAny(['fat_date', 'fat_end_date', 'fat_time', 'status', 'cabinet_ids', 'note']))
                 <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ $errors->first() }}</p>
@@ -41,14 +42,28 @@
             </fieldset>
             <fieldset>
                 <legend class="text-sm font-semibold text-slate-800">ตู้ที่เข้า FAT</legend>
+                {{-- a round of every cabinet, or of some (FAT in rounds, as the delivery): a cabinet in another active round cannot be ticked --}}
                 <div class="mt-1.5 space-y-1 text-sm text-slate-700">
-                    <label class="flex min-h-[2.25rem] items-center gap-2"><input type="radio" name="scope" value="all" x-model="f.scope"> ทุกตู้ ({{ $fatCabinets->count() }})</label>
-                    <label class="flex min-h-[2.25rem] items-center gap-2"><input type="radio" name="scope" value="some" x-model="f.scope"> เฉพาะตู้ที่เลือก</label>
-                    <div x-show="f.scope === 'some'" class="grid max-h-48 grid-cols-2 gap-x-3 overflow-y-auto pl-6">
-                        @foreach ($fatCabinets as $c)
-                            <label class="flex min-h-[2.25rem] items-center gap-2"><input type="checkbox" name="cabinet_ids[]" value="{{ $c->id }}" x-model.number="f.cabinet_ids" class="rounded"> {{ $cabName($c) }}</label>
-                        @endforeach
+                    <label class="flex min-h-[2.25rem] items-center gap-2" :class="f.others && f.status !== 'failed' ? 'text-slate-400' : ''">
+                        <input type="radio" name="scope" value="all" x-model="f.scope" :disabled="f.others && f.status !== 'failed'"> ทุกตู้ ({{ $fatCabinets->count() }})</label>
+                    <label class="flex min-h-[2.25rem] items-center gap-2"><input type="radio" name="scope" value="some" x-model="f.scope"> เฉพาะตู้ที่เลือก
+                        <span x-show="f.scope === 'some'" class="text-xs font-semibold text-slate-500" x-text="f.cabinet_ids.length + ' ตู้'"></span></label>
+                    <div x-show="f.scope === 'some'" class="pl-6">
+                        <div x-show="f.others" class="mb-1 flex flex-wrap gap-x-3 text-xs font-semibold">
+                            <button type="button" class="min-h-[2rem] text-blue-700 hover:underline" @click="f.cabinet_ids = @js($fatCabinets->pluck('id')->all()).filter((id) => !f.taken[id])">ตู้ที่ยังไม่ได้นัดทั้งหมด</button>
+                            <button type="button" x-show="f.cabinet_ids.length" class="min-h-[2rem] text-slate-600 hover:underline" @click="f.cabinet_ids = []">ล้าง</button>
+                        </div>
+                        <div class="grid max-h-56 grid-cols-1 gap-x-3 overflow-y-auto sm:grid-cols-2">
+                            @foreach ($fatCabinets as $c)
+                                <label class="flex min-h-[2.25rem] items-center gap-2" :class="f.taken[{{ $c->id }}] && f.status !== 'failed' ? 'text-slate-400' : ''">
+                                    <input type="checkbox" name="cabinet_ids[]" value="{{ $c->id }}" x-model.number="f.cabinet_ids" :disabled="!!f.taken[{{ $c->id }}] && f.status !== 'failed'" class="rounded">
+                                    <span>{{ $cabName($c) }}</span>
+                                    <span x-show="f.taken[{{ $c->id }}]" class="text-xs" x-text="'· ' + f.taken[{{ $c->id }}]"></span>
+                                </label>
+                            @endforeach
+                        </div>
                     </div>
+                    <p x-show="f.allTaken && f.status !== 'failed'" class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" x-text="'ทุกตู้อยู่ใน FAT ' + f.allTaken + ' แล้ว · แก้รอบนั้นให้เป็นเฉพาะตู้ก่อน'"></p>
                 </div>
             </fieldset>
             <label class="block text-sm font-semibold text-slate-800">หมายเหตุ

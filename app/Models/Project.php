@@ -154,7 +154,7 @@ class Project extends Model
         return $this->hasMany(ProjectDateChange::class)->whereNull('cabinet_id')->orderBy('id');
     }
 
-    /** the round that counts now (the calendar shows only this one) */
+    /** the newest round (FAT may run in rounds of a few cabinets: what a project's line shows is ProjectFat::current) */
     public function latestFat()
     {
         return $this->hasOne(ProjectFat::class)->ofMany('round', 'max');

@@ -3,6 +3,7 @@
      outer table's thead / tfoot spacers keep the content clear of them. Data from App\Services\ExecutiveReport ($r) and
      App\Services\ProductionReport ($p); ?by=project (default) / cabinet counts the summary and the lists per SO or per
      cabinet. The summary on top ($summary) is written by App\Services\CeoSummary from the same numbers (the controller). --}}
+@use('App\Support\ThaiDate')
 @php
     $k = $r['kpis'];
     $value = $k['value'];
@@ -16,8 +17,7 @@
     $maxMonth = max(1, collect($r['months'])->max('planned'));
     $maxLate = max(1, collect($r['departments'])->max('late'));
     $asOf = $r['asOf'];
-    $thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-    $longDate = $asOf->day.' '.$thaiMonths[$asOf->month - 1].' '.($asOf->year + 543);
+    $longDate = $asOf->day.' '.ThaiDate::monthLong($asOf).' '.($asOf->year + 543);
     $printed = $asOf->thaiDateTime();
     $section = 0;
     $byProject = $by === 'project';
@@ -369,7 +369,6 @@
                                         <div class="flex items-center gap-1.5">
                                             <div class="relative h-[7px] flex-1 rounded-full bg-slate-200">
                                                 <div class="h-[7px] rounded-full {{ $bar }}" style="width: {{ $row['progress'] }}%"></div>
-                                                @if ($row['timeElapsed'] !== null)<div class="absolute -top-[3px] h-[13px] w-[1.5px] bg-slate-700" style="left: {{ $row['timeElapsed'] }}%"></div>@endif
                                             </div>
                                             <strong class="w-8 text-right tabular-nums text-ae-navy">{{ $row['progress'] }}%</strong>
                                         </div>

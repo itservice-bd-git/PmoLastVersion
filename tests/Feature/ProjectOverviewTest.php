@@ -125,23 +125,13 @@ class ProjectOverviewTest extends TestCase
         $this->assertSame('RMU', $rows['MO-OK']['model']);
     }
 
-    public function test_progress_is_set_against_the_time_already_used(): void
+    public function test_progress_is_not_set_against_the_time_used(): void
     {
-        // 08/09 → 23/10 is 45 days; by Wed 14/10, 36 of them are used
+        // 08/09 → 23/10, nothing made by 14/10 (80% of the time gone): only the dates set say late, no pace is worked out
         $s = $this->build($this->user('admin'))['summary'];
-        $this->assertSame([0, 80, 'behind'], [$s['progress'], $s['timeElapsed'], $s['pace']], 'nothing made, 80% of the time gone');
-
-        $this->cabinet('MO-DONE', '2026-10-01', 'completed');
-        $s = $this->build($this->user('admin'))['summary'];
-        $this->assertSame([100, 'on_track'], [$s['progress'], $s['pace']]);
-
-        $this->project->update(['start_date' => '2026-10-12', 'due_date' => '2026-12-21']);   // 2 of 70 days: 3%
-        $this->project->cabinets()->update(['progress' => 0]);
-        $s = $this->build($this->user('admin'))['summary'];
-        $this->assertSame([3, 'watch'], [$s['timeElapsed'], $s['pace']], 'trailing by no more than '.ProjectOverview::PACE_WATCH_POINTS.' points');
-
-        $this->project->update(['start_date' => null]);
-        $this->assertNull($this->build($this->user('admin'))['summary']['pace'], 'no start date, nothing to compare');
+        $this->assertSame(0, $s['progress']);
+        $this->assertArrayNotHasKey('pace', $s);
+        $this->assertArrayNotHasKey('timeElapsed', $s);
     }
 
     public function test_the_table_drops_the_words_every_mo_starts_with(): void
@@ -174,7 +164,7 @@ class ProjectOverviewTest extends TestCase
                 ->assertSeeInOrder(['aria-label="แฟ้มโครงการ"', 'ข้อมูลโครงการ', 'ประเภทงาน', 'วันเริ่ม', 'วันครบกำหนด', 'PM', 'ทีม',
                     'สัญญาและการเงิน', 'คำอธิบาย', 'class="tab">ภาพรวม<', 'ความคิดเห็น', 'ประวัติการแก้ไข',
                     'สถานะโครงการ', 'เหลือเวลา', 'งานเสร็จ', 'aria-label="FAT"', 'aria-label="การจัดส่ง"', 'ต้องตาม', 'ตู้ / ใบสั่งผลิต'], false)
-                ->assertSee('เวลาผ่านไป 80%')
+                ->assertDontSee('เวลาผ่านไป')   // no tick for the time used (only the dates set)
                 ->assertSee('ไม่มี: ตู้ล่าช้ากว่ากำหนด', false)   // a zero alert is named quietly, not shown as a chip
                 ->assertDontSee("tab = 'attachments'", false)->assertDontSee('งานบริหารโครงการ')->assertDontSee('ยังไม่กรอก')
                 ->assertDontSee('ดูข้อมูลทั้งหมด')->assertDontSee('ควรได้')   // nothing folded away; the time left and the work done say it

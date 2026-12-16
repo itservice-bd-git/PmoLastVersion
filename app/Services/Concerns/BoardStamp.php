@@ -3,6 +3,7 @@
 namespace App\Services\Concerns;
 
 use App\Models\User;
+use App\Support\CacheWrite;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -17,9 +18,11 @@ trait BoardStamp
      * "board version" that every model save bumps (see touch()). The 15-second poll compares it with the page's copy and
      * answers 304 without building anything when nothing changed; building is ~30 queries and most of the CPU, which a
      * shared host (CloudLinux limits) feels when several tabs poll. Also changes with the day (late work) and every
-     * STAMP_MAX_AGE seconds.
+     * $maxAge seconds (STAMP_MAX_AGE for the poll); null leaves the clock out, for a caller whose kept copy runs out by
+     * itself (StampedCache: its TTL is the safety net, counted from when the copy was made). No user: one stamp for a copy
+     * kept for everyone who sees the same (StampedCache's $forEveryone).
      */
-    public function stamp(User $user, int|string|null $board, ?Carbon $today = null): string
+    public function stamp(?User $user, int|string|null $board, ?Carbon $today = null, ?int $maxAge = self::STAMP_MAX_AGE): string
     {
         $parts = collect(self::STAMP_TABLES)->map(fn (string $sum, string $table) => str_contains($sum, '*')   // the pivots have no timestamps
             ? "SELECT COUNT(*) AS n, NULL AS u, SUM({$sum}) AS s FROM {$table}"
@@ -28,7 +31,7 @@ trait BoardStamp
 
         return md5(json_encode([
             $rows, Cache::get('planning:version', 0),
-            $user->id, $board, ($today ?? today())->toDateString(), intdiv(now()->getTimestamp(), self::STAMP_MAX_AGE),
+            $user?->id, $board, ($today ?? today())->toDateString(), $maxAge ? intdiv(now()->getTimestamp(), $maxAge) : null,
         ]));
     }
 
@@ -52,7 +55,7 @@ trait BoardStamp
         $before = $had !== null ? ($copies[$had] ?? null) : null;
         unset($copies[$etag]);
         $copies[$etag] = $vers;
-        Cache::put($key, array_slice($copies, -4, null, true), now()->addHour());
+        CacheWrite::one($key, array_slice($copies, -4, null, true), now()->addHour());
 
         if (! is_array($before)) {
             return;

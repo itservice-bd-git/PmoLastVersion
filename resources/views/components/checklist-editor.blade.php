@@ -117,7 +117,7 @@
                 <span x-show="editable" draggable="true" @dragstart="dragStart($event, item)" @dragend="dragId = null" class="mt-0.5 shrink-0 cursor-grab select-none text-slate-300 hover:text-slate-500" title="ลากเพื่อจัดลำดับ">⋮⋮</span>
                 <template x-if="kind === 'subtask'">
                     {{-- who ticked it and when: on hover, not a line of its own --}}
-                    <input type="checkbox" :checked="item.done" @change="tick(item, $event.target.checked)" :disabled="!tickable" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-600 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7"
+                    <input type="checkbox" :checked="item.done" @change="tick(item, $event.target.checked, $event.target)" :disabled="!tickable" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-600 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7"
                            :title="item.done && item.doneBy ? '✓ ' + item.doneBy + (item.doneAt ? ' · ' + item.doneAt : '') : ''" :aria-label="'ทำแล้ว: ' + item.name">
                 </template>
                 <div class="min-w-0 flex-1">
@@ -160,7 +160,9 @@
                         </template>
                     </div>
                     {{-- the panel: each status by name (× takes it off) and "+ เพิ่ม" a colour (one of a group replaces the other); saved at once --}}
-                    <div x-show="tagOn && picking === item.id" x-cloak role="group" :aria-label="'สถานะของ ' + item.name" @keydown.escape.stop="picking = null"
+                    {{-- built only while open (x-if): a cabinet has hundreds of rows, and a hidden panel each was most of the page --}}
+                    <template x-if="tagOn && picking === item.id">
+                    <div role="group" :aria-label="'สถานะของ ' + item.name" @keydown.escape.stop="picking = null"
                          class="mt-1.5 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
                         <div x-show="(item.tags || []).length" class="flex flex-wrap gap-1.5">
                             <template x-for="s in tagsOf(item)" :key="s.id">
@@ -191,6 +193,7 @@
                         </template>
                         <p x-show="!(item.tags || []).length && !peersOf(item).length && !(editable && addable(item).length)" class="text-xs text-slate-600">ยังไม่มีสถานะ</p>
                     </div>
+                    </template>
                 </div>
                 {{-- statuses: always on the row's right, as the dots after the name (the same panel) --}}
                 <button type="button" x-show="tagOn && editable" @click="openPick(item)" :aria-expanded="picking === item.id" :aria-label="'ติดสถานะให้ ' + item.name" title="ติดสถานะ"

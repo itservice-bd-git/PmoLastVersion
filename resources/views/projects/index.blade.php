@@ -150,14 +150,14 @@
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3 text-slate-600">{{ $project->jobType?->name ?? '-' }}</td>
-                                {{-- วัน FAT: the latest round (ProjectFatController), as in หน้าโครงการ's FAT card --}}
+                                {{-- วัน FAT: the round still to come, else the latest (ProjectFat::current), as in หน้าโครงการ's FAT card --}}
                                 <td class="whitespace-nowrap px-3 py-3">
-                                    @if ($fat = $project->latestFat)
+                                    @if ($fat = \App\Models\ProjectFat::current($project->fats))
                                         <div class="tabular-nums text-slate-700 {{ $fat->date_pending_at ? 'hidden' : '' }}">{{ $fat->dateRange() }}@if ($fat->fat_time) <span class="text-slate-500">· {{ $fat->fat_time }} น.</span>@endif</div>
                                         @if ($fat->date_pending_at)<span class="badge mt-0.5 bg-indigo-100 text-indigo-800">รอกำหนดส่ง</span>@endif
                                         @unless ($fat->date_pending_at)
                                         <span class="badge st-pill mt-0.5" style="--c: {{ $fat->stateColor($project) }}">{{ $fat->statusLabel() }}</span>
-                                        @if ($fat->round > 1 || $fat->days() > 1)<span class="text-xs tabular-nums text-slate-500">{{ collect([$fat->days() > 1 ? $fat->days().' วัน' : null, $fat->round > 1 ? 'รอบ '.$fat->round : null])->filter()->implode(' · ') }}</span>@endif
+                                        @if ($fat->round > 1 || $fat->days() > 1 || $project->fats->count() > 1)<span class="text-xs tabular-nums text-slate-500">{{ collect([$fat->days() > 1 ? $fat->days().' วัน' : null, $fat->round > 1 || $project->fats->count() > 1 ? 'รอบ '.$fat->round.($project->fats->count() > 1 ? '/'.$project->fats->count() : '') : null])->filter()->implode(' · ') }}</span>@endif
                                         @if ($fat->isAfterDue($project))<div class="mt-0.5 text-xs font-semibold text-amber-700">หลังวันกำหนดส่ง</div>@endif
                                         @endunless
                                     @else

@@ -124,17 +124,72 @@ class ProjectFat extends Model
         return $this->dateRange().($this->days() > 1 ? ' ('.$this->days().' วัน)' : '').($this->fat_time ? ' · '.$this->fat_time.' น.' : '');
     }
 
-    /**
-     * The FAT window's starting values (projects/partials/_fat-form): edit round $f, or a new round when $f is null
-     * ($latest = the project's latest round, for the title).
-     */
-    public static function formData(Project $project, ?self $f, ?self $latest): array
+    /** Still counts: not failed (a failed round's cabinets are booked again, in a new round). */
+    public function isActive(): bool
     {
+        return $this->status !== self::FAILED;
+    }
+
+    /**
+     * The round a project's own line shows (the projects list, Planning's project, the header): FAT may be split into
+     * rounds of a few cabinets each, as the delivery is - the soonest one without a result, else the latest.
+     */
+    public static function current(Collection $fats): ?self
+    {
+        return $fats->where('status', self::SCHEDULED)
+            ->sortBy(fn (self $f) => ($f->date_pending_at ? '1' : '0').$f->fat_date->format('Ymd').sprintf('%05d', $f->round))->first()
+            ?? $fats->sortByDesc('round')->first();
+    }
+
+    /**
+     * Who holds which cabinet: cabinet id => the active round (not $except) it is booked in, '*' => the round booked for
+     * every cabinet. A cabinet goes in one active round at a time; a failed round lets its cabinets go.
+     *
+     * @return array<int|string, self>
+     */
+    public static function taken(Collection $fats, ?self $except = null): array
+    {
+        $out = [];
+        foreach ($fats->sortBy('round') as $f) {
+            if ($f->isActive() && $f->id !== $except?->id) {
+                foreach ($f->cabinet_ids ? array_map('intval', $f->cabinet_ids) : ['*'] as $id) {
+                    $out[$id] = $f;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** "รอบที่ 2 · ผ่านแล้ว" / "รอบที่ 2 · 04/11": where a cabinet already is, in the window's list */
+    public function whereText(): string
+    {
+        return 'รอบที่ '.$this->round.' · '.($this->status === self::PASSED ? 'ผ่านแล้ว' : ($this->date_pending_at ? 'รอกำหนดส่ง' : $this->fat_date->format('d/m')));
+    }
+
+    /**
+     * The FAT window's starting values (projects/partials/_fat-form): edit round $f, or a new round when $f is null - with
+     * the cabinets no other active round holds ticked, or $again's (a failed round booked again). $fats = every round of
+     * the project, $cabinetIds = its cabinets.
+     *
+     * @param  list<int>  $cabinetIds
+     */
+    public static function formData(Project $project, ?self $f, Collection $fats, array $cabinetIds, ?self $again = null): array
+    {
+        $taken = self::taken($fats, $f);
+        $free = array_values(array_filter($cabinetIds, fn ($id) => ! isset($taken[$id])));
+        $scope = $f ? ($f->cabinet_ids ? 'some' : 'all') : ($again ? ($again->cabinet_ids ? 'some' : 'all') : ($taken ? 'some' : 'all'));
+        $ids = $f ? $f->cabinet_ids : ($again ? $again->cabinet_ids : ($taken ? $free : []));
+
         return [
             'url' => $f ? route('project-fats.update', $f) : route('projects.fats.store', $project), 'method' => $f ? 'PUT' : 'POST',
-            'title' => $f ? 'แก้วัน FAT'.($f->round > 1 ? ' รอบที่ '.$f->round : '') : ($latest ? 'นัด FAT รอบที่ '.($latest->round + 1) : 'ลงวัน FAT'),
+            'title' => $f ? 'แก้วัน FAT'.($f->round > 1 || $fats->count() > 1 ? ' รอบที่ '.$f->round : '')
+                : ($fats->isNotEmpty() ? 'นัด FAT รอบที่ '.((int) $fats->max('round') + 1).($again ? ' (นัดใหม่ของรอบที่ '.$again->round.')' : '') : 'ลงวัน FAT'),
             'fat_date' => $f?->fat_date->format('Y-m-d') ?? '', 'fat_end_date' => $f?->fat_end_date?->format('Y-m-d') ?? '', 'fat_time' => (string) $f?->fat_time, 'status' => $f?->status ?? 'scheduled',
-            'scope' => $f?->cabinet_ids ? 'some' : 'all', 'cabinet_ids' => array_map('intval', $f?->cabinet_ids ?? []), 'note' => (string) $f?->note,
+            'scope' => $scope, 'cabinet_ids' => array_map('intval', $ids ?? []), 'note' => (string) $f?->note,
+            // the cabinets other active rounds hold (cannot be ticked here), and whether one of them holds every cabinet
+            'taken' => (object) collect($taken)->except('*')->map(fn (self $r) => $r->whereText())->all(),
+            'others' => $taken !== [], 'allTaken' => isset($taken['*']) ? $taken['*']->whereText() : null,
             'deleteUrl' => $f ? route('project-fats.destroy', $f) : null,
             // its day as set, to tell a move (ประวัติการเลื่อน: App\Services\EventDates)
             'was' => $f ? implode('|', [$f->fat_date->format('Y-m-d'), (string) $f->fat_end_date?->format('Y-m-d'), (string) $f->fat_time]) : '', 'was_text' => $f ? $f->when() : '',

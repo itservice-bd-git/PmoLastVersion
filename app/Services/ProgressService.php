@@ -8,20 +8,67 @@ use App\Models\CabinetChecklist;
 use App\Models\CabinetSubtask;
 use App\Models\CabinetTask;
 use App\Models\User;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Recalculates progress bottom-up: Checklist -> Sub Task -> Task -> Cabinet.
  * Each level's progress is the average of its children's persisted progress
  * (see cabinet_tasks.weight / cabinets.weight for the future weighted rollup).
+ *
+ * Done at the same time by many people: every change of progress holds the cabinet's row first (then the Sub Task, then the
+ * item), so the changes of one cabinet go one at a time and each sees the others' ticks - two departments ticking two Sub
+ * Tasks of one cabinet at once no longer leave the Task / cabinet % one tick short (measured 2026-12-16: 29 of 30 rounds
+ * wrong before). Cabinets go by their id, so two changes never wait on each other. The counts are read with a lock, so they
+ * are the latest even inside a longer save (Planning, a delivery round). Notices go after the save is written, holding
+ * nothing, and a save MySQL stopped for a deadlock is run again from the start (ATTEMPTS).
  */
 class ProgressService
 {
-    public function toggleChecklist(CabinetChecklist $checklist, bool $completed, ?User $user = null): CabinetChecklist
+    /** A save MySQL rolled back for a deadlock is run again from the start, this many times in all. */
+    public const ATTEMPTS = 3;
+
+    /**
+     * One tick / untick. A tick that finds the item already so (a click sent twice, or someone else got there first) changes
+     * nothing and logs nothing; an item deleted meanwhile is left alone. $recheck (optional) is asked again with the Sub Task
+     * as it is now, under its lock - a department changed between the page's check and the tick - and throws to refuse.
+     *
+     * @param  (Closure(CabinetSubtask): void)|null  $recheck
+     */
+    public function toggleChecklist(CabinetChecklist $checklist, bool $completed, ?User $user = null, ?Closure $recheck = null): CabinetChecklist
+    {
+        $cabinets = $this->cabinetsOfItem($checklist->id);   // looked up before the save: its reads then come after the locks
+
+        return $this->locked($cabinets, function () use ($checklist, $completed, $user, $recheck, $cabinets) {
+            CabinetSubtask::withTrashed()->whereKey($checklist->cabinet_subtask_id)->lockForUpdate()->value('id');
+            $row = CabinetChecklist::lockForUpdate()->find($checklist->id);
+            if (! $row) {
+                return $checklist;
+            }
+            if ((int) $row->cabinet_subtask_id !== (int) $checklist->cabinet_subtask_id) {   // moved to another Sub Task meanwhile
+                $this->lockCabinets(array_diff($this->cabinetsOfItem($row->id), $cabinets));
+                CabinetSubtask::withTrashed()->whereKey($row->cabinet_subtask_id)->lockForUpdate()->value('id');
+            }
+            $checklist->setRawAttributes($row->getAttributes(), true);
+            $checklist->setRelation('subtask', CabinetSubtask::withTrashed()->find($row->cabinet_subtask_id));
+            if ($recheck) {
+                $recheck($checklist->subtask);
+            }
+            if ((bool) $row->is_completed === $completed) {
+                return $checklist;   // the caller's copy as it is now (its answer shows the real state)
+            }
+
+            return $this->applyTick($checklist, $completed, $user);
+        });
+    }
+
+    private function applyTick(CabinetChecklist $checklist, bool $completed, ?User $user): CabinetChecklist
     {
         // Sub Task checklist count before/after, kept on the log row so the Activity Log
         // can show "1/3 → 2/3" (rows logged before this change simply don't have it).
-        $total = $checklist->subtask->checklists()->count();
-        $doneBefore = $checklist->subtask->checklists()->where('is_completed', true)->count();
+        $total = $checklist->subtask->checklists()->sharedLock()->count();
+        $doneBefore = $checklist->subtask->checklists()->where('is_completed', true)->sharedLock()->count();
 
         $checklist->is_completed = $completed;
         $checklist->completed_by = $completed ? $user?->id : null;
@@ -39,13 +86,14 @@ class ProgressService
             ['progress' => [
                 'label' => 'Checklist ที่เสร็จ',
                 'old' => "{$doneBefore}/{$total}",
-                'new' => $checklist->subtask->checklists()->where('is_completed', true)->count()."/{$total}",
+                'new' => $checklist->subtask->checklists()->where('is_completed', true)->sharedLock()->count()."/{$total}",
             ]]
         );
 
-        $this->recalculateSubtask($checklist->subtask);
+        $this->rollUpSubtask($checklist->subtask);
         if ($completed) {
-            $this->announceTick($checklist, $doneBefore + 1 === $total, $user);
+            $finished = $doneBefore + 1 === $total;
+            $this->afterSave(fn () => $this->announceTick($checklist, $finished, $user));
         }
         if ($checklist->source_checklist_id) {
             $this->followCopy($checklist, $completed, $user);
@@ -67,9 +115,9 @@ class ProgressService
             ($completed ? "{$by} รับแล้ว — ทำเครื่องหมายเสร็จ Checklist \"" : "{$by} ยกเลิกการรับ — ยกเลิกเครื่องหมาย Checklist \"")
             .$source->name.'" ของ '.($source->subtask->department?->name ?? $source->subtask->name).' ('.$cabinet->mo_no.' / '.$source->subtask->cabinetTask->name.')');
 
-        $this->recalculateSubtask($source->subtask);
+        $this->rollUpSubtask($source->subtask);   // its cabinet is held too (cabinetsOfItem)
         if ($completed && ! app(ChecklistNoticeRules::class)->covers('tick', $copy->subtask)) {   // a "ติ๊กรายการ" rule of the receiver says it instead
-            app(HandoffService::class)->receivedBack($copy, $source, $user);
+            $this->afterSave(fn () => app(HandoffService::class)->receivedBack($copy, $source, $user));
         }
     }
 
@@ -90,10 +138,82 @@ class ProgressService
 
     public function recalculateSubtask(CabinetSubtask $subtask): void
     {
-        $total = $subtask->checklists()->count();
+        $this->locked($this->cabinetOfSubtask($subtask->id), fn () => $this->rollUpSubtask($subtask));
+    }
+
+    public function recalculateTask(CabinetTask $task): void
+    {
+        $this->locked($task->cabinet_id, fn () => $this->rollUpTask($task));
+    }
+
+    public function recalculateCabinet(Cabinet $cabinet): void
+    {
+        $this->locked($cabinet->id, fn () => $this->rollUpCabinet($cabinet));
+    }
+
+    /**
+     * Runs $work in one save holding the cabinets' rows (by id), run again from the start after a deadlock. Inside a save
+     * already open (Planning, a delivery round) it is part of that one, which then decides.
+     */
+    public function locked(int|array|null $cabinetIds, Closure $work): mixed
+    {
+        return DB::transaction(function () use ($cabinetIds, $work) {
+            $this->lockCabinets((array) $cabinetIds);
+
+            return $work();
+        }, self::ATTEMPTS);
+    }
+
+    /** @param  array<int|null>  $ids */
+    private function lockCabinets(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        sort($ids);
+        if ($ids) {
+            DB::table('cabinets')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
+        }
+    }
+
+    private function cabinetOfSubtask(?int $subtaskId): ?int
+    {
+        return $subtaskId ? DB::table('cabinet_subtasks')->join('cabinet_tasks', 'cabinet_tasks.id', '=', 'cabinet_subtasks.cabinet_task_id')
+            ->where('cabinet_subtasks.id', $subtaskId)->value('cabinet_tasks.cabinet_id') : null;
+    }
+
+    /** @return list<int> the item's cabinet, and its source item's when it is a copy (SharedChecklist ticks that one too) */
+    private function cabinetsOfItem(int $itemId): array
+    {
+        $item = DB::table('cabinet_checklists')->where('id', $itemId)->first(['cabinet_subtask_id', 'source_checklist_id']);
+        if (! $item) {
+            return [];
+        }
+        $source = $item->source_checklist_id ? DB::table('cabinet_checklists')->where('id', $item->source_checklist_id)->value('cabinet_subtask_id') : null;
+
+        return array_values(array_filter([$this->cabinetOfSubtask($item->cabinet_subtask_id), $this->cabinetOfSubtask($source)]));
+    }
+
+    /** The caller's copy brought up to the row as it is now, held till the save ends (a retry starts from the truth). */
+    private function holdRow(Model $model): void
+    {
+        $row = $model::withTrashed()->lockForUpdate()->find($model->getKey());
+        if ($row) {
+            $model->setRawAttributes($row->getAttributes(), true);
+        }
+    }
+
+    /** A notice sent once the save is written: it holds no row meanwhile, and one that fails is logged, not undoing the tick. */
+    private function afterSave(Closure $notice): void
+    {
+        DB::afterCommit(fn () => rescue($notice));
+    }
+
+    private function rollUpSubtask(CabinetSubtask $subtask): void
+    {
+        $this->holdRow($subtask);
+        $total = $subtask->checklists()->sharedLock()->count();
 
         if ($total > 0) {
-            $completed = $subtask->checklists()->where('is_completed', true)->count();
+            $completed = $subtask->checklists()->where('is_completed', true)->sharedLock()->count();
             $progress = (int) round($completed / $total * 100);
 
             $subtask->progress = $progress;
@@ -104,25 +224,27 @@ class ProgressService
             app(SubtaskAssignmentService::class)->followChecklist($subtask, auth()->user());
         }
 
-        $this->recalculateTask($subtask->cabinetTask);
+        $this->rollUpTask($subtask->cabinetTask);
     }
 
-    public function recalculateTask(CabinetTask $task): void
+    private function rollUpTask(CabinetTask $task): void
     {
-        $progress = (int) round($task->subtasks()->avg('progress') ?? 0);
+        $this->holdRow($task);
+        $progress = (int) round($task->subtasks()->sharedLock()->avg('progress') ?? 0);
 
         $task->progress = $progress;
         $task->status = $this->deriveStatus($progress, $task->status);
         $task->completed_date = $progress >= 100 ? ($task->completed_date ?? now()) : null;
         $task->save();
 
-        $this->recalculateCabinet($task->cabinet);
+        $this->rollUpCabinet($task->cabinet);
     }
 
-    public function recalculateCabinet(Cabinet $cabinet): void
+    private function rollUpCabinet(Cabinet $cabinet): void
     {
-        $progress = (int) round($cabinet->tasks()->avg('progress') ?? 0);
-        if ($progress < 100 && $this->builtAndPacked($cabinet)) {
+        $this->holdRow($cabinet);
+        $progress = (int) round($cabinet->tasks()->sharedLock()->avg('progress') ?? 0);
+        if ($progress < 100 && $this->builtAndPacked($cabinet, true)) {
             $progress = 100;   // ผลิตเสร็จ: what is left (เปิดบิล, ออกจากโรงงาน, ส่งถึง) is the delivery round's to follow
         }
 
@@ -134,11 +256,12 @@ class ProgressService
     /**
      * A cabinet is made (ผลิตเสร็จ) once every item of its Checklist is ticked and it is packed (ห่อตู้เสร็จสิ้น) - the
      * delivery steps after packing (แจ้งเปิดบิล, ดำเนินการส่งมอบ, ส่งมอบเสร็จสิ้น) don't count. A cabinet without the packing
-     * item keeps the plain rule: every Task at 100%.
+     * item keeps the plain rule: every Task at 100%. $locking: the items read with a lock (a progress save).
      */
-    public function builtAndPacked(Cabinet $cabinet): bool
+    public function builtAndPacked(Cabinet $cabinet, bool $locking = false): bool
     {
-        $items = CabinetChecklist::query()->whereHas('subtask.cabinetTask', fn ($q) => $q->where('cabinet_id', $cabinet->id))
+        $subtasks = CabinetSubtask::whereIn('cabinet_task_id', CabinetTask::where('cabinet_id', $cabinet->id)->pluck('id'))->pluck('id');
+        $items = CabinetChecklist::whereIn('cabinet_subtask_id', $subtasks)->when($locking, fn ($q) => $q->sharedLock())
             ->get(['name', 'is_completed'])->map(fn ($c) => [DeliveryChecklist::stepOf($c->name), (bool) $c->is_completed]);
         $packed = $items->first(fn ($i) => $i[0] === DeliveryChecklist::PACK);
 

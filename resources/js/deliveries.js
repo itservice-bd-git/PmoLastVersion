@@ -5,7 +5,7 @@ import Alpine from 'alpinejs';
 
 export default function registerDeliveriesPage() {
     Alpine.data('deliveriesPage', (config) => ({
-        r: null, tab: config.tab, busy: config.busy, vehicles: config.vehicles, reasons: config.reasons, people: config.people, dlv: { cabinet_ids: [], files: [], fileError: '', saving: false, shrinking: false }, toast: '',   // every key there from the start: the save button's :disabled reads them
+        r: null, rows: config.rows, tab: config.tab, busy: config.busy, vehicles: config.vehicles, reasons: config.reasons, people: config.people, dlv: { cabinet_ids: [], files: [], fileError: '', saving: false, shrinking: false }, toast: '',   // every key there from the start: the save button's :disabled reads them
         rej: { open: false, reason: '', note: '', saving: false, error: '', errors: {} },
         asg: { open: false, rows: [], carrier: '', saving: false, error: '', errors: {} },
         // จัดรถ / คน: the round's vehicles, or one empty line per kind PM asked for

@@ -38,7 +38,8 @@
         <button type="button" x-ref="btn" @click="open = !open; sel = chosen.map((c) => c.id); view = chosen.filter((c) => c.view).map((c) => c.id); own = chosen.filter((c) => c.own).map((c) => c.id); open && place()" :aria-expanded="open"
                 class="rounded-full border border-dashed border-slate-300 px-2 py-0.5 font-medium text-slate-600 hover:border-blue-400 hover:text-blue-700"
                 x-text="chosen.length ? '⇄ แก้คู่เทียบ' : '＋ เทียบกับ…'"></button>
-        <div x-show="open" x-cloak :style="pos" class="fixed z-50 flex flex-col rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
+        <template x-if="open">{{-- built while open: a cabinet has one picker per Sub Task --}}
+        <div :style="pos" class="fixed z-50 flex flex-col rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
             <p class="px-1 pb-1.5 text-xs font-semibold text-slate-500">{{ $hint }}</p>
             <div class="min-h-0 flex-1 overflow-y-auto">
                 <template x-for="o in options" :key="o.id">
@@ -69,6 +70,7 @@
                 <button type="button" @click="save()" :disabled="busy" class="btn btn-primary btn-sm">บันทึก</button>
             </div>
         </div>
+        </template>
     @endif
     {{ $slot }}
 </div>

@@ -34,6 +34,7 @@ class Cabinet extends Model
         'project_id',
         'cabinet_template_id',
         'mo_no',
+        'unit_no',
         'cabinet_name',
         'cabinet_type',
         'size',
@@ -111,6 +112,31 @@ class Cabinet extends Model
         }
 
         return app(WorkingDaysCalculator::class)->countWorkingDays($this->start_date, $this->due_date);
+    }
+
+    /**
+     * The places (#n) for $count new cabinets of an MO in a project: after the ones there (a lone one there, or ones made
+     * before numbering, become #1 …); null for a single cabinet alone on its MO.
+     *
+     * @return list<int|null>
+     */
+    public static function unitNumbers(int $projectId, string $mo, int $count): array
+    {
+        $there = fn () => static::where('project_id', $projectId)->where('mo_no', $mo);
+        foreach ($there()->whereNull('unit_no')->orderBy('id')->get() as $c) {
+            $c->update(['unit_no' => (int) $there()->max('unit_no') + 1]);
+        }
+        $from = (int) $there()->max('unit_no');
+
+        return $from === 0 && $count === 1 ? [null] : range($from + 1, $from + $count);
+    }
+
+    /** The MO number as people read it: with the cabinet's place in it when the MO has several ("WH/MO/05557 #2"). */
+    public function getMoLabelAttribute(): string
+    {
+        $unit = $this->getAttributes()['unit_no'] ?? null;
+
+        return (string) $this->mo_no.($unit ? ' #'.$unit : '');
     }
 
     /**

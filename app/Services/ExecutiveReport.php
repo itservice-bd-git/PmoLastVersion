@@ -6,6 +6,7 @@ use App\Models\Cabinet;
 use App\Models\CabinetSubtask;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -16,17 +17,12 @@ use Illuminate\Support\Collection;
  */
 class ExecutiveReport
 {
-    /** How far (percentage points) production may trail the time used before a project reads "เฝ้าระวัง". */
-    private const PACE_WATCH_POINTS = 10;
-
     /** Cabinets due within this many days are listed under "ตู้ที่ต้องติดตาม". */
     private const FOLLOW_DAYS = 30;
 
     private const FOLLOW_LIMIT = 8;
 
     private const HIGHLIGHT_LIMIT = 5;
-
-    private const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     /** @param ReportFilter|null $filter the CEO report's "เลือก…" (some SO / departments / a hand-over period); null = all */
     public function build(User $user, ?Carbon $now = null, ?ReportFilter $filter = null): array
@@ -62,7 +58,7 @@ class ExecutiveReport
             $m = $from->copy()->addMonths($i);
             $list = $due->filter(fn ($c) => $c->due_date->isSameMonth($m));
 
-            return ['label' => self::MONTHS[$m->month - 1], 'year' => ($m->year + 543) % 100, 'key' => $m->format('Y-m'), 'planned' => $list->count(),
+            return ['label' => ThaiDate::month($m), 'year' => ($m->year + 543) % 100, 'key' => $m->format('Y-m'), 'planned' => $list->count(),
                 'done' => $list->where('status', Cabinet::STATUS_COMPLETED)->count(), 'current' => $m->isSameMonth($today)];
         })->all();
         $thisMonth = collect($months)->firstWhere('current', true);
@@ -170,14 +166,13 @@ class ExecutiveReport
     {
         $progress = $p->production_progress;
         $days = $p->due_date ? (int) $today->diffInDays($p->due_date, false) : null;
-        $elapsed = $this->timeElapsed($p, $today);
         $lateCabinets = $late->map($cabinetOf)->unique()->count();
         $summary = $p->cabinet_summary;
 
         $state = match (true) {
             $summary['total'] > 0 && $progress >= 100 => 'close',
             $days !== null && $days < 0 => 'late',
-            $late->isNotEmpty() || ($elapsed !== null && $elapsed - $progress > self::PACE_WATCH_POINTS) => 'watch',
+            $late->isNotEmpty() => 'watch',   // only the dates set (2026-12-16): no pace worked out from the time used
             default => 'ok',
         };
 
@@ -193,7 +188,7 @@ class ExecutiveReport
                 $days === 0 => 'ครบกำหนดวันนี้',
                 default => 'อีก '.$days.' วัน',
             },
-            'days' => $days, 'progress' => $progress, 'timeElapsed' => $elapsed,
+            'days' => $days, 'progress' => $progress,
             'cabinets' => $summary['completed'].'/'.$summary['total'],
             'state' => $state, 'lateSubtasks' => $late->count(), 'lateCabinets' => $lateCabinets,
             'urgent' => $p->priority === Project::PRIORITY_URGENT,
@@ -201,7 +196,6 @@ class ExecutiveReport
                 $state === 'close' => 'ผลิตครบแล้ว ยังไม่ได้ปิดโครงการในระบบ',
                 $late->isNotEmpty() => 'งานย่อยเลยกำหนด '.$late->count().' งาน ใน '.$lateCabinets.' ตู้',
                 $state === 'late' => 'ยังไม่เสร็จ '.($summary['total'] - $summary['completed']).' ตู้',
-                $state === 'watch' => 'ผลิตช้ากว่าเวลา: ผลิต '.$progress.'% · เวลาผ่านไป '.$elapsed.'%',
                 default => 'ไม่มีงานเลยกำหนด',
             },
             // the departments holding its late work, most first (for the summary sentence)
@@ -217,8 +211,7 @@ class ExecutiveReport
             $out->push(['tone' => 'red', 'title' => $p['name'].' เลยกำหนดส่ง '.abs($p['days']).' วัน', 'text' => 'ผลิตแล้ว '.$p['progress'].'% · ตู้เสร็จ '.$p['cabinets']]);
         }
         foreach ($projects->where('state', '!=', 'late')->where('lateSubtasks', '>', 0)->sortByDesc('lateSubtasks') as $p) {
-            $pace = $p['timeElapsed'] !== null ? ' (ผลิต '.$p['progress'].'% · เวลาผ่านไป '.$p['timeElapsed'].'%)' : '';
-            $out->push(['tone' => 'orange', 'title' => $p['name'].$pace,
+            $out->push(['tone' => 'orange', 'title' => $p['name'],
                 'text' => 'มีงานย่อยเลยกำหนด '.$p['lateSubtasks'].' งานใน '.$p['lateCabinets'].' ตู้'.($p['lateDepartments'] ? ' คอขวดที่ '.implode(' และ ', $p['lateDepartments']) : '')]);
         }
         foreach ($projects->where('state', 'close') as $p) {
@@ -229,16 +222,6 @@ class ExecutiveReport
         }
 
         return $out->take(self::HIGHLIGHT_LIMIT)->values()->all();
-    }
-
-    /** % of the start → due span used by today (0-100), or null without both dates. */
-    private function timeElapsed(Project $p, Carbon $today): ?int
-    {
-        if (! $p->start_date || ! $p->due_date || ! $p->due_date->gt($p->start_date)) {
-            return null;
-        }
-
-        return (int) round(max(0, min(100, $p->start_date->diffInDays($today, false) / $p->start_date->diffInDays($p->due_date) * 100)));
     }
 
     private function subtasksCompletedSince($projects, Carbon $since): int

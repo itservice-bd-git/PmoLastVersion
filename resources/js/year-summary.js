@@ -1,9 +1,8 @@
 // สรุปรายปี (resources/views/reports/year.blade.php): draws the year from the JSON the page carries (#ys-data); another year comes as JSON in place
+import { MONTHS as MON, MONTHS_LONG as MONL } from './thai-date';
 (() => {
     let DATA = JSON.parse(document.getElementById('ys-data').textContent);   // one year's data; another year replaces it in place (loadYear)
     let TODAY = DATA.today, YEAR = DATA.year;
-    const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    const MONL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const ICON = {
         done: '<svg fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
         late: '<svg fill="none" stroke="currentColor" stroke-width="3.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 6v8M12 18.5h.01"/></svg>',
@@ -185,8 +184,8 @@
             ['Margin', money && d.margin ? pct1(d.margin, d.value) + ` <small>${baht(d.margin)}</small>` : ''],
         ].filter(([, v]) => v);
         const facts = `<dl class="ys-kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-        const prog = `<div class="ys-prog"><div class="ys-pt"><span>ผลิตแล้ว <b>${d.progress}%</b></span><span>${d.plan !== null && d.key !== 'done' ? 'ตามแผนวันนี้ควรได้ ' + d.plan + '%' : ''}</span></div>
-            <div class="ys-pbar ${d.key === 'done' ? 'done' : ''}"><i style="width:${d.progress}%"></i>${d.plan !== null && d.key !== 'done' ? `<span class="ys-plan" style="left:${d.plan}%" title="แผน ${d.plan}%"></span>` : ''}</div></div>`;
+        const prog = `<div class="ys-prog"><div class="ys-pt"><span>ผลิตแล้ว <b>${d.progress}%</b></span><span></span></div>
+            <div class="ys-pbar ${d.key === 'done' ? 'done' : ''}"><i style="width:${d.progress}%"></i></div></div>`;
         const cabs = `<section><h3>ตู้ <small>${d.cabinets.filter((c) => c.done).length}/${d.cabinets.length} เสร็จ</small></h3>${d.cabinets.length ? `<ul class="ys-cablist">${d.cabinets.map((c) =>
             `<li><button type="button" data-cab="${c.id}" aria-label="ตู้ ${esc(c.name)} ${c.progress}% ดูงานย่อย"><span>${esc(c.name)}${c.mo ? ' <span class="ys-sub">' + esc(c.mo) + '</span>' : ''}</span><span class="ys-pbar ${c.done ? 'done' : ''}" aria-hidden="true"><i style="width:${c.progress}%"></i></span><b>${c.progress}%</b>${CHEV}</button></li>`).join('')}</ul>` :'<span class="ys-sub">ยังไม่มีตู้</span>'}</section>`;
         const photos = d.photos.length ? `<section><h3>รูปจากหน้างาน <small>${d.photos.length} รูปล่าสุด จากคอมเมนต์และการส่งถึง</small></h3><div class="ys-photos">${d.photos.map((f) =>

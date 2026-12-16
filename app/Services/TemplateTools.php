@@ -48,7 +48,7 @@ class TemplateTools
     public function syncPreview(CabinetTemplate $template): array
     {
         return $this->missing($template)->map(fn (array $c) => [
-            'id' => $c['cabinet']->id, 'mo' => $c['cabinet']->mo_no, 'name' => $c['cabinet']->cabinet_name,
+            'id' => $c['cabinet']->id, 'mo' => $c['cabinet']->mo_label, 'name' => $c['cabinet']->cabinet_name,
             'project' => $c['cabinet']->project->project_no, 'missing' => $c['adds']->count(),
             'sample' => $c['adds']->pluck('name')->unique()->take(4)->values()->all(),
         ])->values()->all();

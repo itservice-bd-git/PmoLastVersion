@@ -11,10 +11,12 @@ use App\Services\PlanningBoard;
 use App\Services\WorkScope;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
- * วัน FAT (the customer's acceptance test at the factory) on the project page: Admin / PM set it; a failed FAT stays in the
- * history and the next appointment is a new round. Planning shows the latest round (PlanningBoard).
+ * วัน FAT (the customer's acceptance test at the factory) on the project page: Admin / PM set it, in rounds of a few
+ * cabinets each when the cabinets are not ready together (as the delivery is) - a cabinet in one active round at a time.
+ * A failed round stays in the history and its cabinets are booked again in a new round. Planning shows every round.
  */
 class ProjectFatController extends Controller
 {
@@ -24,13 +26,17 @@ class ProjectFatController extends Controller
     public function form(Request $request, Project $project)
     {
         $this->authorizeEdit($request);
-        $fat = $project->latestFat;
+        $fats = $project->fats()->get();
+        $cabinets = $project->cabinets()->orderBy('sequence')->orderBy('id')->get(['id', 'mo_no', 'cabinet_name']);
+        // ?fat= that round, ?new=1 a new one; else as the project page's button: the round still to come, or a new one
+        $current = ProjectFat::current($fats);
+        $fat = $request->boolean('new') ? null
+            : ($request->filled('fat') ? $fats->firstWhere('id', $request->integer('fat')) : ($current?->status === ProjectFat::SCHEDULED ? $current : null));
 
-        // as the project page: edit the latest round, or book a new one when there is none or it failed
         return view('projects.partials._fat-window', [
             'project' => $project,
-            'f' => ProjectFat::formData($project, $fat?->status === 'failed' ? null : $fat, $fat),
-            'fatCabinets' => $project->cabinets()->orderBy('sequence')->orderBy('id')->get(['id', 'mo_no', 'cabinet_name']),
+            'f' => ProjectFat::formData($project, $fat, $fats, $cabinets->pluck('id')->all()),
+            'fatCabinets' => $cabinets,
         ]);
     }
 
@@ -40,7 +46,7 @@ class ProjectFatController extends Controller
         $round = (int) $project->fats()->max('round') + 1;
         $fat = $project->fats()->create($this->validated($request, $project) + ['round' => $round, 'created_by' => $request->user()->id]);
 
-        $this->log($request, $project, ($round > 1 ? "นัด FAT รอบที่ {$round}" : 'ลงวัน FAT').': '.$fat->when());
+        $this->log($request, $project, ($round > 1 ? "นัด FAT รอบที่ {$round}" : 'ลงวัน FAT').': '.$fat->when().($fat->cabinet_ids ? ' · '.count($fat->cabinet_ids).' ตู้' : ''));
 
         return $this->done($request, 'บันทึกวัน FAT แล้ว');
     }
@@ -50,7 +56,7 @@ class ProjectFatController extends Controller
         $this->authorizeEdit($request);
         $before = ['when' => $fat->when(), 'status' => $fat->statusLabel(), 'days' => EventDates::snapshot($fat)];
         $move = $request->validate(EventDates::rules());
-        $fat->update($this->validated($request, $fat->project) + ['date_pending_at' => null]);   // saved with its day: no longer waiting
+        $fat->update($this->validated($request, $fat->project, $fat) + ['date_pending_at' => null]);   // saved with its day: no longer waiting
         $moved = $this->dates->record($fat, $before['days'], $request->user(), $move);   // ประวัติการเลื่อน
 
         $changes = array_filter([
@@ -65,14 +71,17 @@ class ProjectFatController extends Controller
     /** The ผล FAT window on its own, for Planning's project window (it saves through result() as JSON). */
     public function resultForm(Request $request, Project $project)
     {
-        $fat = $project->latestFat;
+        // ?fat= that round; else the one whose day came first and has no result yet, else the latest that has started
+        $fats = $project->fats()->get()->filter(fn (ProjectFat $f) => ! $f->date_pending_at && ! $f->fat_date->isAfter(today()));
+        $fat = $request->filled('fat') ? $fats->firstWhere('id', $request->integer('fat'))
+            : ($fats->where('status', ProjectFat::SCHEDULED)->sortBy(fn ($f) => $f->fat_date->format('Ymd').sprintf('%05d', $f->round))->first() ?? $fats->sortByDesc('round')->first());
         abort_unless($fat && $request->user()->canRecordFat() && WorkScope::canSeeProject($project, $request->user()), 403);
 
         return view('projects.partials._fat-result', ['project' => $project, 'fat' => $fat]);
     }
 
     /**
-     * ผล FAT of the latest round, from its first day: ผ่าน / ไม่ผ่าน and a note. Who may: Admin / PM, and a department with
+     * ผล FAT of a round, from its first day: ผ่าน / ไม่ผ่าน and a note. Who may: Admin / PM, and a department with
      * edit.fat_result (QC); the days stay PM's (update()). Someone other than Admin / PM tells the project's people in charge.
      */
     public function result(Request $request, ProjectFat $fat, NotificationService $notices)
@@ -83,7 +92,6 @@ class ProjectFatController extends Controller
         abort_unless(WorkScope::canSeeProject($project, $user), 403);
         $refuse = match (true) {
             $project->isLocked() => 'โครงการนี้ปิดแล้ว',
-            $project->fats()->max('round') !== $fat->round => 'บันทึกผลได้เฉพาะรอบล่าสุด',
             $fat->date_pending_at !== null => 'รอบนี้รอกำหนดส่ง · ยังไม่มีวัน FAT',
             $fat->fat_date->isAfter(today()) => 'ยังไม่ถึงวัน FAT ('.$fat->fat_date->thaiDate().')',
             default => null,
@@ -128,7 +136,8 @@ class ProjectFatController extends Controller
         abort_unless($request->user()->canDispatchWork(), 403, 'ลงวัน FAT ได้เฉพาะ Admin / PM');
     }
 
-    private function validated(Request $request, Project $project): array
+    /** The window's fields; the cabinets must not be in another active round ($fat = the round being saved). */
+    private function validated(Request $request, Project $project, ?ProjectFat $fat = null): array
     {
         $data = $request->validate([
             'fat_date' => ['required', 'date'],
@@ -145,13 +154,26 @@ class ProjectFatController extends Controller
             'cabinet_ids.required_if' => 'เลือกตู้อย่างน้อย 1 ตู้ หรือเลือก "ทุกตู้"',
         ]);
 
+        $ids = $data['scope'] === 'some' ? array_values(array_map('intval', $data['cabinet_ids'] ?? [])) : null;
+        $taken = $data['status'] === ProjectFat::FAILED ? [] : ProjectFat::taken($project->fats()->get(), $fat);
+        $clash = $ids === null ? null : collect($ids)->first(fn ($id) => isset($taken[$id]));
+        $refuse = match (true) {
+            isset($taken['*']) => 'ทุกตู้อยู่ใน FAT '.$taken['*']->whereText().' แล้ว · แก้รอบนั้นให้เป็นเฉพาะตู้ก่อน',
+            $ids === null && $taken !== [] => 'มี FAT รอบอื่นนัดไว้แล้ว · เลือกเฉพาะตู้ที่เข้ารอบนี้',
+            $clash !== null => ($project->cabinets()->whereKey($clash)->value('mo_no') ?: 'ตู้ที่เลือก').' อยู่ใน FAT '.$taken[$clash]->whereText().' แล้ว',
+            default => null,
+        };
+        if ($refuse) {
+            throw ValidationException::withMessages(['cabinet_ids' => $refuse]);
+        }
+
         return [
             'fat_date' => $data['fat_date'],
             // one day = no end date
             'fat_end_date' => ($data['fat_end_date'] ?? null) && $data['fat_end_date'] !== $data['fat_date'] ? $data['fat_end_date'] : null,
             'fat_time' => $data['fat_time'] ?? null,
             'status' => $data['status'],
-            'cabinet_ids' => $data['scope'] === 'some' ? array_values(array_map('intval', $data['cabinet_ids'] ?? [])) : null,
+            'cabinet_ids' => $ids,
             'note' => trim((string) ($data['note'] ?? '')) ?: null,
         ];
     }

@@ -8,18 +8,19 @@ use App\Models\CabinetSubtask;
 use App\Models\CabinetTask;
 use App\Models\Project;
 use App\Support\ProjectCopies;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * "สรุปงานรายโครงการ": each project's production % over time, against its plan. Nothing stores % by day, so it is worked
+ * "สรุปงานรายโครงการ": each project's production % over time. Nothing stores % by day, so it is worked
  * out again from when each Checklist item was ticked, by ProgressService's own rule: a Sub Task = ticked / items (one
  * without a Checklist: 0 until it was done), a Task = the average of its Sub Tasks, a cabinet = the average of its Tasks
  * (or 100 once built and packed), the project = the average of its cabinets. Today's point is the project's real
  * production_progress, so the line ends on the number the card shows. The cabinets and items are today's: work added
  * later counts as not done on the days before it came.
  *
- * Plan = a straight line from the start (start_date, else the day the project was made) to 100% on the due date.
+ * No plan line against the time used (2026-12-16): only the dates set say a project is late.
  */
 class ProductionCurve
 {
@@ -78,7 +79,7 @@ class ProductionCurve
     /**
      * Days are counted from the start. The x axis runs from the start to the later of today and the due date.
      *
-     * @return array{start: string, startLabel: string, endLabel: string, due: ?string, axisDays: int, todayDay: int, dueDay: ?int, actual: list<array{0: int, 1: int}>, planToday: ?int, gap: ?int, bars: list<int>, barDays: int, gain?: ?int}
+     * @return array{start: string, startLabel: string, endLabel: string, due: ?string, axisDays: int, todayDay: int, dueDay: ?int, actual: list<array{0: int, 1: int}>, bars: list<int>, barDays: int, gain?: ?int}
      */
     private function curve(Project $project, Collection $cabinets, Collection $tasks, Collection $subtasks, Collection $items, Carbon $today, ?int $since = null): array
     {
@@ -94,8 +95,6 @@ class ProductionCurve
         $atSince = $since === null ? null : array_pop($values);
         $actual = array_map(fn ($day, $value) => [$day, $day === $todayDay ? (int) $project->production_progress : $value], $days, $values);
 
-        $planToday = $dueDay === null ? null : ($dueDay <= 0 ? 100 : (int) round(min(1, $todayDay / $dueDay) * 100));
-
         $axisEnd = $due && $due->gt($today) ? $due : $today;
         [$bars, $barDays] = $this->bars($start, $todayDay, $cabinets, $tasks, $subtasks, $items);
 
@@ -108,8 +107,6 @@ class ProductionCurve
             'todayDay' => $todayDay,
             'dueDay' => $dueDay,
             'actual' => $actual,
-            'planToday' => $planToday,
-            'gap' => $planToday === null ? null : (int) $project->production_progress - $planToday,   // < 0: behind the plan
             'bars' => $bars,         // items ticked per bar, from the start to today
             'barDays' => $barDays,   // days a bar covers (1 = a day each)
             'gain' => $since === null ? null : (int) $project->production_progress - $atSince,   // how much the % rose since $since
@@ -147,7 +144,7 @@ class ProductionCurve
 
     private function dayAndMonth(Carbon $date): string
     {
-        return $date->day.' '.['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][$date->month - 1];
+        return ThaiDate::dayMonth($date);
     }
 
     /**

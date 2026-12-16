@@ -146,7 +146,7 @@ class PlanningBoard
             ->whereHas('cabinetTask.cabinet', fn ($c) => $c
                 ->when($projectIds !== null, fn ($c) => $c->whereIn('project_id', $projectIds))
                 ->whereHas('project', $onBoard))
-            ->with('cabinetTask.cabinet.project.boardStatus', 'cabinetTask.cabinet.project.boardLabels', 'cabinetTask.cabinet.project.assignees:id', 'cabinetTask.cabinet.project.followers:id', 'cabinetTask.cabinet.project.latestFat', 'cabinetTask.cabinet.boardStatus')
+            ->with('cabinetTask.cabinet.project.boardStatus', 'cabinetTask.cabinet.project.boardLabels', 'cabinetTask.cabinet.project.assignees:id', 'cabinetTask.cabinet.project.followers:id', 'cabinetTask.cabinet.project.fats', 'cabinetTask.cabinet.boardStatus')
             ->when($items, fn ($q) => $q->with('checklists'), fn ($q) => $q->withCount(['checklists',
                 'checklists as done_count' => fn ($c) => $c->where('is_completed', true),
                 'checklists as remark_count' => fn ($c) => $c->whereNotNull('remark')->where('remark', '!=', '')]))
@@ -164,7 +164,7 @@ class PlanningBoard
             ->when(! $builder, fn ($q) => $q->whereHas('assignees', fn ($a) => $a->whereKey($user->id)))
             ->when($projectIds !== null, fn ($q) => $q->whereIn('id', $projectIds))
             ->tap($onBoard)
-            ->with('boardStatus', 'boardLabels', 'assignees:id', 'followers:id', 'latestFat')->orderBy('id')->get();
+            ->with('boardStatus', 'boardLabels', 'assignees:id', 'followers:id', 'fats')->orderBy('id')->get();
 
         // แผนกจัดส่ง: open projects it has no Sub Task in but a delivery round sent to it (not PM's drafts) - its work on
         // งานจัดส่ง - so the calendars show those rounds too, marked as งานขนส่ง ('ship') to tell them from Sub Task work
@@ -174,7 +174,7 @@ class PlanningBoard
             ->whereHas('deliveries', fn ($d) => $d->where('status', '!=', ProjectDelivery::DRAFT)->where('pm_run', false))
             ->when($projectIds !== null, fn ($q) => $q->whereIn('id', $projectIds))
             ->tap($onBoard)
-            ->with('boardStatus', 'boardLabels', 'assignees:id', 'followers:id', 'latestFat')->orderBy('id')->get();
+            ->with('boardStatus', 'boardLabels', 'assignees:id', 'followers:id', 'fats')->orderBy('id')->get();
 
         $ids = $byProject->keys()->merge($empty->pluck('id'))->merge($ship->pluck('id'));
         $comments = $this->comments($ids, $user);

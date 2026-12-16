@@ -69,12 +69,6 @@ class DailyWork
         self::EVENT_NEW_CABINET => 'ของเข้า',
     ];
 
-    private const SHORT_DAY_NAMES = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-
-    private const DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-
-    private const SHORT_MONTH_NAMES = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
     /** dispatched and not finished: what a department holds */
     private const PENDING_ASSIGNMENT_STATUSES = [
         CabinetSubtask::ASSIGNMENT_ASSIGNED,
@@ -129,11 +123,30 @@ class DailyWork
         $newCabinets = $this->newCabinets($departmentIds, $shownDepartmentIds, $rangeStart, $rangeEnd);
         $pendingSubtasks = $this->pendingSubtasks($shownDepartmentIds, $byProject);
 
-        $receivedBetween = fn (Collection $subtasks, Carbon $start, Carbon $end) => $subtasks
-            ->filter(fn ($subtask) => $subtask->assigned_at->between($start, $end));
-        $completedBetween = fn (Collection $completions, Carbon $start, Carbon $end) => $completions
-            ->filter(fn ($completion) => $completion['completed']['at']->between($start, $end))
-            ->map(fn ($completion) => $completion['subtask']);
+        // asked for every project and every bar of its chart: each Sub Task's time read once, as whole seconds (the column's
+        // own precision), not a date object made again on every ask (2026-12-16: a quarter of สรุปงานรายโครงการ's build).
+        // Inclusive at both ends, as between(): a whole second t is in [start, end] when ceil(start) <= t <= floor(end).
+        $receivedAt = [];
+        $completedAt = [];
+        $within = fn (Carbon $start, Carbon $end) => [$start->getTimestamp() + ($start->micro > 0 ? 1 : 0), $end->getTimestamp()];
+        $receivedBetween = function (Collection $subtasks, Carbon $start, Carbon $end) use (&$receivedAt, $within) {
+            [$from, $to] = $within($start, $end);
+
+            return $subtasks->filter(function ($subtask) use (&$receivedAt, $from, $to) {
+                $at = $receivedAt[$subtask->id] ??= $subtask->assigned_at->getTimestamp();
+
+                return $at >= $from && $at <= $to;
+            });
+        };
+        $completedBetween = function (Collection $completions, Carbon $start, Carbon $end) use (&$completedAt, $within) {
+            [$from, $to] = $within($start, $end);
+
+            return $completions->filter(function ($completion) use (&$completedAt, $from, $to) {
+                $at = $completedAt[$completion['subtask']->id] ??= $completion['completed']['at']->getTimestamp();
+
+                return $at >= $from && $at <= $to;
+            })->map(fn ($completion) => $completion['subtask']);
+        };
 
         // each department's work, grouped once (not filtered again for every department)
         $receivedBy = $receivedSubtasks->groupBy('department_id');

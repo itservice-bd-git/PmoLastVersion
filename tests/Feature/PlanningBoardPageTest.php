@@ -62,7 +62,7 @@ class PlanningBoardPageTest extends TestCase
             $this->assertStringContainsString($needle, $html, "missing: $needle");
         }
         $this->assertStringContainsString("Alpine.data('planningBoard'", file_get_contents(resource_path('js/planning/index.js')), 'the component lives in the bundle');
-        $this->assertStringContainsString('registerPlanningBoard()', file_get_contents(resource_path('js/app.js')));
+        $this->assertStringContainsString("import('./planning')", file_get_contents(resource_path('js/app.js')), 'fetched on the Planning page only');
         $this->assertMatchesRegularExpression('#planning.{1,8}sync#', $html, 'edits go through the existing operations endpoint (@js escapes the slash)');
         $this->assertStringNotContainsString('__PMO__', $html, 'no embedded SPA / config script');
         $this->assertNotNull($res->headers->get('Server-Timing'));

@@ -24,7 +24,7 @@ export default function pmoBell(cfg) {
     return {
         cfg, feed: cfg.feed, open: false, tab: 'all', fresh: new Set(), urgentOpen: false,
         bubble: null, bubbleMore: 0, bubbleTimer: null, ringing: false,
-        seen: new Set(cfg.feed.urgent), known: new Map(items(cfg.feed).map((n) => [n.id, stamp(n)])), started: false,
+        tag: null, seen: new Set(cfg.feed.urgent), known: new Map(items(cfg.feed).map((n) => [n.id, stamp(n)])), started: false,
         init() {
             if (this.started) return;   // once per page, however init() is reached
             this.started = true;
@@ -82,8 +82,9 @@ export default function pmoBell(cfg) {
         },
         async refresh() {
             try {
-                const res = await fetch(cfg.url, { headers: { 'Accept': 'application/json' } });
-                if (res.ok) this.take(await res.json(), true);
+                const res = await fetch(cfg.url, { headers: { 'Accept': 'application/json', ...(this.tag ? { 'If-None-Match': this.tag } : {}) } });
+                if (res.status === 304) return;   // nothing new since the last ask
+                if (res.ok) { this.tag = res.headers.get('ETag'); this.take(await res.json(), true); }
             } catch (e) { /* offline: keep what we have */ }
         },
         take(feed, announce) {

@@ -10,6 +10,7 @@ use App\Services\DeliveryChecklist;
 use App\Services\DeliveryFlow;
 use App\Services\DeliveryWindow;
 use App\Support\EventStatuses;
+use App\Support\ThaiDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -126,8 +127,7 @@ class DeliveryController extends Controller
             ->orderBy('delivery_date')->orderBy('delivery_time')->get();
         $names = Cabinet::whereIn('id', $rounds->flatMap(fn ($d) => $d->cabinet_ids ?? [])->unique())->get(['id', 'mo_no', 'cabinet_name', 'cabinet_type', 'size', 'quantity'])->keyBy('id');
 
-        $short = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
-        $rows = $rounds->map(function ($d) use ($names, $today, $mon, $short) {
+        $rows = $rounds->map(function ($d) use ($names, $today, $mon) {
             $on = $d->firstDay()->copy()->max($mon);
             $row = $this->row($d, $names, $today);
 
@@ -147,19 +147,18 @@ class DeliveryController extends Controller
                 'manage' => route('deliveries.index', ['round' => $d->id]), 'done' => $done, 'next' => $next, 'stepsDone' => min(4, $row['step']['n'])];
         });
         // a day: the rounds still to do first (in the order they go), the delivered ones after, apart
-        $days = collect(range(0, 6))->map(function ($i) use ($mon, $short, $today, $rows) {
+        $days = collect(range(0, 6))->map(function ($i) use ($mon, $today, $rows) {
             $d = $mon->copy()->addDays($i);
             $mine = $rows->where('col', $i);
 
-            return ['date' => $d, 'short' => $short[$i], 'n' => $d->day, 'today' => $d->equalTo($today), 'past' => $d->lt($today),
+            return ['date' => $d, 'short' => ThaiDate::DAYS[$i], 'n' => $d->day, 'today' => $d->equalTo($today), 'past' => $d->lt($today),
                 'items' => $mine->where('done', false)->values()->all(), 'delivered' => $mine->where('done', true)->values()->all()];
         })->all();
-        $months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-        $label = ($mon->month === $sun->month ? $mon->day : $mon->day.' '.$months[$mon->month - 1]).'–'.$sun->day.' '.$months[$sun->month - 1].' '.($sun->year + 543);
+        $label = ($mon->month === $sun->month ? $mon->day : ThaiDate::dayMonth($mon)).'–'.ThaiDate::dayMonth($sun).' '.($sun->year + 543);
 
         return view('deliveries.week', [
             'days' => $days, 'label' => $label, 'offset' => $offset,
-            'todayText' => $today->betweenIncluded($mon, $sun) ? ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'][$today->dayOfWeekIso - 1].' '.$today->day.' '.$months[$today->month - 1] : null,
+            'todayText' => $today->betweenIncluded($mon, $sun) ? ThaiDate::dayLong($today).' '.ThaiDate::dayMonth($today) : null,
             // the states the week can be narrowed to, in the order the work goes, with how many rounds are in each
             'states' => collect([ProjectDelivery::WAITING, ProjectDelivery::SCHEDULED, ProjectDelivery::DEPARTED, ProjectDelivery::DELIVERED, ProjectDelivery::REJECTED])
                 ->map(fn ($k) => ['key' => $k, 'label' => ProjectDelivery::statusName($k), 'color' => EventStatuses::color('delivery', $k), 'n' => $rows->where('status', $k)->count()])->all(),
@@ -226,10 +225,9 @@ class DeliveryController extends Controller
             'cabinet_ids' => ['required', 'array', 'min:1'],
             'cabinet_ids.*' => ['integer'],
             'files' => ['nullable', 'array', 'max:'.ProjectDelivery::FILES_MAX],
-            'files.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
-        ], ['delivered_at.required' => 'ใส่วันที่และเวลาที่ส่งถึง', 'delivered_at.date_format' => 'วันที่ / เวลาส่งถึงไม่ถูกต้อง', 'invoice_no.max' => 'เลข IV ยาวได้ไม่เกิน 50 ตัวอักษร', 'cabinet_ids.required' => 'ติ๊กตู้ที่ส่งถึงอย่างน้อย 1 ตู้',
-            'files.max' => 'แนบได้ครั้งละไม่เกิน '.ProjectDelivery::FILES_MAX.' ไฟล์', 'files.*.max' => 'ไฟล์ :attribute ใหญ่เกิน 20 MB',
-            'files.*.mimes' => 'แนบได้เฉพาะ PDF, Word, Excel, รูปภาพ (JPG / PNG), DWG / DXF', 'files.*.uploaded' => 'อัปโหลดไฟล์ไม่สำเร็จ (ไฟล์อาจใหญ่เกินไป)'],
+            'files.*' => CommentAttachmentUploader::fileRule(),
+        ], ['delivered_at.required' => 'ใส่วันที่และเวลาที่ส่งถึง', 'delivered_at.date_format' => 'วันที่ / เวลาส่งถึงไม่ถูกต้อง', 'invoice_no.max' => 'เลข IV ยาวได้ไม่เกิน 50 ตัวอักษร', 'cabinet_ids.required' => 'ติ๊กตู้ที่ส่งถึงอย่างน้อย 1 ตู้']
+            + CommentAttachmentUploader::fileMessages(ProjectDelivery::FILES_MAX),
             ['files.*' => 'ที่แนบ']);
         // one field (วันที่ / เวลา) for the day and the time the flow takes apart; the IV number goes with it
         [$data['delivered_date'], $data['delivered_time']] = explode(' ', $data['delivered_at']);

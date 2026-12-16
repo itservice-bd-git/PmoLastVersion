@@ -88,16 +88,19 @@
                                 </template>
                                 <button type="button" x-show="canMoveDates(cur)" @click="openDates(cur)" class="res-btn" aria-haspopup="dialog">เลื่อน / แก้วัน</button>
                             </div>
-                            {{-- the latest FAT round; "ลง / แก้วัน FAT" opens หน้าโครงการ's own FAT window (openFat) --}}
+                            {{-- every FAT round (in rounds of a few cabinets, as the delivery); a round opens หน้าโครงการ's own FAT window on it (openFat) --}}
                             <div x-show="cur.fat || canFat(cur)" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                                <template x-if="cur.fat">
+                                <template x-for="f in (cur.fats && cur.fats.length ? cur.fats : (cur.fat ? [cur.fat] : []))" :key="'mf' + f.id">
                                     <span class="contents">
-                                        <span :class="fatTag(cur)" :style="'--c:' + fatColor(cur)">FAT</span>
-                                        <span x-show="!cur.fat.pending" class="font-semibold tabular-nums text-slate-700" x-text="fatRange(cur.fat) + (cur.fat.time ? ' · ' + cur.fat.time : '')"></span>
-                                        <span class="rounded-full px-2 font-bold" :class="fatPill(cur)" :style="'--c:' + fatColor(cur)" x-text="(cur.fat.round > 1 ? 'รอบที่ ' + cur.fat.round + ' · ' : '') + fatStatus(cur)"></span>
+                                        <span :class="fatTag(fatFor(cur, f))" :style="'--c:' + fatColor(fatFor(cur, f))">FAT</span>
+                                        <button type="button" :disabled="!canFat(cur)" @click="openFat(cur, f.id)" class="inline-flex items-center gap-1.5 rounded enabled:hover:underline" :title="canFat(cur) ? 'แก้วัน FAT รอบนี้' : ''">
+                                            <span x-show="!f.pending" class="font-semibold tabular-nums text-slate-700" x-text="fatRange(f) + (f.time ? ' · ' + f.time : '')"></span>
+                                            <span class="rounded-full px-2 font-bold" :class="fatPill(fatFor(cur, f))" :style="'--c:' + fatColor(fatFor(cur, f))"
+                                                  x-text="((cur.fats || []).length > 1 || f.round > 1 ? 'รอบที่ ' + f.round + (f.cabinets ? ' (' + f.cabinets.length + ' ตู้)' : '') + ' · ' : '') + fatStatus(fatFor(cur, f))"></span>
+                                        </button>
                                     </span>
                                 </template>
-                                <button type="button" x-show="canFat(cur)" @click="openFat(cur)" class="res-btn" aria-haspopup="dialog">ลง / แก้วัน FAT</button>
+                                <button type="button" x-show="canFat(cur)" @click="openFat(cur, cur.fat ? 'new' : null)" class="res-btn" aria-haspopup="dialog" x-text="cur.fat ? '+ นัด FAT รอบใหม่' : 'ลงวัน FAT'"></button>
                                 <button type="button" x-show="canFatResult(cur)" @click="openFatResult(cur)" class="res-btn" aria-haspopup="dialog" x-text="cur.fat && cur.fat.status !== 'scheduled' ? 'แก้ผล FAT' : 'บันทึกผล FAT'"></button>
                             </div>
                         </div>

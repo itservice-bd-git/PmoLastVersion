@@ -27,7 +27,9 @@
 
             <div class="min-w-0 space-y-4">
                 @php $canComments = auth()->user()->allows('data.comments'); @endphp
-                <div class="tabs" role="tablist" aria-label="ส่วนของโครงการ">
+                {{-- the tabs, and at their right แก้ไขโครงการ + ··· (as แก้ไขตู้ on the cabinet page, 2026-12-15) --}}
+                <div class="flex items-center gap-2">
+                <div class="tabs min-w-0 flex-1" role="tablist" aria-label="ส่วนของโครงการ">
                     <button type="button" @click="tab = 'info'" role="tab" :aria-selected="(tab === 'info').toString()" class="tab">ภาพรวม</button>
                     @if ($canComments)
                     {{-- the number: comments others wrote since this person last opened the tab (CommentReads); opening it reads them --}}
@@ -40,6 +42,27 @@
                     </button>
                     <button type="button" @click="tab = 'activity'" role="tab" :aria-selected="(tab === 'activity').toString()" class="tab">ประวัติการแก้ไข</button>
                     @endif
+                </div>
+                    @editplan
+                    <a href="{{ route('projects.edit', $project) }}" class="btn btn-secondary">แก้ไขโครงการ</a>
+                    {{-- the rest of the actions; deleting moves the whole project to the trash, so it sits last --}}
+                    <div class="relative" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape="menu = false">
+                        <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="true" aria-label="เมนูเพิ่มเติม"
+                                class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                        </button>
+                        <div x-show="menu" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl">
+                            @if (! $project->isLocked() && $project->due_date)
+                                <button type="button" @click="menu = false; tab = 'info'; $nextTick(() => $dispatch('open-modal', 'project-dates'))" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">เลื่อน / แก้วันโครงการ</button>
+                                <div class="my-1 h-px bg-slate-100"></div>
+                            @endif
+                            <form method="POST" action="{{ route('projects.destroy', $project) }}" data-confirm="ลบโครงการ {{ $project->project_no }}?" data-confirm-body="ตู้และงานทั้งหมดใต้โครงการจะย้ายไปถังขยะ Admin / PM กู้คืนได้" data-confirm-ok="ลบโครงการ" data-confirm-type="{{ $project->project_no }}">
+                                @csrf @method('DELETE')
+                                <button class="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 hover:bg-red-50">ลบโครงการ</button>
+                            </form>
+                        </div>
+                    </div>
+                    @endeditplan
                 </div>
 
                 <div x-show="tab === 'info'" role="tabpanel">
@@ -71,15 +94,19 @@
             @csrf
             <h3 class="text-base font-semibold text-slate-900 mb-4">เพิ่มตู้</h3>
             <div class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-[1fr_6rem] gap-3">
                     <div>
-                        <x-input-label value="เลข MO" />
-                        <x-text-input name="mo_no" class="mt-1 block w-full" required />
+                        <x-input-label for="add-cab-mo" value="เลข MO" />
+                        <x-text-input id="add-cab-mo" name="mo_no" class="mt-1 block w-full" required />
                     </div>
                     <div>
-                        <x-input-label value="ชื่อตู้" />
-                        <x-text-input name="cabinet_name" class="mt-1 block w-full" required />
+                        <x-input-label for="add-cab-count" value="จำนวนตู้" />
+                        <x-text-input id="add-cab-count" type="number" name="unit_count" value="1" min="1" max="50" step="1" class="mt-1 block w-full text-right" required />
                     </div>
+                </div>
+                <div>
+                    <x-input-label for="add-cab-name" value="ชื่อตู้" />
+                    <x-text-input id="add-cab-name" name="cabinet_name" class="mt-1 block w-full" required />
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -123,37 +150,37 @@
         </form>
     </x-modal>
 
-    <!-- Modals: Copy Cabinet -->
-    @foreach ($project->cabinets as $cabinet)
-        <x-modal panel :name="'copy-cabinet-'.$cabinet->id" :show="old('source_cabinet_id') == $cabinet->id">
-            <form method="POST" action="{{ route('cabinets.copy', $cabinet) }}" class="p-6">
-                @csrf
-                <input type="hidden" name="source_cabinet_id" value="{{ $cabinet->id }}">
-                <h3 class="text-base font-semibold text-slate-900 mb-1">คัดลอกตู้ — {{ $cabinet->mo_no }}</h3>
-                <p class="text-xs text-slate-500 mb-4">ระบบจะคัดลอก Task/Sub Task/Checklist ทั้งหมดของตู้นี้ไปเป็นตู้ใหม่ (ไม่รวมวันที่ ความคืบหน้า และไฟล์แนบ)</p>
-                <div class="space-y-4">
-                    <div>
-                        <x-input-label value="เลข MO ใหม่" />
-                        <x-text-input name="mo_no"
-                                      value="{{ old('source_cabinet_id') == $cabinet->id ? old('mo_no') : '' }}"
-                                      class="mt-1 block w-full" required />
-                        @if (old('source_cabinet_id') == $cabinet->id)
-                            <x-input-error :messages="$errors->get('mo_no')" class="mt-1" />
-                        @endif
-                    </div>
-                    <div>
-                        <x-input-label value="ชื่อตู้" />
-                        <x-text-input name="cabinet_name"
-                                      value="{{ old('source_cabinet_id') == $cabinet->id ? old('cabinet_name') : $cabinet->cabinet_name }}"
-                                      class="mt-1 block w-full" required />
-                    </div>
+    <!-- Modal: Copy Cabinet - one window for every cabinet; the row's menu sends its id (pmo-copy-cabinet) -->
+    @php
+        $copyCabs = $project->cabinets->mapWithKeys(fn ($c) => [$c->id => ['id' => $c->id, 'mo' => $c->mo_no, 'name' => $c->cabinet_name]]);
+        $copyOld = old('source_cabinet_id') ? $copyCabs->get((int) old('source_cabinet_id')) : null;
+    @endphp
+    <x-modal panel name="copy-cabinet" :show="(bool) $copyOld">
+        <form method="POST" :action="url.replace('__C__', c.id)" class="p-6"
+              x-data="{ cabs: @js($copyCabs), c: @js($copyOld ?? ['id' => 0, 'mo' => '', 'name' => '']), url: @js(route('cabinets.copy', ['cabinet' => '__C__'])), mo: @js($copyOld ? old('mo_no') : ''), name: @js($copyOld ? old('cabinet_name') : '') }"
+              @pmo-copy-cabinet.window="c = cabs[$event.detail]; mo = ''; name = c.name; $dispatch('open-modal', 'copy-cabinet')">
+            @csrf
+            <input type="hidden" name="source_cabinet_id" :value="c.id">
+            <h3 class="text-base font-semibold text-slate-900 mb-1">คัดลอกตู้ — <span x-text="c.mo"></span></h3>
+            <p class="text-xs text-slate-500 mb-4">ระบบจะคัดลอก Task/Sub Task/Checklist ทั้งหมดของตู้นี้ไปเป็นตู้ใหม่ (ไม่รวมวันที่ ความคืบหน้า และไฟล์แนบ)</p>
+            <div class="space-y-4">
+                <div>
+                    <x-input-label value="เลข MO ใหม่" />
+                    <x-text-input name="mo_no" x-model="mo" class="mt-1 block w-full" required />
+                    @if ($copyOld)
+                        <x-input-error :messages="$errors->get('mo_no')" class="mt-1" />
+                    @endif
                 </div>
-                <div class="panel-foot mt-6 flex justify-end gap-3">
-                    <button type="button" x-data @click="$dispatch('close-modal', 'copy-cabinet-{{ $cabinet->id }}')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
-                    <button type="submit" class="btn btn-primary">คัดลอกตู้</button>
+                <div>
+                    <x-input-label value="ชื่อตู้" />
+                    <x-text-input name="cabinet_name" x-model="name" class="mt-1 block w-full" required />
                 </div>
-            </form>
-        </x-modal>
-    @endforeach
+            </div>
+            <div class="panel-foot mt-6 flex justify-end gap-3">
+                <button type="button" @click="$dispatch('close-modal', 'copy-cabinet')" class="px-4 py-2 text-sm font-medium text-slate-600">ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">คัดลอกตู้</button>
+            </div>
+        </form>
+    </x-modal>
 
 </x-app-layout>

@@ -5,6 +5,8 @@ namespace App\Models\Concerns;
 /** Project: progress, cabinet summary, risk and days left, as computed attributes. */
 trait ProjectProgress
 {
+    use DaysToDue;
+
     public function getTaskProgressAttribute(): int
     {
         if (array_key_exists('project_tasks_avg_progress', $this->attributes)) {
@@ -62,17 +64,5 @@ trait ProjectProgress
         }
 
         return 'on_track';
-    }
-
-    /**
-     * Calendar days left until due_date (negative = overdue by that many days).
-     */
-    public function getDaysRemainingAttribute(): ?int
-    {
-        if (! $this->due_date) {
-            return null;
-        }
-
-        return (int) now()->startOfDay()->diffInDays($this->due_date, false);
     }
 }

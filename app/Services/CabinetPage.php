@@ -21,6 +21,7 @@ class CabinetPage
         private ProjectDates $dates,
         private ProjectPage $projectPage,
         private WorkingDaysCalculator $workingDays,
+        private CabinetParts $parts,
     ) {}
 
     public function build(Cabinet $cabinet, User $user): array
@@ -30,7 +31,7 @@ class CabinetPage
         // every list's statuses in one read, not one per Sub Task (CabinetController loaded the lists)
         $this->editor->preload($subtasks->flatMap(fn ($s) => $s->relationLoaded('checklists') ? $s->checklists : collect()));
         try {
-            return $this->handoff->forCabinet($cabinet->id, $subtasks, fn () => $this->data($cabinet, $subtasks, $canPair));
+            return $this->handoff->forCabinet($cabinet->id, $subtasks, fn () => $this->data($cabinet, $subtasks, $canPair) + ['parts' => $this->parts->build($cabinet, $user)]);
         } finally {
             $this->editor->forget();
         }

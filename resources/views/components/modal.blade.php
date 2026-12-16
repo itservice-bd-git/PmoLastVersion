@@ -5,6 +5,8 @@
     // a panel from the right, as the app's other panels (FAT, การจัดส่ง, งานจัดส่ง): the same events, Esc, focus and
     // page lock as the window; full screen on a phone. A short confirmation stays a window.
     'panel' => false,
+    // the content is built the first time it opens (then kept, with what was typed): for a page with a window per row
+    'lazy' => false,
 ])
 
 @php
@@ -21,6 +23,7 @@ $panelWidth = ['sm' => 'max-w-md', 'md' => 'max-w-lg', 'lg' => 'max-w-xl', 'xl' 
 <div
     x-data="{
         show: @js($show),
+        opened: @js($show),
         focusables() {
             // All focusable element types...
             let selector = 'a, button, input:not([type=\'hidden\']), textarea, select, details, [tabindex]:not([tabindex=\'-1\'])'
@@ -37,6 +40,7 @@ $panelWidth = ['sm' => 'max-w-md', 'md' => 'max-w-lg', 'lg' => 'max-w-xl', 'xl' 
     }"
     x-init="$watch('show', value => {
         if (value) {
+            opened = true;
             document.body.classList.add('overflow-y-hidden');
             {{ $attributes->has('focusable') ? 'setTimeout(() => firstFocusable().focus(), 100)' : ($panel ? '$nextTick(() => $refs.closePanel && $refs.closePanel.focus({ preventScroll: true }))' : '') }}
         } else {
@@ -71,7 +75,11 @@ $panelWidth = ['sm' => 'max-w-md', 'md' => 'max-w-lg', 'lg' => 'max-w-xl', 'xl' 
             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain break-words">
-            {{ $slot }}
+            @if ($lazy)
+                <template x-if="opened"><div>{{ $slot }}</div></template>
+            @else
+                {{ $slot }}
+            @endif
         </div>
     </div>
     @else

@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectDelivery;
 use App\Models\User;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -18,10 +19,6 @@ use Illuminate\Support\Collection;
  */
 class CeoOverview
 {
-    private const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-    private const DAYS = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
-
     /** Next month's projects made less than this (%) are the ones to push. */
     private const LOW_PROGRESS = 30;
 
@@ -59,7 +56,7 @@ class CeoOverview
             $list = $due->filter(fn ($p) => $p->due_date->isSameMonth($m));
             $open = $list->where('status', '!=', Project::STATUS_COMPLETED);
 
-            return ['label' => self::MONTHS[$m->month - 1], 'current' => $m->isSameMonth($today), 'next' => $m->isSameMonth($today->copy()->addMonthNoOverflow()),
+            return ['label' => ThaiDate::month($m), 'current' => $m->isSameMonth($today), 'next' => $m->isSameMonth($today->copy()->addMonthNoOverflow()),
                 'projects' => $list->count(), 'value' => $money ? (float) $list->sum('contract_value') : null,
                 'closed' => $money ? (float) $list->where('status', Project::STATUS_COMPLETED)->sum('contract_value') : null,
                 'progress' => $open->isEmpty() ? null : (int) round($open->avg(fn ($p) => $p->production_progress))];
@@ -73,7 +70,7 @@ class CeoOverview
         $low = $nextList->filter(fn ($p) => $p->production_progress < self::LOW_PROGRESS);
         $firstWeek = $nextList->filter(fn ($p) => $p->due_date->day <= 7);
         $focus = [
-            'month' => self::MONTHS[$next->month - 1], 'projects' => $nextList->count(), 'value' => $value($nextList),
+            'month' => ThaiDate::month($next), 'projects' => $nextList->count(), 'value' => $value($nextList),
             'progress' => $nextList->isEmpty() ? 0 : (int) round($nextList->avg(fn ($p) => $p->production_progress)),
             'low' => $low->count(), 'lowValue' => $value($low), 'lowLimit' => self::LOW_PROGRESS,
             'bands' => [
@@ -86,7 +83,7 @@ class CeoOverview
                 'progress' => $firstWeek->isEmpty() ? 0 : (int) round($firstWeek->avg(fn ($p) => $p->production_progress))],
             'top' => $nextList->sortByDesc(fn ($p) => $money ? (float) $p->contract_value : -$p->production_progress)->take(5)->map(fn (Project $p) => [
                 'no' => $p->project_no, 'name' => $p->project_name, 'customer' => $this->customer($p->customer_name), 'url' => route('projects.show', $p),
-                'due' => $p->due_date->day.' '.self::MONTHS[$p->due_date->month - 1], 'progress' => $p->production_progress,
+                'due' => ThaiDate::dayMonth($p->due_date), 'progress' => $p->production_progress,
                 'value' => $money ? (float) $p->contract_value : null,
             ])->values()->all(),
         ];
@@ -115,7 +112,7 @@ class CeoOverview
             'backlog' => ['value' => $value($active), 'projects' => $active->count(), 'valued' => $active->whereNotNull('contract_value')->where('contract_value', '>', 0)->count()],
             'months' => $months->all(),
             'onTime' => ['rounds' => $delivered->count(), 'onTime' => $onTime->count(),
-                'rate' => $delivered->isEmpty() ? null : (int) round($onTime->count() / $delivered->count() * 100), 'month' => self::MONTHS[$today->month - 1]],
+                'rate' => $delivered->isEmpty() ? null : (int) round($onTime->count() / $delivered->count() * 100), 'month' => ThaiDate::month($today)],
             'late' => ['projects' => $late->count(), 'value' => $value($late), 'rows' => $lateRows->all()],
             'closable' => ['projects' => $closable->count(), 'value' => $money ? (float) $closable->sum('value') : null, 'rows' => $closable->all(),
                 'leftProjects' => $late->count() - $closable->count(), 'leftValue' => $money ? (float) ($lateRows->sum('value') - $closable->sum('value')) : null],
@@ -199,6 +196,6 @@ class CeoOverview
     /** Day name and date for a heading ("จ. 23 พ.ย."). */
     public static function short(Carbon $d): string
     {
-        return self::DAYS[$d->dayOfWeekIso - 1].' '.$d->day.' '.self::MONTHS[$d->month - 1];
+        return ThaiDate::day($d).' '.ThaiDate::dayMonth($d);
     }
 }

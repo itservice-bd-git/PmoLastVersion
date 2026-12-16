@@ -13,6 +13,20 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+        {{-- Chrome / Edge fetch a page ahead when the pointer rests on its link (~200 ms), so the click opens it at once.
+             Only this app's links; downloads, exports, new tabs and log out stay out, and the server refuses any page that
+             is not just a view (App\Http\Middleware\PrefetchGuard). Other browsers ignore it. --}}
+        @php($pfBase = rtrim(parse_url(url('/'), PHP_URL_PATH) ?? '', '/'))
+        <script type="speculationrules">{!! json_encode(['prefetch' => [[
+            'source' => 'document',
+            'where' => ['and' => [
+                ['href_matches' => $pfBase.'/*'],
+                ['not' => ['href_matches' => [$pfBase.'/logout', $pfBase.'/*export*', $pfBase.'/*download*', $pfBase.'/storage/*', $pfBase.'/build/*']]],
+                ['not' => ['selector_matches' => '[download], [target=_blank], [data-no-prefetch]']],
+            ]],
+            'eagerness' => 'moderate',
+        ]]], JSON_UNESCAPED_SLASHES) !!}</script>
+
         {{-- Restore the desktop sidebar's collapsed/expanded state before first paint
              (classic dark-mode-style FOUC fix) - a deferred Alpine mount would otherwise
              show the sidebar expanded for a moment before snapping to collapsed. Synced

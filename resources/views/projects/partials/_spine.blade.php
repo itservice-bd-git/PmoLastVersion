@@ -60,8 +60,6 @@
         $canFinance && $project->contract_value !== null ? ['รวม VAT 7%', $baht($project->contractValueWithVat()), 'tabular-nums text-ae-navy'] : null,
         $canFinance ? ['Margin', $project->margin !== null ? $baht($project->margin).($project->marginPercent() !== null ? ' · '.$project->marginPercent().' %' : '') : null, 'tabular-nums'] : null,
     ]));
-    $risk = ['on_track' => ['ทันตามเวลา', 'bg-emerald-50 text-emerald-800', 'bg-emerald-500'], 'watch' => ['เฝ้าระวัง', 'bg-orange-50 text-orange-800', 'bg-orange-500'],
-        'behind' => ['ช้ากว่าเวลา', 'bg-red-50 text-red-800', 'bg-red-500']][$s['pace'] ?? ''] ?? null;
     $following = $followers->contains('id', auth()->id());
     // who follows it, said by team: the team's people (source sales) as the ทีม's name, then whoever pressed ติดตาม themselves
     $own = $followers->reject(fn ($u) => $u->pivot?->source === \App\Services\ProjectFollowers::SALES);
@@ -81,9 +79,6 @@
         <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
             <x-project-status :status="$project->status" />
             <x-priority-flag :priority="$project->priority" />
-            @if ($risk)
-                <span class="badge gap-1.5 {{ $risk[1] }}"><span class="h-1.5 w-1.5 rounded-full {{ $risk[2] }}"></span>{{ $risk[0] }}</span>
-            @endif
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             {{-- "ติดตามโครงการ": anyone who sees the project (ProjectFollowers); its ทีม's people follow it already. Who follows it:
@@ -97,35 +92,16 @@
                     @if ($followText)<span class="tabular-nums">· {{ $followText }}</span>@endif
                 </button>
             </form>
-            @editplan
-            <a href="{{ route('projects.edit', $project) }}" class="btn btn-secondary btn-sm h-10 sm:h-9">แก้ไขโครงการ</a>
-            {{-- the rest of the actions; deleting moves the whole project to the trash, so it sits last --}}
-            <div class="relative" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape="menu = false">
-                <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="true" aria-label="เมนูเพิ่มเติม"
-                        class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 sm:h-9 sm:w-9">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-                </button>
-                <div x-show="menu" x-cloak x-transition.opacity class="absolute left-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl">
-                    @if (! $project->isLocked() && $project->due_date)
-                        <button type="button" @click="menu = false; tab = 'info'; $nextTick(() => $dispatch('open-modal', 'project-dates'))" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">เลื่อน / แก้วันโครงการ</button>
-                        <div class="my-1 h-px bg-slate-100"></div>
-                    @endif
-                    <form method="POST" action="{{ route('projects.destroy', $project) }}" data-confirm="ลบโครงการ {{ $project->project_no }}?" data-confirm-body="ตู้และงานทั้งหมดใต้โครงการจะย้ายไปถังขยะ Admin / PM กู้คืนได้" data-confirm-ok="ลบโครงการ" data-confirm-type="{{ $project->project_no }}">
-                        @csrf @method('DELETE')
-                        <button class="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 hover:bg-red-50">ลบโครงการ</button>
-                    </form>
-                </div>
-            </div>
-            @endeditplan
         </div>
     </section>
 
-    {{-- ข้อมูลโครงการ: every field, open --}}
+    {{-- ข้อมูลโครงการ: every field, open; one label width in every list here (7rem: the longest, มูลค่างาน (ก่อน VAT), on one line), so the
+         values make one straight column down the panel --}}
     <section aria-label="ข้อมูลโครงการ" class="p-4">
         <h2 class="text-base font-semibold text-ae-navy">ข้อมูลโครงการ</h2>
         @foreach ($groups as $title => $rows)
             <h3 class="mt-3 text-xs font-semibold text-slate-500">{{ $title }}</h3>
-            <dl class="mt-0.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
+            <dl class="mt-0.5 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 text-sm">
                 @foreach ($rows as [$label, $value, $class])
                     <dt class="border-b border-slate-100 py-1.5 text-xs leading-5 text-slate-600">{{ $label }}</dt>
                     <dd class="min-w-0 break-words border-b border-slate-100 py-1.5 {{ $value === null ? 'text-slate-500' : 'font-semibold text-slate-900 '.$class }}">{!! $value ?? 'ยังไม่ระบุ' !!}</dd>
@@ -137,7 +113,7 @@
     {{-- สัญญาและการเงิน, the warranty and the description: longer words get the whole width --}}
     <section aria-label="สัญญาและการเงิน" class="p-4">
         <h2 class="text-base font-semibold text-ae-navy">สัญญาและการเงิน</h2>
-        <dl class="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
+        <dl class="mt-1.5 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 text-sm">
             @foreach ($money as [$label, $value, $class])
                 <dt class="border-b border-slate-100 py-1.5 text-xs leading-5 text-slate-600">{{ $label }}</dt>
                 <dd class="min-w-0 break-words border-b border-slate-100 py-1.5 {{ $value === null ? 'text-slate-500' : 'font-semibold text-slate-900 '.$class }}">{!! $value ?? 'ยังไม่ระบุ' !!}</dd>

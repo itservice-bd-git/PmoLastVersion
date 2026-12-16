@@ -7,6 +7,7 @@ use App\Models\CabinetChecklist;
 use App\Models\CabinetSubtask;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\ThaiDate;
 use Illuminate\Support\Carbon;
 
 /**
@@ -20,10 +21,6 @@ use Illuminate\Support\Carbon;
  */
 class WeekProgress
 {
-    private const DAY_SHORT = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
-
-    private const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
     public function __construct(private PmWeek $pmWeek) {}
 
     /** @param int $offset 0 = this week, -1 = last week (no later: a week to come has done nothing yet) */
@@ -45,18 +42,33 @@ class WeekProgress
                 'cabinets.tasks.subtasks.checklists:id,cabinet_subtask_id,name,is_completed,completed_at'])
             ->get();
 
-        // each item's tick time read once (cabinetAt asks it for every cabinet twice: a date object each time was most of the build)
-        $this->tickedAt = [];
+        // each item read once - ticked or not, when (unix time), its delivery step: cabinetAt asks for every cabinet twice and
+        // the rows again, and a cast / date object / name match on every ask was most of the build (2026-12-14, 2026-12-16)
+        $this->items = [];
         foreach ($projects->flatMap->cabinets->flatMap->tasks->flatMap->subtasks->flatMap->checklists as $i) {
             $raw = $i->getAttributes()['completed_at'] ?? null;
-            $this->tickedAt[$i->id] = $raw === null || $raw === '' ? null : $i->completed_at->getTimestamp();
+            $this->items[$i->id] = [
+                'done' => (bool) $i->is_completed,
+                'at' => $raw === null || $raw === '' ? null : $i->completed_at->getTimestamp(),
+                'step' => DeliveryChecklist::stepOf($i->name),
+            ];
         }
+        // ticked in [from, until): whole seconds, so from rounds up and until too (until may be "now", with its microseconds)
+        $fromAt = $from->getTimestamp() + ($from->micro > 0 ? 1 : 0);
+        $untilAt = $until->getTimestamp() + ($until->micro > 0 ? 1 : 0);
 
-        $rows = $projects->map(function (Project $p) use ($cards, $from, $until) {
+        $rows = $projects->map(function (Project $p) use ($cards, $from, $until, $fromAt, $untilAt) {
             $card = $cards[$p->id];
             $cabs = $p->cabinets;
             $items = $cabs->flatMap->tasks->flatMap(fn ($t) => $t->subtasks->flatMap(fn (CabinetSubtask $s) => $s->checklists->each->setRelation('subtask', $s)));
-            $ticked = $items->filter(fn (CabinetChecklist $c) => $c->is_completed && $c->completed_at && $c->completed_at->gte($from) && $c->completed_at->lt($until));
+            $ticked = $items->filter(function (CabinetChecklist $c) use ($fromAt, $untilAt) {
+                $i = $this->items[$c->id];
+
+                return $i['done'] && $i['at'] !== null && $i['at'] >= $fromAt && $i['at'] < $untilAt;
+            });
+            // by id: intersect() on these compares whole models as JSON, their Sub Task and its list included
+            // (2026-12-14: ~30 s for the 32 projects of a week)
+            $tickedIds = $ticked->pluck('id')->flip();
             $before = $cabs->mapWithKeys(fn (Cabinet $c) => [$c->id => $this->cabinetAt($c, $from)]);
             $after = $cabs->mapWithKeys(fn (Cabinet $c) => [$c->id => $this->cabinetAt($c, $until)]);
             $start = $cabs->isEmpty() ? 0 : (int) round($before->avg());
@@ -74,16 +86,13 @@ class WeekProgress
                 'cabinets' => $cabs->count(), 'cabinetsMade' => $after->filter(fn ($v) => $v >= 100)->count(),
                 'departments' => $ticked->groupBy(fn ($c) => $c->subtask->department?->name ?? 'ยังไม่จ่ายงาน')->map->count()->sortDesc()->take(3)->all(),
                 // opened in place on the row: each cabinet, what was done in it this week (by Task) and what is left
-                'cabinetList' => $cabs->sortBy('sequence')->values()->map(function (Cabinet $c) use ($before, $after, $ticked) {
+                'cabinetList' => $cabs->sortBy('sequence')->values()->map(function (Cabinet $c) use ($before, $after, $tickedIds) {
                     $mine = fn ($t) => $t->subtasks->flatMap->checklists;
-                    // by id: intersect() on these compares whole models as JSON, their Sub Task and its list included
-                    // (2026-12-14: ~30 s for the 32 projects of a week)
-                    $tickedIds = $ticked->pluck('id')->flip();
 
                     return [
-                        'mo' => $c->mo_no ?: '-', 'name' => $c->cabinet_name, 'start' => $before[$c->id], 'now' => $after[$c->id],
+                        'mo' => $c->mo_label ?: '-', 'name' => $c->cabinet_name, 'start' => $before[$c->id], 'now' => $after[$c->id],
                         'done' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->filter(fn ($i) => isset($tickedIds[$i->id]))->count()])->filter()->all(),
-                        'left' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->where('is_completed', false)->count()])->filter()->all(),
+                        'left' => $c->tasks->sortBy('sequence')->mapWithKeys(fn ($t) => [$t->name => $mine($t)->filter(fn ($i) => ! $this->items[$i->id]['done'])->count()])->filter()->all(),
                     ];
                 })->all(),
             ];
@@ -104,7 +113,7 @@ class WeekProgress
             'sentence' => $sentence,
             'still' => $rows->reject(fn ($r) => $r['added'] > 0 || $r['ticks'] > 0)->map(fn ($r) => $r['no'])->values()->all(),
             'label' => $this->short($from).' – '.$this->short($from->copy()->addDays(6)),
-            'span' => $offset === 0 ? 'จ. '.$this->short($from).' ถึงวันนี้ '.self::DAY_SHORT[$last->dayOfWeekIso - 1].' '.$this->short($last).' '.$now->format('H:i').' น.' : 'ทั้งสัปดาห์ จ. – อา.',
+            'span' => $offset === 0 ? 'จ. '.$this->short($from).' ถึงวันนี้ '.ThaiDate::day($last).' '.$this->short($last).' '.$now->format('H:i').' น.' : 'ทั้งสัปดาห์ จ. – อา.',
             'rows' => $rows->all(),
             'totals' => [
                 'projects' => $rows->count(),
@@ -118,32 +127,48 @@ class WeekProgress
         ];
     }
 
-    /** A cabinet's production % at $at, by ProgressService's rollup over what was ticked before it. */
-    /** @var array<int, int|null> checklist item id => when it was ticked (unix time), null = no time */
-    private array $tickedAt = [];
+    /** @var array<int, array{done: bool, at: int|null, step: string|null}> checklist item id => ticked, when (unix time, null = no time), delivery step */
+    private array $items = [];
 
+    /**
+     * A cabinet's production % at $at, by ProgressService's rollup over what was ticked before it. Plain loops over the
+     * loaded rows, one pass: it runs twice for every cabinet of the week, thousands of items each time (2026-12-16).
+     */
     private function cabinetAt(Cabinet $c, Carbon $at): int
     {
         $atTime = $at->getTimestamp();
-        $doneBy = fn (CabinetChecklist $i) => $i->is_completed && (($t = $this->tickedAt[$i->id] ?? null) === null || $t < $atTime);
-        $tasks = $c->tasks->map(function ($t) use ($at, $doneBy) {
-            $subs = $t->subtasks->map(function (CabinetSubtask $s) use ($at, $doneBy) {
-                if ($s->checklists->isNotEmpty()) {
-                    return (int) round($s->checklists->filter($doneBy)->count() / $s->checklists->count() * 100);
+        $after = [DeliveryChecklist::BILL, DeliveryChecklist::DEPART, DeliveryChecklist::DELIVER];
+        $packed = null;          // the first packing item: done by then or not
+        $restDone = true;        // every item done by then, the delivery steps after packing aside
+        $tasks = [];
+        foreach ($c->tasks as $t) {
+            $subs = [];
+            foreach ($t->subtasks as $s) {
+                if ($s->checklists->isEmpty()) {
+                    $subs[] = $s->completed_at && $s->completed_at->gte($at) ? 0 : (int) $s->progress;
+
+                    continue;
                 }
-
-                return $s->completed_at && $s->completed_at->gte($at) ? 0 : (int) $s->progress;
-            });
-
-            return $subs->isEmpty() ? 0 : (int) round($subs->avg());
-        });
-        $progress = $tasks->isEmpty() ? 0 : (int) round($tasks->avg());
+                $done = 0;
+                foreach ($s->checklists as $i) {
+                    $item = $this->items[$i->id];
+                    $isDone = $item['done'] && ($item['at'] === null || $item['at'] < $atTime);
+                    $done += $isDone ? 1 : 0;
+                    if ($packed === null && $item['step'] === DeliveryChecklist::PACK) {
+                        $packed = $isDone;
+                    }
+                    if (! $isDone && ! in_array($item['step'], $after, true)) {
+                        $restDone = false;
+                    }
+                }
+                $subs[] = (int) round($done / $s->checklists->count() * 100);
+            }
+            $tasks[] = $subs === [] ? 0 : (int) round(array_sum($subs) / count($subs));
+        }
+        $progress = $tasks === [] ? 0 : (int) round(array_sum($tasks) / count($tasks));
 
         // built and packed (ProgressService::builtAndPacked): every item ticked but the delivery steps after packing
-        $items = $c->tasks->flatMap->subtasks->flatMap->checklists->map(fn ($i) => [DeliveryChecklist::stepOf($i->name), $doneBy($i)]);
-        $packed = $items->first(fn ($i) => $i[0] === DeliveryChecklist::PACK);
-        if ($progress < 100 && $packed && $packed[1]
-            && $items->every(fn ($i) => $i[1] || in_array($i[0], [DeliveryChecklist::BILL, DeliveryChecklist::DEPART, DeliveryChecklist::DELIVER], true))) {
+        if ($progress < 100 && $packed && $restDone) {
             $progress = 100;
         }
 
@@ -152,6 +177,6 @@ class WeekProgress
 
     private function short(Carbon $d): string
     {
-        return $d->day.' '.self::MONTHS[$d->month - 1];
+        return ThaiDate::dayMonth($d);
     }
 }

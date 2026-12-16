@@ -148,7 +148,7 @@ class SharedChecklist
      */
     public function copyTicked(CabinetChecklist $copy, bool $done, ?User $user): ?CabinetChecklist
     {
-        $source = $copy->source_checklist_id ? CabinetChecklist::with('subtask.cabinetTask.cabinet', 'subtask.department')->find($copy->source_checklist_id) : null;
+        $source = $copy->source_checklist_id ? CabinetChecklist::with('subtask.cabinetTask.cabinet', 'subtask.department')->lockForUpdate()->find($copy->source_checklist_id) : null;   // held: its cabinet is (ProgressService), read as it is now
         if (! $source || (bool) $source->is_completed === $done) {
             return null;
         }

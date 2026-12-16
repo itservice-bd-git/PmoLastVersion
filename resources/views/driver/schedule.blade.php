@@ -4,7 +4,7 @@
      one looking's own work; a name picked is remembered on this phone. Big targets: gloves, sunlight. --}}
 @php
     $go = fn (string $m) => request()->fullUrlWithQuery(['m' => $m]);
-    $weekdays = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+    $weekdays = \App\Support\ThaiDate::DAYS;
 @endphp
 <x-app-layout>
     <x-slot name="header">
@@ -66,7 +66,7 @@
                     <template x-for="d in days" :key="d.date">
                         <button type="button" @click="day = d.date" :aria-pressed="(day === d.date).toString()"
                                 :aria-label="d.label + (jobsOn(d).length ? ' มีงาน ' + jobsOn(d).length + ' รอบ' : ' ไม่มีงาน')"
-                                class="relative flex min-h-[3.5rem] flex-col items-stretch gap-1 border-b border-r border-slate-100 p-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:min-h-[6.5rem] sm:p-1.5 [&:nth-child(7n)]:border-r-0"
+                                class="relative flex min-h-[3.5rem] flex-col items-stretch gap-1 border-b border-r border-slate-100 p-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:min-h-[8.5rem] sm:p-1.5 [&:nth-child(7n)]:border-r-0"
                                 :class="[day === d.date ? 'bg-teal-50 ring-2 ring-inset ring-teal-600' : 'hover:bg-slate-50', d.inMonth ? '' : 'bg-slate-50/70']">
                             <span class="flex items-center justify-center sm:justify-start">
                                 <span class="flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold"
@@ -77,7 +77,7 @@
                                 <template x-for="id in jobsOn(d).slice(0, 3)" :key="id"><span class="h-2 w-2 rounded-full" :style="'background:' + jobs[id].color"></span></template>
                                 <span x-show="jobsOn(d).length > 3" class="text-xs font-bold leading-none text-slate-600" x-text="'+' + (jobsOn(d).length - 3)"></span>
                             </span>
-                            {{-- a wide screen: a line a round (its time, the SO), up to 3 --}}
+                            {{-- a wide screen: a line a round (its time, the SO), up to 3 (the cell is as tall as a full one - 3 lines and อีก n รอบ - so every week is one height) --}}
                             <span class="hidden flex-col gap-1 sm:flex" aria-hidden="true">
                                 <template x-for="id in jobsOn(d).slice(0, 3)" :key="id">
                                     <span class="truncate rounded px-1.5 py-0.5 text-xs font-semibold leading-tight"

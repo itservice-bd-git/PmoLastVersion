@@ -65,10 +65,6 @@
                             @endunless
                         </div>
                         <p class="mt-0.5 text-xs text-slate-400">{{ $template->code }}</p>
-                        @if ($template->description)
-                            <p class="mt-2 line-clamp-2 text-sm text-slate-600">{{ $template->description }}</p>
-                        @endif
-
                         {{-- how big it is, and how much it is used --}}
                         <dl class="mt-3 grid grid-cols-4 gap-2 text-center">
                             @foreach ([['Task', $template->taskTemplates->count()], ['Sub Task', $subs->count()], ['Checklist', $subs->sum('checklist_templates_count')], ['ใช้กับตู้', $template->cabinets_count]] as [$label, $n])
@@ -78,6 +74,10 @@
                                 </div>
                             @endforeach
                         </dl>
+                        {{-- the description under the counts, not above them: the counts stay on one line across the cards of a row --}}
+                        @if ($template->description)
+                            <p class="mt-3 line-clamp-2 text-sm text-slate-600">{{ $template->description }}</p>
+                        @endif
 
                         @if ($template->taskTemplates->isNotEmpty())
                             <div class="mt-3 flex flex-wrap gap-1.5">

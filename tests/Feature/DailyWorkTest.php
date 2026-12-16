@@ -218,7 +218,8 @@ class DailyWorkTest extends TestCase
         $week = collect(app(DailyWork::class)->build(null, Carbon::parse('2026-10-17'), today(), by: DailyWork::BY_PROJECT)['departments'])->firstWhere('projectNo', 'SO-OPEN');
         $this->assertSame(25, $week['curve']['gain']);
         $this->assertNull($row['curve']['gain'] ?: null, 'nothing ticked today: no rise');
-        $this->assertSame([50, 0, '11 ต.ค.', 'ส่ง 31 ต.ค.'], [$row['curve']['planToday'], $row['curve']['gap'], $row['curve']['startLabel'], $row['curve']['endLabel']]);
+        $this->assertSame(['11 ต.ค.', 'ส่ง 31 ต.ค.'], [$row['curve']['startLabel'], $row['curve']['endLabel']]);
+        $this->assertArrayNotHasKey('planToday', $row['curve'], 'no plan line against the time used: only the dates set');
     }
 
     public function test_the_panel_gets_a_project_as_its_levels(): void

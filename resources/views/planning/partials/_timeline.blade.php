@@ -37,9 +37,9 @@
                             <span x-show="r.after" class="shrink-0" :class="remarkCount(r.t) ? '' : 'ml-auto'">►</span>
                         </div>
                         {{-- วัน FAT: a striped band over its days, on the bar --}}
-                        <template x-if="tlFat(r)">
-                            <button type="button" @click="openModal(r.t.id)" :style="'grid-column:' + tlFat(r).col + ' / span ' + tlFat(r).span + ';grid-row:1;--fat:' + fatColor(r.t)" :title="fatTitle(r.t)"
-                                    class="relative z-[6] h-8" :class="fatBandCls(r.t)"><span x-text="tlFat(r).label"></span></button>
+                        <template x-for="tf in tlFats(r)" :key="'tf' + tf.id">
+                            <button type="button" @click="openModal(r.t.id)" :style="'grid-column:' + tf.col + ' / span ' + tf.span + ';grid-row:1;--fat:' + tf.color" :title="tf.title"
+                                    class="relative z-[6] h-8" :class="tf.cls"><span x-text="tf.label"></span></button>
                         </template>
                         <template x-for="g in tlDels(r)" :key="g.id">
                             <button type="button" @click="barGo(r.t, g.id)" :style="'grid-column:' + g.col + ' / span ' + g.span + ';grid-row:1;--del:' + g.color" :title="g.title" class="relative z-[6]" :class="g.cls"><span x-show="g.label" x-text="g.label" :style="g.room ? 'max-width:' + g.room + 'px' : ''"></span></button>

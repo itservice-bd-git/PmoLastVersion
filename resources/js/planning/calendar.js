@@ -62,8 +62,8 @@ export default ({ config, board, starKey, loadStars, t0 }) => ({
     withFat(t, c, r) {
         if (!r) return r;
         // its delivery days too (a round after the due date); a round waiting for sales has no day to draw
-        const f = t.fat && !t.fat.pending && !t.ship ? t.fat : null, days = this.dels(t, c).filter((d) => !d.pending).flatMap((d) => [d.date, d.end || d.date]);
-        if (f && !(c && f.cabinets && !f.cabinets.includes(c.id))) days.push(f.date, f.end || f.date);
+        const days = this.dels(t, c).filter((d) => !d.pending).flatMap((d) => [d.date, d.end || d.date]);
+        if (!t.ship) this.fatRounds(t).filter((f) => this.fatHolds(f, c)).forEach((f) => days.push(f.date, f.end || f.date));
         if (!days.length) return r;
         days.sort();
         return { ...r, from: days[0] < r.from ? days[0] : r.from, to: days[days.length - 1] > r.to ? days[days.length - 1] : r.to };

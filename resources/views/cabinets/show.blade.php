@@ -3,8 +3,8 @@
         <div class="flex min-w-0 items-center gap-2">
             <x-back-link :href="route('projects.show', [$cabinet->project, 'tab' => 'cabinets'])" :label="$cabinet->project->project_no" />
             <div class="min-w-0">
-                <h2 class="truncate text-lg font-semibold text-slate-900">{{ $cabinet->mo_no }}</h2>
-                <x-breadcrumb :items="[['โครงการ', route('projects.index')], [$cabinet->project->project_no, route('projects.show', [$cabinet->project, 'tab' => 'cabinets'])], ['ตู้ '.$cabinet->mo_no]]" />
+                <h2 class="truncate text-lg font-semibold text-slate-900">{{ $cabinet->mo_label }}</h2>
+                <x-breadcrumb :items="[['โครงการ', route('projects.index')], [$cabinet->project->project_no, route('projects.show', [$cabinet->project, 'tab' => 'cabinets'])], ['ตู้ '.$cabinet->mo_label]]" />
             </div>
         </div>
     </x-slot>
@@ -13,7 +13,7 @@
         // $canPair, $tagCatalog, $dates, $canDates, $cabFat, $checklistVersion, $subtaskView (per Sub Task), $reasons / $linked /
         // $notifyDepts (the dates window): App\Services\CabinetPage
         $canComments = auth()->user()->allows('data.comments');   // Settings > สิทธิ์การใช้งาน
-        $initialTab = in_array(request('tab'), array_merge(['tasks', 'remarks'], $canComments ? ['comment', 'activity'] : [])) ? request('tab') : 'tasks';
+        $initialTab = in_array(request('tab'), array_merge(['tasks', 'remarks'], $parts['rows'] ? ['parts'] : [], $canComments ? ['comment', 'activity'] : [])) ? request('tab') : 'tasks';
 
         $allSubtasks = $cabinet->tasks->flatMap->subtasks;
         // "แก้คู่เทียบ" of this cabinet (Admin / PM): any other Sub Task of the cabinet
@@ -33,9 +33,10 @@
             <div class="min-w-0">
                 {{-- the cabinet's name large, its MO under it - as the project page (name, then SO); the bar above already
                      carries the MO (2026-12-03) --}}
-                <h1 class="break-words text-xl font-semibold text-ae-navy">{{ $cabinet->cabinet_name ?: $cabinet->mo_no }}</h1>
+                <h1 class="break-words text-xl font-semibold text-ae-navy">{{ $cabinet->cabinet_name ?: $cabinet->mo_label }}</h1>
                 <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                     @if ($cabinet->cabinet_name)<span class="font-bold tabular-nums text-slate-900">{{ $cabinet->mo_no }}</span>@endif
+                    @if ($units->count() > 1)<span class="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">#{{ $cabinet->unit_no }}/{{ $units->count() }}</span>@endif
                     <x-status-badge :status="$cabinet->status" id="cabinet-{{ $cabinet->id }}" />
                     @if ($cabinet->status !== \App\Models\Cabinet::STATUS_COMPLETED && $cabinet->days_remaining !== null && $cabinet->days_remaining < 0)
                         <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>เลยกำหนด {{ abs($cabinet->days_remaining) }} วัน</span>
@@ -43,16 +44,32 @@
                 </div>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
+                @if ($units->count() > 6)
+                    {{-- many cabinets on the MO (20 …): one menu rather than a row of buttons --}}
+                    <label class="sr-only" for="mo-units">ตู้ของ {{ $cabinet->mo_no }}</label>
+                    <select id="mo-units" onchange="if (this.value) window.location.href = this.value" class="rounded-lg border-slate-300 py-1.5 text-sm font-semibold">
+                        @foreach ($units as $u)
+                            <option value="{{ route('cabinets.show', $u) }}" @selected($u->id === $cabinet->id)>#{{ $u->unit_no }}/{{ $units->count() }} · {{ (int) $u->progress }}%</option>
+                        @endforeach
+                    </select>
+                @elseif ($units->count() > 1)
+                    <nav aria-label="ตู้ของ {{ $cabinet->mo_no }}" class="flex flex-wrap items-center gap-1">
+                        @foreach ($units as $u)
+                            <a href="{{ route('cabinets.show', $u) }}" @if ($u->id === $cabinet->id) aria-current="page" @endif
+                               class="rounded-full px-3 py-1 text-sm font-semibold {{ $u->id === $cabinet->id ? 'bg-blue-600 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">#{{ $u->unit_no }} <span class="font-normal opacity-80">{{ (int) $u->progress }}%</span></a>
+                        @endforeach
+                    </nav>
+                @endif
                 @if ($siblings['count'] > 1)
                     <nav aria-label="ตู้อื่นในโครงการ" class="flex items-center gap-1.5">
                         @if ($siblings['prev'])
-                            <a href="{{ route('cabinets.show', $siblings['prev']) }}" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" title="{{ $siblings['prev']->mo_no }}" aria-label="ตู้ก่อนหน้า: {{ $siblings['prev']->mo_no }}">
+                            <a href="{{ route('cabinets.show', $siblings['prev']) }}" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" title="{{ $siblings['prev']->mo_label }}" aria-label="ตู้ก่อนหน้า: {{ $siblings['prev']->mo_label }}">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
                             </a>
                         @endif
                         <span class="text-sm tabular-nums text-slate-500">ตู้ {{ $siblings['at'] }} / {{ $siblings['count'] }}</span>
                         @if ($siblings['next'])
-                            <a href="{{ route('cabinets.show', $siblings['next']) }}" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" title="{{ $siblings['next']->mo_no }}" aria-label="ตู้ถัดไป: {{ $siblings['next']->mo_no }}">
+                            <a href="{{ route('cabinets.show', $siblings['next']) }}" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" title="{{ $siblings['next']->mo_label }}" aria-label="ตู้ถัดไป: {{ $siblings['next']->mo_label }}">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
                             </a>
                         @endif
@@ -67,7 +84,7 @@
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
                     </button>
                     <div x-show="menu" x-cloak x-transition.opacity class="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-xl">
-                        <form method="POST" action="{{ route('cabinets.destroy', $cabinet) }}" data-confirm="ลบตู้ {{ $cabinet->mo_no }}?" data-confirm-body="Task / Sub Task / Checklist ทั้งหมดของตู้นี้จะย้ายไปถังขยะ Admin / PM กู้คืนได้" data-confirm-ok="ลบตู้">
+                        <form method="POST" action="{{ route('cabinets.destroy', $cabinet) }}" data-confirm="ลบตู้ {{ $cabinet->mo_label }}?" data-confirm-body="Task / Sub Task / Checklist ทั้งหมดของตู้นี้จะย้ายไปถังขยะ Admin / PM กู้คืนได้" data-confirm-ok="ลบตู้">
                             @csrf @method('DELETE')
                             <button class="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 hover:bg-red-50">ลบตู้</button>
                         </form>
@@ -80,6 +97,10 @@
         <div class="tabs" role="tablist" aria-label="ส่วนของตู้">
             <button type="button" @click="tab = 'tasks'"
                     role="tab" :aria-selected="(tab === 'tasks').toString()" class="tab">งาน ({{ $allSubtasks->count() }})</button>
+            @if ($parts['rows'])
+            <button type="button" @click="tab = 'parts'"
+                    role="tab" :aria-selected="(tab === 'parts').toString()" class="tab">อุปกรณ์ ({{ count($parts['rows']) }})</button>
+            @endif
             <button type="button" @click="tab = 'remarks'; remarkTask = null"
                     role="tab" :aria-selected="(tab === 'remarks').toString()" class="tab">หมายเหตุ ({{ $remarks->count() }})</button>
             @if ($canComments)
@@ -91,6 +112,9 @@
         </div>
 
         @include('cabinets.partials._remarks', ['remarks' => $remarks])
+        @if ($parts['rows'])
+            @include('cabinets.partials._parts')
+        @endif
         @if ($canComments)
         <div x-show="tab === 'comment'" x-cloak>
             <x-comment-thread :comments="$comments" note-route="cabinets.notes.store" :note-model="$cabinet"
@@ -415,7 +439,7 @@
     <template id="cabinet-user-options">@foreach ($users as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</template>
     @foreach ($cabinet->tasks as $task)
         <div data-edit-modal="task-{{ $task->id }}">
-        <x-modal panel :name="'edit-task-'.$task->id" :show="old('task_id') == $task->id">
+        <x-modal panel lazy :name="'edit-task-'.$task->id" :show="old('task_id') == $task->id">
             <form method="POST" action="{{ route('cabinet-tasks.update', $task) }}" class="p-6">
                 @csrf @method('PUT')
                 <input type="hidden" name="task_id" value="{{ $task->id }}">
@@ -468,7 +492,7 @@
 
         @foreach ($task->subtasks as $subtask)
             <div data-edit-modal="subtask-{{ $subtask->id }}">
-            <x-modal panel :name="'edit-subtask-'.$subtask->id" :show="old('subtask_id') == $subtask->id">
+            <x-modal panel lazy :name="'edit-subtask-'.$subtask->id" :show="old('subtask_id') == $subtask->id">
                 <form method="POST" action="{{ route('cabinet-subtasks.update', $subtask) }}" class="p-6">
                     @csrf @method('PUT')
                     <input type="hidden" name="subtask_id" value="{{ $subtask->id }}">

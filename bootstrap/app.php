@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureCanWork;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureProjectVisible;
 use App\Http\Middleware\GzipResponse;
+use App\Http\Middleware\PrefetchGuard;
 use App\Http\Middleware\RunDailyReminders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -32,10 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'project.visible' => EnsureProjectVisible::class,   // a project (or anything in one) only for people who see it
         ]);
 
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            PrefetchGuard::class,       // a page fetched ahead on hover (layouts/app) only if it just shows data
+        ], append: [
             DisableResponseCaching::class,
             RunDailyReminders::class,   // reminders without a cron job (once a day)
             EnsureCanWork::class,       // a "ดูได้อย่างเดียว" department (edit.work off) writes nothing
+            GzipResponse::class,        // every page / JSON, not only Planning: a project page is ~900 KB of HTML, ~60 KB gzipped
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

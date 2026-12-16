@@ -10,6 +10,7 @@ use App\Models\CabinetSubtask;
 use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectDelivery;
+use App\Models\ProjectFat;
 use App\Models\User;
 use App\Services\PlanningBoard;
 use App\Services\ProjectDates;
@@ -53,7 +54,8 @@ trait BoardProjectShape
             'assignees' => $stages->keys()->map(fn ($id) => self::deptKey((int) $id))->values()->all(),
             'owners' => $project->assignees->pluck('id')->values()->all(),
             'followers' => $project->followers->pluck('id')->values()->all(),   // "ติดตามโครงการ" (ProjectFollowers)
-            'fat' => self::fat($project),
+            'fat' => self::fat(ProjectFat::current($project->fats)),   // the round still to come, else the latest: the project's own line
+            'fats' => $project->fats->map(fn ($f) => self::fat($f))->values()->all(),   // every round (FAT in rounds, as the delivery): the calendar
             'deliveries' => ($this->deliveries->get($project->id) ?? collect())->map(fn (ProjectDelivery $d) => self::delivery($d))->values()->all(),
             'reschedule' => ProjectDates::brief($this->dateChanges->get('p'.$project->id, collect()), $project->due_date, route('projects.show', $project)),   // "เลื่อน n" (null = never postponed)   // วัน FAT: the latest round (ProjectFatController), on the calendar and the timeline
             // the project's own record (shown / edited in "ข้อมูลโครงการ"; editing it is for Admin / PM)
@@ -131,13 +133,11 @@ trait BoardProjectShape
         ];
     }
 
-    /** The latest FAT round as the calendar draws it (null = none); cabinets null = every cabinet of the project. */
-    private static function fat(Project $project): ?array
+    /** A FAT round as the calendar draws it (null = none); cabinets null = every cabinet of the project. */
+    private static function fat(?ProjectFat $f): ?array
     {
-        $f = $project->latestFat;
-
         return $f ? [
-            'round' => $f->round, 'date' => $f->fat_date->format('Y-m-d'), 'end' => $f->lastDay()->format('Y-m-d'), 'time' => (string) $f->fat_time, 'status' => $f->status,
+            'id' => $f->id, 'round' => $f->round, 'date' => $f->fat_date->format('Y-m-d'), 'end' => $f->lastDay()->format('Y-m-d'), 'time' => (string) $f->fat_time, 'status' => $f->status,
             'note' => (string) $f->note, 'cabinets' => $f->cabinet_ids ? array_map(fn ($id) => 'c'.$id, $f->cabinet_ids) : null,
             'pending' => (bool) $f->date_pending_at,   // รอฝ่ายขายแจ้งกำหนดส่ง: the day shown is the old one
         ] : null;

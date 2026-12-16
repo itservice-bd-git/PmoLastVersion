@@ -143,6 +143,10 @@
                 <svg class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                 <input id="cab-search" type="search" x-model="q" @input="page = 1" placeholder="ค้นหา MO / ชื่อตู้" class="w-full rounded-lg border-slate-300 py-1.5 pl-8 text-sm">
             </div>
+            <div x-show="hasUnits()" x-cloak class="inline-flex rounded-full bg-slate-100 p-0.5" role="group" aria-label="การแสดงตู้">
+                <button type="button" @click="byMo = true; page = 1" :aria-pressed="byMo.toString()" class="rounded-full px-3 py-1 text-sm" :class="byMo ? 'bg-white font-semibold text-slate-900 shadow-sm' : 'text-slate-600'">รวมตาม MO</button>
+                <button type="button" @click="byMo = false; page = 1" :aria-pressed="(! byMo).toString()" class="rounded-full px-3 py-1 text-sm" :class="! byMo ? 'bg-white font-semibold text-slate-900 shadow-sm' : 'text-slate-600'">แยกทุกตู้</button>
+            </div>
             <button type="button" @click="filters = ! filters" :aria-expanded="filters" aria-controls="cab-filters"
                     class="btn btn-secondary btn-sm gap-1.5 text-slate-700">
                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>ตัวกรอง
@@ -179,6 +183,7 @@
                     </div>
                 @endif
                 @editplan
+                <a href="{{ route('projects.mo-import', $project) }}" class="btn btn-secondary btn-sm">สร้างตู้จาก MO</a>
                 <button type="button" x-data @click="$dispatch('open-modal', 'add-cabinet')" class="btn btn-primary btn-sm">+ เพิ่มตู้</button>
                 @endeditplan
             </div>
@@ -228,20 +233,49 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     <template x-for="r in paged()" :key="r.id">
-                        <tr class="cursor-pointer hover:bg-slate-50" @click="if (! $event.target.closest('a, button')) window.location = r.url">
-                            <td class="py-3 pl-5 pr-0 text-right align-top text-sm font-semibold tabular-nums text-slate-400" x-text="r.no"></td>
-                            <td class="max-w-[15rem] px-4 py-3" :title="r.mo + (r.model ? ' · ' + r.model : '')">
-                                <span class="flex items-center gap-2">
-                                    <a :href="r.url" class="line-clamp-2 break-words font-semibold leading-snug text-ae-navy hover:underline" x-text="r.site"></a>
-                                    <span x-show="r.status === 'on_hold'" class="badge shrink-0 bg-amber-50 text-amber-700">พักไว้</span>
-                                </span>
-                                <div class="line-clamp-2 break-words text-xs text-slate-600" x-text="r.model"></div>
+                        {{-- a cabinet, or one MO's cabinets folded into a row (r.group: its units under it once opened) --}}
+                        <tr class="cursor-pointer" :class="r.group ? 'bg-slate-50 hover:bg-slate-100' : 'hover:bg-slate-50'"
+                            @click="if ($event.target.closest('a, button')) return; r.group ? toggle(r) : (window.location = r.url)">
+                            <td class="py-3 pl-5 pr-0 text-right align-top text-sm font-semibold tabular-nums text-slate-400" x-text="r.child ? '' : r.no"></td>
+                            <td class="max-w-[15rem] px-4 py-3" :class="r.child && 'pl-10'" :title="(r.group ? r.moNo : r.mo) + (r.model ? ' · ' + r.model : '')">
+                                <template x-if="r.group">
+                                    <span class="flex items-center gap-2">
+                                        <button type="button" @click="toggle(r)" :aria-expanded="isOpen(r).toString()" :aria-label="(isOpen(r) ? 'ซ่อนตู้ของ ' : 'แสดงตู้ของ ') + r.moNo"
+                                                class="-ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-slate-800">
+                                            <svg class="h-4 w-4 transition-transform" :class="isOpen(r) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 5l6 5-6 5V5z"/></svg>
+                                        </button>
+                                        <span class="line-clamp-2 break-words font-semibold leading-snug text-ae-navy" x-text="r.site"></span>
+                                        <span class="badge shrink-0 bg-indigo-100 text-indigo-800" x-text="r.units.length + ' ตู้'"></span>
+                                    </span>
+                                </template>
+                                <template x-if="! r.group">
+                                    <span class="flex items-center gap-2">
+                                        <a :href="r.url" class="line-clamp-2 break-words font-semibold leading-snug text-ae-navy hover:underline" x-text="r.site"></a>
+                                        <span x-show="r.status === 'on_hold'" class="badge shrink-0 bg-amber-50 text-amber-700">พักไว้</span>
+                                    </span>
+                                </template>
+                                <div class="line-clamp-2 break-words text-xs text-slate-600" :class="r.group && 'pl-8'" x-text="r.model"></div>
                             </td>
                             <td class="px-2 py-3">
-                                <div class="flex min-w-[7rem] items-center gap-2">
-                                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div class="h-1.5 rounded-full" :class="r.progress >= 100 ? 'bg-emerald-600' : 'bg-blue-600'" :style="'width:' + r.progress + '%'"></div></div>
-                                    <span class="w-9 text-right text-xs font-bold tabular-nums" :class="r.progress ? 'text-slate-800' : 'text-slate-500'" x-text="r.progress + '%'"></span>
-                                </div>
+                                {{-- an MO's row: a piece of bar per cabinet, the average and how many are done --}}
+                                <template x-if="r.group">
+                                    <div class="min-w-[7rem]">
+                                        <div class="flex gap-0.5">
+                                            <template x-for="u in r.units" :key="u.id">
+                                                <span class="relative h-1.5 flex-1 overflow-hidden rounded-sm bg-slate-200" :title="'#' + u.unit + ' ' + u.progress + '%'">
+                                                    <span class="absolute inset-y-0 left-0" :class="u.progress >= 100 ? 'bg-emerald-600' : 'bg-blue-600'" :style="'width:' + u.progress + '%'"></span>
+                                                </span>
+                                            </template>
+                                        </div>
+                                        <div class="mt-1 text-xs tabular-nums text-slate-600" x-text="'เฉลี่ย ' + r.progress + '% · เสร็จ ' + r.done + '/' + r.units.length"></div>
+                                    </div>
+                                </template>
+                                <template x-if="! r.group">
+                                    <div class="flex min-w-[7rem] items-center gap-2">
+                                        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div class="h-1.5 rounded-full" :class="r.progress >= 100 ? 'bg-emerald-600' : 'bg-blue-600'" :style="'width:' + r.progress + '%'"></div></div>
+                                        <span class="w-9 text-right text-xs font-bold tabular-nums" :class="r.progress ? 'text-slate-800' : 'text-slate-500'" x-text="r.progress + '%'"></span>
+                                    </div>
+                                </template>
                             </td>
                             <td class="hidden max-w-[16rem] px-2 py-3 md:table-cell">
                                 <span class="flex items-center gap-2">
@@ -267,10 +301,11 @@
                                 <span x-show="! r.lateTasks" class="text-xs text-slate-500">ไม่มี</span>
                             </td>
                             <td class="whitespace-nowrap py-3 pl-2 pr-5 text-right">
+                                <template x-if="! r.group">
                                 <span class="inline-flex items-center gap-1.5">
                                     <a :href="r.url" class="btn btn-ghost btn-xs hidden text-blue-700 sm:inline-block">ดูรายละเอียด</a>
                                     @editplan
-                                    {{-- the cabinet's other actions (its copy window: copy-cabinet-{id}) --}}
+                                    {{-- the cabinet's other actions (its copy window: one copy-cabinet, given the id) --}}
                                     {{-- fixed, from the button's place: the table's scroll box would clip it otherwise --}}
                                     <span x-data="{ menu: false, x: 0, y: 0 }" @click.outside="menu = false" @keydown.escape="menu = false" @scroll.window="menu = false" @resize.window="menu = false">
                                         <button type="button" @click="const b = $el.getBoundingClientRect(); x = b.right; y = b.bottom; menu = ! menu" :aria-expanded="menu" aria-haspopup="true" :aria-label="'เมนูของตู้ ' + r.mo"
@@ -279,11 +314,12 @@
                                         </button>
                                         <span x-show="menu" x-cloak x-transition.opacity :style="'left:' + (x - 160) + 'px; top:' + (y + 4) + 'px'" class="fixed z-40 block w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-left text-sm shadow-xl">
                                             <a :href="r.url" class="block rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-50">เปิดหน้าตู้</a>
-                                            <button type="button" @click="menu = false; $dispatch('open-modal', 'copy-cabinet-' + r.id)" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">คัดลอกตู้</button>
+                                            <button type="button" @click="menu = false; $dispatch('pmo-copy-cabinet', r.id)" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50">คัดลอกตู้</button>
                                         </span>
                                     </span>
                                     @endeditplan
                                 </span>
+                                </template>
                             </td>
                         </tr>
                     </template>
@@ -295,7 +331,8 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-2.5 text-xs text-slate-600" x-show="filtered().length">
-            <span x-text="'แสดง ' + ((page - 1) * per + 1) + '–' + Math.min(page * per, filtered().length) + ' จาก ' + filtered().length + ' ตู้'"></span>
+            <span x-text="top().length === filtered().length ? 'แสดง ' + ((page - 1) * per + 1) + '–' + Math.min(page * per, filtered().length) + ' จาก ' + filtered().length + ' ตู้'
+                                                                : 'แสดง ' + ((page - 1) * per + 1) + '–' + Math.min(page * per, top().length) + ' จาก ' + top().length + ' แถว · ' + filtered().length + ' ตู้'"></span>
             <span class="flex items-center gap-1" x-show="pages() > 1">
                 <button type="button" @click="page--" :disabled="page <= 1" class="rounded-md border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40" aria-label="หน้าก่อน">‹</button>
                 <span class="px-1 tabular-nums" x-text="page + ' / ' + pages()"></span>

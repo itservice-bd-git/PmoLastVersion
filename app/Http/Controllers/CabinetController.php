@@ -13,9 +13,11 @@ use App\Services\CabinetCopyService;
 use App\Services\CabinetPage;
 use App\Services\CabinetTemplateService;
 use App\Services\CommentAttachmentUploader;
+use App\Services\MoImport;
 use App\Services\Remarks;
 use App\Services\WorkScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CabinetController extends Controller
 {
@@ -54,7 +56,9 @@ class CabinetController extends Controller
     public function store(Request $request, Project $project, CabinetTemplateService $templateService)
     {
         $data = $request->validate([
-            'mo_no' => ['required', 'string', 'max:100', 'unique:cabinets,mo_no,NULL,id,deleted_at,NULL'],
+            // an MO may hold several cabinets (#1, #2 …): "จำนวนตู้" of them; one there already is numbered with the new ones
+            'mo_no' => ['required', 'string', 'max:100'],
+            'unit_count' => ['nullable', 'integer', 'min:1', 'max:'.MoImport::MAX_UNITS],
             'cabinet_name' => ['required', 'string', 'max:255'],
             'cabinet_type' => ['nullable', 'string', 'max:100'],
             'size' => ['nullable', 'string', 'max:100'],
@@ -65,23 +69,31 @@ class CabinetController extends Controller
             'cabinet_template_id' => ['nullable', 'exists:cabinet_templates,id'],
         ], [
             'expected_completion_date.before_or_equal' => 'วันคาดว่าจะเสร็จต้องไม่เกินวันครบกำหนด (Due Date)',
+            'unit_count.max' => 'เพิ่มได้ครั้งละไม่เกิน '.MoImport::MAX_UNITS.' ตู้',
         ]);
 
         $templateId = $data['cabinet_template_id'] ?? CabinetTemplate::where('is_default', true)->value('id');
-        unset($data['cabinet_template_id']);
+        $count = (int) ($data['unit_count'] ?? 1) ?: 1;
+        unset($data['cabinet_template_id'], $data['unit_count']);
+        $data['mo_no'] = trim($data['mo_no']);
+        $template = $templateId ? CabinetTemplate::with('taskTemplates.subtaskTemplates.checklistTemplates')->find($templateId) : null;
 
-        $data['sequence'] = $project->cabinets()->max('sequence') + 1;
-
-        $cabinet = $project->cabinets()->create($data);
-
-        if ($templateId) {
-            $template = CabinetTemplate::with('taskTemplates.subtaskTemplates.checklistTemplates')->find($templateId);
-            if ($template) {
-                $templateService->applyToCabinet($cabinet, $template);
+        $made = DB::transaction(function () use ($project, $data, $count, $template, $templateService) {
+            $made = collect();
+            foreach (Cabinet::unitNumbers($project->id, $data['mo_no'], $count) as $unit) {
+                $cabinet = $project->cabinets()->create($data + ['unit_no' => $unit, 'sequence' => $project->cabinets()->max('sequence') + 1]);
+                if ($template) {
+                    $templateService->applyToCabinet($cabinet, $template);
+                }
+                $made->push($cabinet);
             }
-        }
 
-        return redirect()->route('cabinets.show', $cabinet)->with('success', 'สร้างตู้ไฟฟ้าเรียบร้อยแล้ว');
+            return $made;
+        });
+
+        return $made->count() === 1
+            ? redirect()->route('cabinets.show', $made->first())->with('success', 'สร้างตู้ไฟฟ้าเรียบร้อยแล้ว')
+            : redirect()->route('projects.show', [$project, 'tab' => 'cabinets'])->with('success', 'สร้างตู้ '.$data['mo_no'].' '.$made->count().' ตู้เรียบร้อยแล้ว');
     }
 
     public function copy(Request $request, Cabinet $cabinet, CabinetCopyService $copyService)
@@ -143,13 +155,16 @@ class CabinetController extends Controller
             ->paginate(30, pageName: 'comment_page');
 
         // ‹ n / N › between the project's cabinets, in the order the project page lists them (by due date)
-        $siblings = $cabinet->project->cabinets()->get(['id', 'mo_no', 'due_date'])
+        $siblings = $cabinet->project->cabinets()->get(['id', 'mo_no', 'unit_no', 'due_date', 'progress'])
             ->sortBy(fn ($c) => [$c->due_date?->format('Y-m-d') ?? '9999', $c->id])->values();
         $at = $siblings->search(fn ($c) => $c->id === $cabinet->id);
+        // the other cabinets of its MO (#1, #2 … - MoImport "จำนวนตู้"), to switch between
+        $units = $cabinet->unit_no ? $siblings->where('mo_no', $cabinet->mo_no)->whereNotNull('unit_no')->sortBy('unit_no')->values() : collect();
 
         return view('cabinets.show', [
             'cabinet' => $cabinet,
             'siblings' => ['prev' => $at > 0 ? $siblings[$at - 1] : null, 'next' => $siblings[$at + 1] ?? null, 'at' => $at + 1, 'count' => $siblings->count()],
+            'units' => $units,
             'subtaskStatuses' => CabinetSubtask::$statuses,
             'departments' => Department::orderBy('name')->get(),
             'users' => User::orderBy('name')->get(),
@@ -168,7 +183,8 @@ class CabinetController extends Controller
     public function update(Request $request, Cabinet $cabinet)
     {
         $data = $request->validate([
-            'mo_no' => ['required', 'string', 'max:100', 'unique:cabinets,mo_no,'.$cabinet->id.',id,deleted_at,NULL'],
+            // one MO may hold several cabinets (#1, #2 … - MoImport "จำนวนตู้" / "สร้างตู้ใหม่"): the number is checked only when it is changed
+            'mo_no' => ['required', 'string', 'max:100', ...($request->input('mo_no') === $cabinet->mo_no ? [] : ['unique:cabinets,mo_no,'.$cabinet->id.',id,deleted_at,NULL'])],
             'cabinet_name' => ['required', 'string', 'max:255'],
             'cabinet_type' => ['nullable', 'string', 'max:100'],
             'size' => ['nullable', 'string', 'max:100'],
@@ -206,17 +222,9 @@ class CabinetController extends Controller
      */
     public function storeNote(Request $request, Cabinet $cabinet, CommentAttachmentUploader $uploader)
     {
-        $data = $request->validate([
-            'note' => ['required', 'string', 'max:2000'],
-            'attachments' => ['nullable', 'array', 'max:5'],
-            'attachments.*' => ['file', 'max:20480', 'mimes:'.CommentAttachmentUploader::ALLOWED_MIMES],
-        ]);
+        $data = $request->validate(CommentAttachmentUploader::noteRules());
 
-        $log = ActivityLog::record($cabinet->project_id, auth()->id(), $cabinet, 'note', $data['note']);
-
-        foreach ($request->file('attachments', []) as $file) {
-            $uploader->store($log, $file, auth()->id());
-        }
+        $uploader->note($cabinet->project_id, $cabinet, $data['note'], $request->file('attachments', []), auth()->id());
 
         // Comment tab is client-side (Alpine) state, not reflected in the URL -
         // redirect straight back to it (rather than back()/Referer, which would

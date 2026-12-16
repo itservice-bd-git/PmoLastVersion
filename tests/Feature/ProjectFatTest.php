@@ -89,7 +89,7 @@ class ProjectFatTest extends TestCase
         $this->assertSame([2, [$this->cab2->id]], [$latest->round, $latest->cabinet_ids]);
 
         $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()
-            ->assertSee('รอบที่ 2 · นัดแล้ว')->assertSee('ประวัติ FAT')->assertSee('MO-2');
+            ->assertSeeInOrder(['รอบที่ 2', '12/11/2569', 'นัดแล้ว', '1 ตู้', 'MO-2', 'รอบที่ 1', '05/11/2569', 'ไม่ผ่าน', 'นัดใหม่']);
     }
 
     public function test_a_moved_fat_day_is_kept_with_its_reason_and_shows_in_the_panel(): void
@@ -112,7 +112,7 @@ class ProjectFatTest extends TestCase
             $changes->map(fn ($c) => [$c->event, $c->event_id, $c->round, $c->kind, $c->old_date->format('Y-m-d'), $c->new_date->format('Y-m-d'), $c->reason_name, $c->changed_by])->all());
         $this->assertSame(['06/11/2569 · 10:00 น.', '07/11/2569 · 13:00 น.', 2], [$changes[1]->fromText(), $changes[1]->toText(), $changes[0]->days()]);
 
-        $this->assertSame(1, ProjectFat::formData($this->project, $fat->fresh(), $fat)['moves']);
+        $this->assertSame(1, ProjectFat::formData($this->project, $fat->fresh(), $this->project->fats()->get(), [])['moves']);
         $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()
             ->assertSee('เลื่อน 1 ครั้ง')->assertSeeInOrder(['ประวัติการเลื่อนวัน FAT', 'แก้ไข', 'ลงวันผิด · ไม่นับเป็นการเลื่อน', 'ครั้งที่ 1', '04/11/2569 · 10:00 น.', '+2 วัน', 'ลูกค้าขอเลื่อน', 'หน้างานยังไม่พร้อม'])
             ->assertSee('สาเหตุที่เลื่อน');
@@ -179,11 +179,14 @@ class ProjectFatTest extends TestCase
         $notice = $this->pm->notifications()->first();
         $this->assertSame(['fat_result', 'ผล FAT SO-1: ไม่ผ่าน'], [$notice->data['kind'], $notice->data['title']]);
 
-        // changed afterwards: said so; only the latest round; the days stay PM's
+        // changed afterwards: said so; any round (FAT may run in rounds of a few cabinets), not one still to come; the days stay PM's
         $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'passed']);
         $this->assertSame('ผล FAT รอบที่ 1: ไม่ผ่าน → ผ่าน', ActivityLog::where('action', 'fat')->latest('id')->value('description'));
         ProjectFat::create(['project_id' => $this->project->id, 'round' => 2, 'fat_date' => today(), 'status' => 'scheduled', 'created_by' => $this->pm->id]);
-        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'failed'])->assertSessionHas('error', 'บันทึกผลได้เฉพาะรอบล่าสุด');
+        $this->actingAs($inspector)->post(route('project-fats.result', $fat), ['status' => 'failed'])->assertSessionHasNoErrors();
+        $this->assertSame('ผล FAT รอบที่ 1: ผ่าน → ไม่ผ่าน', ActivityLog::where('action', 'fat')->latest('id')->value('description'));
+        $later = ProjectFat::create(['project_id' => $this->project->id, 'round' => 3, 'fat_date' => today()->addDays(3), 'status' => 'scheduled', 'created_by' => $this->pm->id]);
+        $this->actingAs($inspector)->post(route('project-fats.result', $later), ['status' => 'passed'])->assertSessionHas('error', 'ยังไม่ถึงวัน FAT ('.$later->fat_date->thaiDate().')');
         $this->actingAs($inspector)->put(route('project-fats.update', $fat), $this->fatData())->assertForbidden();
 
         // Planning's project window: the same window, saved as JSON
@@ -192,7 +195,9 @@ class ProjectFatTest extends TestCase
         $this->actingAs($inspector)->get(route('projects.fats.result-form', $this->project))->assertOk()
             ->assertSee(route('project-fats.result', $latest), false)->assertSee('บันทึกผล');
         $this->actingAs($inspector)->postJson(route('project-fats.result', $latest), ['status' => 'passed'])->assertOk()->assertJson(['message' => 'บันทึกผล FAT แล้ว']);
-        $this->actingAs($inspector)->postJson(route('project-fats.result', $fat), ['status' => 'passed'])->assertStatus(422)->assertJson(['message' => 'บันทึกผลได้เฉพาะรอบล่าสุด']);
+        $this->actingAs($inspector)->postJson(route('project-fats.result', $later), ['status' => 'passed'])->assertStatus(422)->assertJson(['message' => 'ยังไม่ถึงวัน FAT ('.$later->fat_date->thaiDate().')']);
+        // ?fat= opens that round's result window
+        $this->actingAs($inspector)->get(route('projects.fats.result-form', $this->project).'?fat='.$fat->id)->assertOk()->assertSee(route('project-fats.result', $fat), false);
         $this->assertSame('passed', $latest->fresh()->status);
         $this->actingAs($this->member)->get(route('projects.fats.result-form', $this->project))->assertForbidden();
     }
@@ -203,7 +208,45 @@ class ProjectFatTest extends TestCase
         $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertSee('FAT ช้ากว่าวันครบกำหนดของโครงการ');
 
         $task = collect(app(PlanningBoard::class)->tasks($this->pm))->firstWhere('id', 'p'.$this->project->id);
-        $this->assertSame(['round' => 1, 'date' => '2026-11-20', 'end' => '2026-11-20', 'time' => '10:00', 'status' => 'scheduled', 'note' => 'ลูกค้า 3 คน', 'cabinets' => null, 'pending' => false], $task['fat']);
+        $this->assertSame(['id' => $task['fat']['id'], 'round' => 1, 'date' => '2026-11-20', 'end' => '2026-11-20', 'time' => '10:00', 'status' => 'scheduled', 'note' => 'ลูกค้า 3 คน', 'cabinets' => null, 'pending' => false], $task['fat']);
+        $this->assertSame([$task['fat']], $task['fats']);
+    }
+
+    public function test_pm_splits_the_fat_into_rounds_of_some_cabinets_as_the_delivery(): void
+    {
+        $cab3 = Cabinet::forceCreate(['project_id' => $this->project->id, 'mo_no' => 'MO-3', 'cabinet_name' => 'C', 'quantity' => 1, 'status' => 'not_started', 'progress' => 0]);
+        $store = fn (array $over) => $this->actingAs($this->pm)->post(route('projects.fats.store', $this->project), $this->fatData($over));
+
+        // round 1: two cabinets; round 2 the next week: the third - both on the books at once
+        $store(['fat_date' => '2026-11-10', 'scope' => 'some', 'cabinet_ids' => [$this->cab1->id, $this->cab2->id]])->assertSessionHasNoErrors();
+        $this->assertSame('ลงวัน FAT: 10/11/2569 · 10:00 น. · 2 ตู้', ActivityLog::where('action', 'fat')->latest('id')->value('description'));
+        $fats = $this->project->fats()->get();
+        $new = ProjectFat::formData($this->project, null, $fats, [$this->cab1->id, $this->cab2->id, $cab3->id]);
+        $this->assertSame(['some', [$cab3->id], true, 'นัด FAT รอบที่ 2'], [$new['scope'], $new['cabinet_ids'], $new['others'], $new['title']]);
+        $this->assertSame(['รอบที่ 1 · 10/11', 'รอบที่ 1 · 10/11'], array_values((array) $new['taken']));
+        $store(['fat_date' => '2026-11-17', 'scope' => 'some', 'cabinet_ids' => [$cab3->id]])->assertSessionHasNoErrors();
+        [$r1, $r2] = $this->project->fats()->get()->all();
+
+        // a cabinet in one active round at a time; "ทุกตู้" only while no other round is booked
+        $store(['fat_date' => '2026-11-20', 'scope' => 'some', 'cabinet_ids' => [$cab3->id]])->assertSessionHasErrors(['cabinet_ids' => 'MO-3 อยู่ใน FAT รอบที่ 2 · 17/11 แล้ว']);
+        $store(['fat_date' => '2026-11-20'])->assertSessionHasErrors(['cabinet_ids' => 'มี FAT รอบอื่นนัดไว้แล้ว · เลือกเฉพาะตู้ที่เข้ารอบนี้']);
+        $this->assertSame(2, $this->project->fats()->count());
+
+        // the project's line shows the round still to come; Planning draws both
+        $this->assertSame($r1->id, ProjectFat::current($this->project->fats()->get())->id);
+        $task = collect(app(PlanningBoard::class)->tasks($this->pm))->firstWhere('id', 'p'.$this->project->id);
+        $this->assertSame([$r1->id, [1, 2], ['c'.$cab3->id]], [$task['fat']['id'], array_column($task['fats'], 'round'), $task['fats'][1]['cabinets']]);
+        $this->actingAs($this->pm)->get(route('projects.index'))->assertSee('รอบ 1/2');
+
+        // round 1 passed, round 2 failed: round 2's cabinet is booked again (its window starts with that cabinet)
+        $this->actingAs($this->pm)->put(route('project-fats.update', $r1), $this->fatData(['fat_date' => '2026-11-10', 'status' => 'passed', 'scope' => 'some', 'cabinet_ids' => [$this->cab1->id, $this->cab2->id]]))->assertSessionHasNoErrors();
+        $this->actingAs($this->pm)->put(route('project-fats.update', $r2), $this->fatData(['fat_date' => '2026-11-17', 'status' => 'failed', 'scope' => 'some', 'cabinet_ids' => [$cab3->id]]))->assertSessionHasNoErrors();
+        $again = ProjectFat::formData($this->project, null, $this->project->fats()->get(), [$this->cab1->id, $this->cab2->id, $cab3->id], $r2->fresh());
+        $this->assertSame(['some', [$cab3->id], 'นัด FAT รอบที่ 3 (นัดใหม่ของรอบที่ 2)'], [$again['scope'], $again['cabinet_ids'], $again['title']]);
+        $store(['fat_date' => '2026-11-24', 'scope' => 'some', 'cabinet_ids' => [$cab3->id]])->assertSessionHasNoErrors();
+        $this->actingAs($this->pm)->get(route('projects.show', $this->project))->assertOk()
+            ->assertSee('ผ่านแล้ว 2 / 3 ตู้')->assertSeeInOrder(['รอบที่ 3', '24/11/2569', 'รอบที่ 2', 'ไม่ผ่าน', 'รอบที่ 1', 'ผ่าน']);
+        $this->assertStringNotContainsString('>นัดใหม่<', $this->actingAs($this->pm)->get(route('projects.show', $this->project))->getContent());   // round 2's cabinet is in round 3 now
     }
 
     public function test_a_fat_over_several_days_keeps_its_last_day(): void
